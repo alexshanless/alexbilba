@@ -155,15 +155,9 @@
 }
 /* allow grid cells to shrink below content so nothing stretches the page */
 .heroGrid > *,
-.featuredGrid > *,
 .gridTwo > *,
 .ctaGrid > * {
   min-width: 0;
-}
-.featuredGrid {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 24px;
 }
 .gridTwo {
   display: grid;
@@ -291,6 +285,45 @@
   color: var(--ink);
 }
 
+.featuredLabel {
+  margin-bottom: 12px;
+  color: var(--soft);
+}
+
+.caseStudyCard {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 4vw, 48px);
+  padding: clamp(16px, 3vw, 32px);
+}
+
+.caseStudyStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.caseStudyCard h2 {
+  font-size: 28px;
+}
+
+.caseStudyCard p + p {
+  margin-top: 12px;
+}
+
+.caseStudyLink {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- footer (inverts) ---------- */
 .footer {
   background: var(--ink);
@@ -307,9 +340,6 @@
 
 /* ---------- responsive ---------- */
 @media (max-width: 1024px) {
-  .featuredGrid {
-    grid-template-columns: 1fr;
-  }
   .archRow {
     grid-template-columns: 180px 1fr 80px;
   }
@@ -345,7 +375,8 @@
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  .gridTwo {
+  .gridTwo,
+  .caseStudyCard {
     grid-template-columns: 1fr;
   }
   /* mobile: row 1 = name + tag (top-right), row 2 = scope spans full width.

@@ -1,33 +1,26 @@
+import { BUILDCORE_PATH, BUILDCORE_SUMMARY, BUILDCORE_OUTCOME } from './buildcoreContent';
+
 /* ============================================================
    /work page data.
    Bodies are written from real research of each live site, not
-   placeholders. `outcome` is intentionally null on every project
-   until Alex supplies real numbers — the card omits the row when
-   it's empty (never ship a fabricated metric).
+   placeholders. `outcome` is optional. The card omits it when no outcome is available.
    `thumb` is a key resolved to a component in WorkPage.jsx.
    Order: BuildCore (flagship) → client work newest-first → side.
    ============================================================ */
 
-// Featured + grid. Order = display order. BuildCore is featured (WIP).
+// Featured + grid. Order = display order. BuildCore is featured.
 export const WORK_PROJECTS = [
   {
     id: 'buildcore',
     featured: true,
-    year: '2025',
+    year: '3+ years',
     name: 'BuildCore',
-    subtitle: 'construction management SaaS',
-    url: 'private',
-    link: null,
-    status: 'wip', // in active development, not yet public
+    subtitle: 'Construction and property operations',
+    status: 'concluded',
     category: 'fullstack',
-    thumb: 'buildcore',
-    body:
-      "The platform I'm building right now. Construction-management SaaS for a real team, built solo and end to end: React frontend, AWS serverless backend, a custom design system. The architecture is deliberately small enough for one engineer to hold in their head.",
-    built:
-      'auth and role-based access, document upload pipelines, a multi-tenant data model, automated report generation, and a React frontend that does not feel like enterprise software.',
-    tags: ['fullstack', 'b2b', 'saas'],
-    stack: 'React · Lambda · DynamoDB · Cognito · S3 · API Gateway · CDK',
-    outcome: null,
+    caseStudyPath: BUILDCORE_PATH,
+    body: BUILDCORE_SUMMARY,
+    outcome: BUILDCORE_OUTCOME,
   },
   {
     id: 'jna',
