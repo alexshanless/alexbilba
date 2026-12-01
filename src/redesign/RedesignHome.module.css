@@ -252,12 +252,7 @@
 
 /* ---------- sections ---------- */
 .hero {
-  padding: 56px 32px 80px;
-}
-.heroGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 48px;
+  padding: 48px 32px 56px;
 }
 .section {
   padding: 64px 32px;
@@ -271,8 +266,7 @@
 /* let grid columns shrink below content min-size so wide children (the
    BuildCore mock, ascii diagrams) scroll inside their own frame instead of
    stretching the page on mobile */
-.sectionHead > *,
-.heroGrid > * {
+.sectionHead > * {
   min-width: 0;
 }
 .h2 {
@@ -280,16 +274,65 @@
   letter-spacing: -0.02em;
 }
 
-/* hero left */
-.label {
-  color: var(--soft);
-  margin-bottom: 24px;
+.heroLabel {
+  margin-bottom: 18px;
 }
 .heroH1 {
-  font-size: 64px;
+  max-width: 25ch;
+  font-size: clamp(26px, 6vw, 64px);
   line-height: 1.08;
   letter-spacing: -0.025em;
-  margin-bottom: 32px;
+  text-wrap: balance;
+}
+.hero .heroIntro {
+  max-width: 66ch;
+  margin-top: 16px;
+  font-size: 15px;
+}
+.capabilityTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  list-style: none;
+}
+.capabilityTags li {
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--grid) 70%, var(--soft));
+  font-size: 12px;
+}
+.hero .metaGrid {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 24px;
+  margin-top: 24px;
+}
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 24px;
+}
+.heroActions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+}
+.heroActions a.heroPrimary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.heroActions a:hover {
+  background: var(--row-hover);
+}
+.heroActions a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.section[id='work'],
+.nowSection {
+  scroll-margin-top: 56px;
 }
 .metaGrid > * {
   min-width: 0;
@@ -757,11 +800,8 @@
    Responsive
    ============================================================ */
 @media (max-width: 1024px) {
-  .heroGrid {
-    grid-template-columns: 1fr;
-  }
-  .heroGrid .term {
-    max-width: 560px;
+  .topbarLocation {
+    display: none;
   }
   .shipRow {
     grid-template-columns: 180px 1fr 80px;
@@ -794,8 +834,13 @@
   .topbarRight {
     gap: 12px;
   }
-  .heroH1 {
-    font-size: 40px;
+  .hero {
+    padding-top: 32px;
+    padding-bottom: 36px;
+  }
+  .hero .metaGrid {
+    column-gap: 12px;
+    font-size: 13px;
   }
   .metaGrid {
     grid-template-columns: 96px 1fr;
@@ -803,9 +848,6 @@
   }
   .matrixLabel {
     width: 110px;
-  }
-  .heroGrid .term {
-    max-width: none;
   }
   .stackGrid {
     grid-template-columns: 1fr;
@@ -866,6 +908,26 @@
     grid-column: 1 / -1;
     grid-row: 2;
     color: var(--soft);
+  }
+}
+
+@media (max-width: 360px) {
+  .hero {
+    padding-top: 24px;
+  }
+  .heroLabel {
+    margin-bottom: 12px;
+  }
+  .hero .heroIntro {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+  .hero .metaGrid,
+  .heroActions {
+    margin-top: 18px;
+  }
+  .heroActions a {
+    padding-inline: 8px;
   }
 }
 

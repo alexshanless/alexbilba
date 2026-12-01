@@ -8,7 +8,7 @@ import RouteTransition from './redesign/RouteTransition';
 
 // Per-route document titles for SEO / tab labels.
 const TITLES = {
-  '/': 'Alex Bilba — Technical Lead for Founders | Design & Scale',
+  '/': 'Alex Bilba — Technical Product Manager',
   '/work': 'Work — Alex Bilba',
   '/work/platform-migration': 'Platform migration case study — Alex Bilba',
 };

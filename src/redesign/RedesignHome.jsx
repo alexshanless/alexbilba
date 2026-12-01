@@ -18,11 +18,22 @@ const ASCII_RULE = '─'.repeat(120);
 const EMAIL = 'direct@alexbilba.com';
 const UPWORK = 'https://www.upwork.com/freelancers/~01905f084be42da06a?mp_source=share';
 const LINKEDIN = 'https://www.linkedin.com/in/alex-bilba-643898190/';
+const ROLE = 'Technical Product Manager';
+const AVAILABILITY = 'Open to full-time and project opportunities';
+
+const CAPABILITIES = [
+  'Product Strategy',
+  'UI/UX Design',
+  'Technical Project Management',
+  'System Design',
+  'Software Development',
+  'Process Automation',
+];
 
 const STACK = [
   ['workflow', ['Figma', 'Linear', 'Notion', 'Claude Code', 'Cursor']],
-  ['frontend', ['React', 'Next.js', 'Tailwind', 'Webflow']],
-  ['backend', ['AWS Lambda', 'DynamoDB', 'Cognito', 'S3 · API Gateway', 'Supabase', 'Neon']],
+  ['frontend', ['TypeScript', 'React', 'Next.js', 'Tailwind', 'Webflow']],
+  ['backend', ['AWS Lambda', 'DynamoDB', 'Cognito', 'S3 · API Gateway', 'AWS CDK', 'Supabase', 'Neon']],
   ['glue', ['Make.com', 'Zapier', 'Webhooks', 'Postmark / SES']],
 ];
 
@@ -66,9 +77,9 @@ export default function RedesignHome() {
         <div className={styles.row}>
           <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>alex.bilba</Link>
           <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>·</span>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>fullstack dev + ui designer</span>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>·</span>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>tacoma / pacific time</span>
+          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>{ROLE}</span>
+          <span className={`${styles.dim} ${styles.topbarLeftExtra} ${styles.topbarLocation}`}>·</span>
+          <span className={`${styles.dim} ${styles.topbarLeftExtra} ${styles.topbarLocation}`}>tacoma / pacific time</span>
         </div>
         <nav className={styles.topbarRight}>
           {NAV.map(([label, href]) => (
@@ -121,30 +132,31 @@ export default function RedesignHome() {
 
       {/* ── hero ── */}
       <section className={styles.hero} id="whoami">
-        <div className={styles.heroGrid}>
-          <div>
-            <div className={styles.label}><SectionLabel hash="whoami">whoami</SectionLabel></div>
-            <h1 className={`${styles.display} ${styles.heroH1}`}>
-              I plan <br />
-              I build<br />
-              - and <span className={styles.warn}>ship</span><br />
-              to production. No team required.
-            </h1>
-            <div className={styles.metaGrid}>
-              <span className={styles.dim}>role</span>
-              <span>technical PM · platform architect</span>
-              <span className={styles.dim}>focus</span>
-              <span>B2B SaaS · migrations, foundations, POC→production</span>
-              <span className={styles.dim}>stack</span>
-              <span>TypeScript · AWS (Lambda/DynamoDB/Cognito/CDK) · React/Next.js</span>
-              <span className={styles.dim}>uptime</span>
-              <span><span className={styles.ok}>7y</span> · freelance since March 2019</span>
-              <span className={styles.dim}>based</span>
-              <span>Tacoma, WA · UTC−8</span>
-              <span className={styles.dim}>status</span>
-              <span><span className={styles.warn}>taking on select engagements · advisory and platform builds</span></span>
-            </div>
-          </div>
+        <div className={styles.heroLabel}><SectionLabel hash="whoami">whoami</SectionLabel></div>
+        <h1 className={`${styles.display} ${styles.heroH1}`}>
+          From business problems to <span className={styles.ok}>working software</span>.
+        </h1>
+        <p className={styles.heroIntro}>
+          {ROLE} with over seven years of experience connecting business requirements, design, and technology to deliver digital products.
+        </p>
+        <ul className={styles.capabilityTags} aria-label="Capabilities" role="list">
+          {CAPABILITIES.map((capability) => (
+            <li key={capability}>{capability}</li>
+          ))}
+        </ul>
+        <dl className={styles.metaGrid}>
+          <dt className={styles.dim}>role</dt>
+          <dd>{ROLE}</dd>
+          <dt className={styles.dim}>experience</dt>
+          <dd>7+ years · 40+ project engagements</dd>
+          <dt className={styles.dim}>based</dt>
+          <dd>Tacoma, WA · Pacific Time</dd>
+          <dt className={styles.dim}>status</dt>
+          <dd className={styles.ok}>{AVAILABILITY}</dd>
+        </dl>
+        <div className={styles.heroActions}>
+          <a className={styles.heroPrimary} href="#work">Explore my work</a>
+          <a href="#now">Get in touch</a>
         </div>
       </section>
 
@@ -320,8 +332,7 @@ export default function RedesignHome() {
           <div>
             <SectionLabel hash="now">/now</SectionLabel>
             <h2 className={`${styles.display} ${styles.nowH2}`}>
-              Open to select work.<br />
-              <span className={styles.warn}>Email beats DMs.</span>
+              Get in touch.
             </h2>
             <MailtoLine />
           </div>
@@ -331,7 +342,7 @@ export default function RedesignHome() {
               <span className={styles.dim}>current project</span>
               <span>buildcore · ongoing fullstack work</span>
               <span className={styles.dim}>availability</span>
-              <span className={styles.warn}>selective · advisory and build work</span>
+              <span className={styles.ok}>{AVAILABILITY}</span>
               <span className={styles.dim}>response time</span>
               <span className={styles.ok}>&lt; 24h on weekdays</span>
               <span className={styles.dim}>timezone</span>
