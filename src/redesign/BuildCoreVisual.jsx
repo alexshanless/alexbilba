@@ -3,7 +3,7 @@ import styles from './BuildCoreVisual.module.css';
 const VIEWS = {
   overview: {
     title: 'Operations overview',
-    description: 'A sample BuildCore dashboard with a workspace sidebar, a project review queue, and upcoming site visits.',
+    description: 'A sample BuildCore dashboard with a project review queue, schedule and team summaries, and a property list.',
   },
   procurement: {
     title: 'Purchase requests',
@@ -37,12 +37,17 @@ const VIEWS = {
   },
 };
 
-const NAVIGATION = [
-  ['overview', 'Overview'],
-  ['projects', 'Projects'],
-  ['properties', 'Properties'],
-  ['calendar', 'Calendar'],
-  ['users', 'Users'],
+const NAVIGATION = ['Home', 'Properties', 'Calendar', 'Users', 'Analytics'];
+
+const REVIEW_ITEMS = [
+  ['DEMO-14', 'Estimate approval', 'Today', 'SR', 'Pre-construction'],
+  ['DEMO-21', 'Walkthrough review', 'Yesterday', 'JC', 'Quality check'],
+  ['DEMO-35', 'Vendor confirmation', 'Monday', 'SR', 'Construction'],
+];
+
+const SAMPLE_PROPERTIES = [
+  ['Alder Row', 'Residential', 'Active'],
+  ['Birch Court', 'Residential', 'In scoping'],
 ];
 
 const SAMPLE_EVENTS = [
@@ -72,20 +77,51 @@ function SampleTable({ columns, rows }) {
 
 function Overview() {
   return (
-    <>
-      <div className={styles.queue}>
-        <div className={styles.queueLabel}>Review queue</div>
-        <SampleTable columns={['Task', 'Project', 'Status']} rows={[
-          ['Review estimate', 'Entry repairs', 'Ready'],
-          ['Confirm walkthrough', 'Unit refresh', 'Scheduled'],
-        ]} />
+    <div className={styles.dashboard}>
+      <div className={styles.dashboardBar}>
+        <strong><span aria-hidden="true">▤</span> BuildCore</strong>
+        <span className={styles.dashboardSearch}>⌕ Search workspace</span>
       </div>
-      <div className={styles.dashboardEvent}>
-        <span>Next on the calendar</span>
-        <strong>Site visit · Alder Row</strong>
-        <small>Mon 10 · 09:00</small>
+      <div className={styles.dashboardLayout}>
+        <div className={styles.sidebar}>
+          {NAVIGATION.map((label) => <span key={label}>{label}</span>)}
+        </div>
+        <div className={styles.dashboardContent}>
+          <div className={styles.dashboardTitle}>Operations overview</div>
+          <div className={styles.dashboardPanel}>
+            <div className={styles.queueLabel}>Needs your attention</div>
+            <table className={`${styles.sampleTable} ${styles.dashboardTable}`}>
+              <thead><tr><th>Project</th><th>Submitted</th><th>Assignee</th><th>Stage</th></tr></thead>
+              <tbody>
+                {REVIEW_ITEMS.map(([id, task, submitted, initials, stage]) => (
+                  <tr key={id}>
+                    <th scope="row">{id}<small>{task}</small></th>
+                    <td>{submitted}</td>
+                    <td><span className={styles.initials}>{initials}</span></td>
+                    <td><span className={styles.badge} data-stage={stage}>{stage}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.dashboardSummary}>
+            <div><span>Schedule</span><strong>Site visit</strong><small>Mon 10 · Alder Row</small></div>
+            <div><span>Team</span><strong>8 members</strong><small>1 invite pending</small></div>
+            <div><span>Invoices</span><strong>2 open</strong><small>Awaiting payment</small></div>
+          </div>
+          <div className={styles.dashboardPanel}>
+            <table className={`${styles.sampleTable} ${styles.dashboardTable} ${styles.propertyTable}`}>
+              <thead><tr><th>Property</th><th>Type</th><th>Status</th></tr></thead>
+              <tbody>
+                {SAMPLE_PROPERTIES.map(([name, type, status]) => (
+                  <tr key={name}><th scope="row">{name}</th><td>{type}</td><td><span className={styles.badge}>{status}</span></td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -142,7 +178,7 @@ function Calendar() {
   );
 }
 
-const SAMPLE_VIEWS = { overview: Overview, procurement: Procurement, properties: Properties, calendar: Calendar };
+const SAMPLE_VIEWS = { procurement: Procurement, properties: Properties, calendar: Calendar };
 
 export default function BuildCoreVisual({ view = 'overview', compact = false }) {
   const { title, description, columns, rows } = VIEWS[view];
@@ -152,18 +188,12 @@ export default function BuildCoreVisual({ view = 'overview', compact = false }) 
   return (
     <figure className={`${styles.figure} ${compact ? styles.compact : ''}`} data-preview={view}>
       <div className={styles.window} role="img" aria-label={description}>
-        {view === 'overview' && (
-          <div className={styles.sidebar}>
-            <strong>BuildCore</strong>
-            {NAVIGATION.map(([id, label]) => (
-              <span key={id} className={id === view ? styles.active : undefined}>{label}</span>
-            ))}
+        {view === 'overview' ? <Overview /> : (
+          <div className={styles.screen}>
+            <div className={styles.screenTitle}>{title}</div>
+            {SampleView ? <SampleView /> : <SampleTable columns={columns} rows={rows} />}
           </div>
         )}
-        <div className={styles.screen}>
-          <div className={styles.screenTitle}>{title}</div>
-          {SampleView ? <SampleView /> : <SampleTable columns={columns} rows={rows} />}
-        </div>
       </div>
       <figcaption><span>{caption}</span> · Illustrative reconstruction with fictional data</figcaption>
     </figure>

@@ -15,33 +15,148 @@
   font: 13px/1.4 system-ui, sans-serif;
 }
 
-.sidebar {
-  display: flex;
-  flex: 0 0 124px;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 10px;
-  border-right: 1px solid #e2e8ec;
-  background: #fff;
-  border-radius: 5px 0 0 5px;
-  color: #4e606d;
+.dashboard {
+  width: 100%;
+  min-width: 0;
 }
 
-.sidebar strong {
-  padding: 0 7px 8px;
-  color: #172b36;
-  font-size: 14px;
+.dashboardBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-bottom: 1px solid #e2e8ec;
+  background: #fff;
+  border-radius: 5px 5px 0 0;
+}
+
+.dashboardBar strong span {
+  margin-right: 3px;
+  color: #146663;
+}
+
+.dashboardSearch {
+  padding: 3px 14px 3px 6px;
+  border: 1px solid #e2e8ec;
+  border-radius: 4px;
+  color: #4e606d;
+  font-size: 10px;
+}
+
+.dashboardLayout {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 7px;
+  border-right: 1px solid #e2e8ec;
+  background: #fff;
+  border-radius: 0 0 0 5px;
+  color: #4e606d;
+  font-size: 11px;
 }
 
 .sidebar span {
-  padding: 5px 7px;
+  padding: 4px 6px;
 }
 
-.sidebar .active {
+.sidebar span:first-child {
   border-radius: 4px;
   background: #e4f3f1;
   color: #146663;
   font-weight: 600;
+}
+
+.dashboardContent {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.dashboardTitle {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.dashboardPanel,
+.dashboardSummary > div {
+  border: 1px solid #e2e8ec;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.dashboardPanel .dashboardTable {
+  border: 0;
+  font-size: 11px;
+}
+
+.dashboardTable th,
+.dashboardTable td {
+  padding: 4px 6px;
+}
+
+.dashboardTable th:first-child {
+  width: 36%;
+}
+
+.dashboardTable small,
+.dashboardSummary span,
+.dashboardSummary small {
+  display: block;
+  color: #4e606d;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.dashboardTable .badge {
+  font-size: 10px;
+}
+
+.initials {
+  display: inline-grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf2f4;
+  color: #405761;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.badge[data-stage='Construction'] {
+  background: #fff0ce;
+  color: #674600;
+}
+
+.badge[data-stage='Quality check'] {
+  background: #eae8f7;
+  color: #503b7c;
+}
+
+.dashboardSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.dashboardSummary > div {
+  padding: 5px 6px;
+}
+
+.dashboardSummary strong {
+  display: block;
+  font-size: 11px;
+}
+
+.compact .dashboardLayout {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .screen {
@@ -58,9 +173,7 @@
   letter-spacing: -0.025em;
 }
 
-.queue,
 .sampleTable,
-.dashboardEvent,
 .propertyCards li,
 .calendar li,
 .procurement > div {
@@ -109,25 +222,11 @@
 }
 
 .queueLabel {
-  padding: 9px;
+  padding: 4px 6px;
+  font-size: 11px;
   font-weight: 650;
 }
 
-.queue .sampleTable {
-  border: 0;
-  border-radius: 0;
-}
-
-.dashboardEvent {
-  display: grid;
-  gap: 4px;
-  margin-top: 10px;
-  padding: 9px 10px;
-  border-left: 3px solid #008c95;
-}
-
-.dashboardEvent span,
-.dashboardEvent small,
 .calendar li > span,
 .calendar small,
 .propertyCards li > span:first-of-type {
@@ -208,6 +307,10 @@
 }
 
 @media (max-width: 600px) {
+  .dashboardLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .sidebar {
     display: none;
   }
@@ -222,23 +325,38 @@
   }
 }
 
-@media (max-width: 370px) {
-  .figure[data-preview='overview'] .screen {
-    padding: 8px;
+@media (max-width: 500px) {
+  .dashboardTable th:nth-child(2),
+  .dashboardTable th:nth-child(3):not(:last-child),
+  .dashboardTable td:nth-child(2),
+  .dashboardTable td:nth-child(3):not(:last-child),
+  .dashboardSearch {
+    display: none;
   }
 
-  .queueLabel {
+  .dashboardTable th:first-child {
+    width: 59%;
+  }
+}
+
+@media (max-width: 370px) {
+  .dashboardContent {
+    gap: 5px;
     padding: 6px;
+  }
+
+  .dashboardTitle {
+    font-size: 13px;
+  }
+
+  .dashboardPanel:not(:last-child) tr:nth-child(n + 3),
+  .propertyTable tbody tr + tr,
+  .dashboardSummary small {
+    display: none;
   }
 
   .sampleTable th,
   .sampleTable td {
-    padding: 4px;
-  }
-
-  .dashboardEvent {
-    gap: 2px;
-    margin-top: 8px;
-    padding: 6px 8px;
+    padding: 3px 4px;
   }
 }
