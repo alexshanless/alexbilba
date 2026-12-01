@@ -6,7 +6,7 @@ import ThemeToggle from './ThemeToggle';
 import ContactLink from './ContactLink';
 import BuildCoreVisual from './BuildCoreVisual';
 import { BUILDCORE_OUTCOME, BUILDCORE_PATH, BUILDCORE_SUMMARY, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
-import { CONTACT_AVAILABILITY, INDUSTRY_EXPERIENCE, PROFESSIONAL_TITLE } from './portfolioContent';
+import { CONTACT_AVAILABILITY, INDUSTRY_EXPERIENCE, PROFESSIONAL_TITLE, PROJECT_ENGAGEMENT_COUNT } from './portfolioContent';
 import { SELECTED_PROJECTS, WORK_FILTERS, WORK_ARCHIVE } from './workData';
 
 const EMAIL = 'direct@alexbilba.com';
@@ -118,7 +118,9 @@ export default function WorkPage() {
           Projects across product development, technical leadership, and digital experiences, from business
           websites to complex operational platforms.
         </p>
-        <p className={styles.experience}><strong>{INDUSTRY_EXPERIENCE}</strong> of industry experience</p>
+        <p className={styles.experience}>
+          <strong>{INDUSTRY_EXPERIENCE}</strong> of industry experience · <strong>{PROJECT_ENGAGEMENT_COUNT}</strong> project engagements
+        </p>
       </section>
 
       <Rule />

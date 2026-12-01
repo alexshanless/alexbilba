@@ -9,7 +9,7 @@ import BuildCoreVisual from './BuildCoreVisual';
 import study from './CaseStudyBuildCore.module.css';
 import { BUILDCORE_PATH, BUILDCORE_SUMMARY, BUILDCORE_OUTCOME, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
 import ContactLink from './ContactLink';
-import { CONTACT_AVAILABILITY, INDUSTRY_EXPERIENCE, PROFESSIONAL_TITLE } from './portfolioContent';
+import { CONTACT_AVAILABILITY, INDUSTRY_EXPERIENCE, PROFESSIONAL_TITLE, PROJECT_ENGAGEMENT_COUNT } from './portfolioContent';
 import { SELECTED_PROJECTS } from './workData';
 
 const NAV = [
@@ -132,7 +132,7 @@ export default function RedesignHome() {
           <dt className={styles.dim}>role</dt>
           <dd>{PROFESSIONAL_TITLE}</dd>
           <dt className={styles.dim}>experience</dt>
-          <dd>{INDUSTRY_EXPERIENCE}</dd>
+          <dd>{INDUSTRY_EXPERIENCE} · {PROJECT_ENGAGEMENT_COUNT} project engagements</dd>
           <dt className={styles.dim}>based</dt>
           <dd>Tacoma, WA · Pacific Time</dd>
           <dt className={styles.dim}>status</dt>
