@@ -1,29 +1,103 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { getCanonicalUrl, getPageHead, PAGES, SITE_ORIGIN } from '../src/siteMetadata.js';
 
 const routes = Object.keys(PAGES);
-const headings = [
-  'From business problems to',
-  'Selected work.',
-  'From procurement to an integrated business operations platform.',
-  'Migrating a live B2B platform to serverless AWS',
-];
+const headings = {
+  '/': 'From business problems to',
+  '/work': 'Selected work.',
+  '/work/buildcore': 'From procurement to an integrated business operations platform.',
+  '/work/platform-migration': 'Migrating a live B2B platform to serverless AWS',
+};
+const titles = new Set();
+const descriptions = new Set();
+const shareImages = new Set();
+const isPreview = Boolean(process.env.CONTEXT && process.env.CONTEXT !== 'production');
+const hostConfig = await readFile('netlify.toml', 'utf8');
 
-for (const [index, route] of routes.entries()) {
+function readMeta(html, kind, key) {
+  return [...html.matchAll(/<meta data-route-head (name|property)="([^"]+)" content="([^"]*)">/g)]
+    .find((match) => match[1] === kind && match[2] === key)?.[3];
+}
+
+for (const route of routes) {
   const html = await readFile('dist' + (route === '/' ? '' : route) + '/index.html', 'utf8');
-  const { title } = getPageHead(route);
-  assert(html.includes('<title>' + title + '</title>'), 'Missing title on ' + route);
-  assert(html.includes('rel="canonical" href="' + getCanonicalUrl(route) + '"'), 'Missing canonical on ' + route);
-  assert(html.includes('property="og:image"') && html.includes('name="twitter:description"'), 'Missing share metadata on ' + route);
-  assert(html.includes('id="main-content"') && html.includes(headings[index]), 'Missing prerendered content on ' + route);
+  const url = getCanonicalUrl(route);
+  const { title, structuredData } = getPageHead(route, isPreview);
+  assert.deepEqual([...html.matchAll(/<title>(.*?)<\/title>/g)].map((match) => match[1]), [title], route);
+  assert(!titles.has(title), 'Duplicate title on ' + route);
+  titles.add(title);
+  const description = readMeta(html, 'name', 'description');
+  assert(description?.trim() && !descriptions.has(description), 'Missing or duplicate description on ' + route);
+  descriptions.add(description);
+  assert(html.includes('rel="canonical" href="' + url + '"'), 'Missing canonical on ' + route);
+  assert.equal(readMeta(html, 'property', 'og:url'), url);
+  assert.equal(readMeta(html, 'name', 'robots'), isPreview ? 'noindex' : 'index, follow');
+  assert.equal(html.includes('<html lang="en" data-preview>'), isPreview);
+  assert(html.includes('id="main-content"') && html.includes(headings[route]), 'Missing prerendered content on ' + route);
+  assert(html.includes('href="/work') && html.includes('href="mailto:'), 'Missing prerendered links on ' + route);
+
+  const image = readMeta(html, 'property', 'og:image');
+  assert.equal(new URL(image).origin, SITE_ORIGIN, 'Share images must be absolute and first party');
+  assert.equal(readMeta(html, 'name', 'twitter:image'), image);
+  assert(readMeta(html, 'property', 'og:image:alt') && readMeta(html, 'name', 'twitter:image:alt'));
+  assert.equal(readMeta(html, 'property', 'og:image:width'), '1200');
+  assert.equal(readMeta(html, 'property', 'og:image:height'), '630');
+  assert(!shareImages.has(image), 'Duplicate sharing image on ' + route);
+  shareImages.add(image);
+  const png = await readFile('dist' + new URL(image).pathname);
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+
+  const scripts = [...html.matchAll(/<script type="application\/ld\+json" data-route-head>(.*?)<\/script>/gs)];
+  assert.equal(scripts.length, 1, 'Expected one JSON-LD script on ' + route);
+  const graph = JSON.parse(scripts[0][1]);
+  assert.deepEqual(graph, structuredData);
+  assert.equal(graph['@context'], 'https://schema.org');
+  const ids = new Set(graph['@graph'].map((node) => node['@id']));
+  assert.equal(ids.size, graph['@graph'].length, 'Duplicate entity IDs');
+  for (const node of graph['@graph']) {
+    assert.equal(new URL(node['@id']).origin, SITE_ORIGIN);
+    for (const value of Object.values(node)) {
+      if (value && typeof value === 'object' && !Array.isArray(value) && '@id' in value) {
+        assert(ids.has(value['@id']), 'Unresolved entity reference on ' + route);
+      }
+    }
+  }
+  const find = (type) => graph['@graph'].find((node) => node['@type'] === type);
+  assert.equal(find('Person')['@id'], SITE_ORIGIN + '/#person');
+  assert.equal(find('WebSite')['@id'], SITE_ORIGIN + '/#website');
+  assert.equal(new Set(find('Person').sameAs).size, 2);
+  assert(find('Person').sameAs.every((profile) => new URL(profile).protocol === 'https:'));
+  if (route === '/') {
+    assert.equal(find('ProfilePage').mainEntity['@id'], find('Person')['@id']);
+    assert(!find('BreadcrumbList'));
+  } else {
+    const breadcrumbs = find('BreadcrumbList').itemListElement;
+    assert(breadcrumbs.length > 1);
+    assert.deepEqual(breadcrumbs.map(({ position }) => position), breadcrumbs.map((_, index) => index + 1));
+    assert.equal(breadcrumbs.at(-1).item, url);
+    if (route === '/work') assert.equal(find('CollectionPage').url, url);
+    else {
+      assert.equal(find('Article').url, url);
+      assert.equal(find('Article').author['@id'], find('Person')['@id']);
+      assert.equal(find('Article').image, image);
+    }
+  }
+
+  const themeScript = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert(themeScript, 'Missing initial theme script');
+  const digest = createHash('sha256').update(themeScript).digest('base64');
+  assert(hostConfig.includes("'sha256-" + digest + "'"), 'Theme script must be permitted by the hosting CSP hash');
 }
 
 const missing = await readFile('dist/404.html', 'utf8');
-assert(missing.includes('Page unavailable.') && missing.includes('content="noindex"'), 'Missing noindex 404 page');
-assert(!missing.includes('rel="canonical"'), 'The 404 page must have no canonical');
+assert(missing.includes('Page unavailable.') && missing.includes('content="noindex"') && missing.includes('href="/"'));
+assert(!missing.includes('rel="canonical"') && !missing.includes('application/ld+json'));
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), routes.map(getCanonicalUrl));
 const robots = await readFile('dist/robots.txt', 'utf8');
-assert(robots.includes('Sitemap: ' + SITE_ORIGIN + '/sitemap.xml'));
-console.log('Verified four prerendered routes, share metadata, sitemap, robots.txt, and the 404 page.');
+assert(robots.includes('Allow: /') && robots.includes('Sitemap: ' + SITE_ORIGIN + '/sitemap.xml'));
+console.log('Verified prerendered pages, unique metadata, JSON-LD, sharing images, CSP hash, 404 and indexing directives (' + (isPreview ? 'preview' : 'production') + ').');

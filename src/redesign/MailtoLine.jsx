@@ -12,14 +12,14 @@ export default function MailtoLine() {
         type="button"
         className={`${styles.term} ${styles.mailLine}`}
         onClick={() => copy(EMAIL)}
-        aria-label={`Copy email address: ${EMAIL}`}
+        aria-label={status === 'copied' ? `copied · ${EMAIL}` : `mail ${EMAIL}, copy email address`}
       >
         <span className={styles.mailEdge} aria-hidden="true">▍ </span>
         {status === 'copied' ? (
-          <span><span className={styles.prompt}>$</span> copied · {EMAIL}</span>
+          <span><span className={styles.prompt} aria-hidden="true">$</span> copied · {EMAIL}</span>
         ) : (
           <span>
-            <span className={styles.prompt}>$</span> mail {EMAIL}
+            <span className={styles.prompt} aria-hidden="true">$</span> mail {EMAIL}
             <span className={`${styles.cursor} ${styles.cursorBlink}`} aria-hidden="true">_</span>
           </span>
         )}

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { getCanonicalUrl, getPageHead, PAGES, SITE_ORIGIN } from '../src/siteMetadata.js';
+import { getCanonicalUrl, getPageHead, PAGES, serializeJsonLd, SITE_ORIGIN } from '../src/siteMetadata.js';
 
 await build();
 
@@ -37,13 +37,14 @@ try {
 
   const routes = Object.keys(PAGES);
   for (const path of [...routes, '/404']) {
-    const { title, tags } = getPageHead(path, isPreview);
+    const { title, tags, structuredData } = getPageHead(path, isPreview);
     const head = [
       `<title>${escapeHtml(title)}</title>`,
       ...tags.map(([tag, values]) => {
         const attributes = Object.entries(values).map(([key, value]) => `${key}="${escapeHtml(value)}"`);
         return `<${tag} data-route-head ${attributes.join(' ')}>`;
       }),
+      ...(structuredData ? [`<script type="application/ld+json" data-route-head>${serializeJsonLd(structuredData)}</script>`] : []),
     ].join('\n    ');
 
     const html = template

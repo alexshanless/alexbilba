@@ -32,6 +32,7 @@
   overflow-x: clip;
 }
 
+:global(html[data-initial-theme='light']) .page,
 .page[data-theme='light'] {
   --bg: #f1eee6;
   --ink: #16140f;

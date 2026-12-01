@@ -7,7 +7,7 @@ import CaseStudyBuildCore from './redesign/CaseStudyBuildCore';
 import { BUILDCORE_PATH, MIGRATION_PATH } from './redesign/buildcoreContent';
 import RouteTransition from './redesign/RouteTransition';
 import styles from './redesign/RedesignHome.module.css';
-import { getPageHead } from './siteMetadata';
+import { getPageHead, serializeJsonLd } from './siteMetadata';
 
 function RouteEffects() {
   const { pathname, hash } = useLocation();
@@ -23,6 +23,13 @@ function RouteEffects() {
       element.setAttribute('data-route-head', '');
       for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
       document.head.append(element);
+    }
+    if (page.structuredData) {
+      const script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.setAttribute('data-route-head', '');
+      script.textContent = serializeJsonLd(page.structuredData);
+      document.head.append(script);
     }
   }, [pathname]);
 

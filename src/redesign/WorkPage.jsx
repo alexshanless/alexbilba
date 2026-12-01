@@ -58,7 +58,7 @@ function ProjectCard({ project }) {
         <ul className={styles.projectTags} aria-label="Technologies" role="list">
           {project.technologies.map((technology) => <li className={styles.tag} key={technology}>{technology}</li>)}
         </ul>
-        <a className={styles.caseStudyLink} href={project.link} target="_blank" rel="noreferrer" aria-label={`Visit current ${project.name} website (opens in a new tab)`}>
+        <a className={styles.caseStudyLink} href={project.link} target="_blank" rel="noreferrer" aria-label={`Current site for ${project.name} (opens in a new tab)`}>
           Current site ↗
         </a>
       </div>

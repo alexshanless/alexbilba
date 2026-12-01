@@ -34,6 +34,7 @@
   transition: background-color 0ms, color 0ms;
 }
 
+:global(html[data-initial-theme='light']) .page,
 .page[data-theme='light'] {
   --bg: #f1eee6;
   --ink: #16140f;
@@ -937,7 +938,8 @@
 @media print {
   .page,
   .page[data-theme='dark'],
-  .page[data-theme='light'] {
+  :global(html[data-initial-theme='light']) .page,
+.page[data-theme='light'] {
     --bg: #ffffff;
     --ink: #111111;
     --soft: #444444;

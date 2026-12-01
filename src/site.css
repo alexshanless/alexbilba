@@ -19,6 +19,10 @@ body {
   line-height: 1.6;
 }
 
+html[data-initial-theme='light'] body {
+  background-color: #f1eee6;
+}
+
 .sr-only,
 .skip-link:not(:focus) {
   position: absolute;

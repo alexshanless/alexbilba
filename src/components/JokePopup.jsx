@@ -27,7 +27,7 @@ const JokePopup = () => {
 
 		window.addEventListener('scroll', handleScroll);
 		return () => window.removeEventListener('scroll', handleScroll);
-	}, [isVisible]);
+	}, [isVisible, hasClosed]);
 
 	const fetchJoke = async () => {
 		if (loading) return;

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'alex_theme';
 const THEME_EVENT = 'portfolio-theme-change';
@@ -46,5 +46,10 @@ function toggleTheme() {
 }
 
 export function useTheme() {
-  return { theme: useSyncExternalStore(subscribe, getTheme, getServerTheme), toggleTheme };
+  const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme);
+  useEffect(() => {
+    if (theme === getTheme()) delete document.documentElement.dataset.initialTheme;
+  }, [theme]);
+
+  return { theme, toggleTheme };
 }
