@@ -223,7 +223,13 @@ a.studyLink {
 }
 
 .module figure {
-  margin-top: auto;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.module figure > div {
+  flex: 1;
 }
 
 .module p {

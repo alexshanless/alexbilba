@@ -11,29 +11,19 @@ const VIEWS = {
   },
   users: {
     title: 'Users',
-    description: 'A sample user directory showing a client and a vendor organization, their roles, and record status.',
-    columns: ['Organization', 'Role', 'Status'],
-    rows: [
-      ['Alder Row Housing', 'Client', 'Active'],
-      ['Juniper Field Works', 'Vendor', 'Active'],
-    ],
+    description: 'A fictional client and vendor directory with role and invitation status, plus the active vendor’s assignment.',
   },
   properties: {
     title: 'Properties',
-    description: 'Two fictional property cards showing verification status and the number of linked construction projects.',
+    description: 'A fictional property directory showing verification status and the selected property’s two linked construction projects.',
   },
   projects: {
     title: 'Projects',
-    description: 'Two fictional construction projects linked to the same property, each with its own lifecycle status.',
-    columns: ['Project', 'Property', 'Stage'],
-    rows: [
-      ['Entry repairs', 'Alder Row', 'Scoping'],
-      ['Unit refresh', 'Alder Row', 'Quality check'],
-    ],
+    description: 'Two fictional projects at Alder Row with separate stages and the quality check to walkthrough handoff for Unit refresh.',
   },
   calendar: {
     title: 'Calendar',
-    description: 'A sample schedule showing a site visit on Monday, a progress inspection on Tuesday, and a walkthrough on Wednesday.',
+    description: 'A three-day fictional calendar with times and properties for a site visit, progress inspection, and walkthrough.',
   },
 };
 
@@ -50,11 +40,29 @@ const SAMPLE_PROPERTIES = [
   ['Birch Court', 'Residential', 'In scoping'],
 ];
 
-const SAMPLE_EVENTS = [
-  ['Mon 10', 'Site visit', 'Alder Row'],
-  ['Tue 11', 'Progress inspection', 'Birch Court'],
-  ['Wed 12', 'Walkthrough', 'Alder Row'],
+const LINKED_PROJECTS = [
+  ['Entry repairs', 'DEMO-14', 'Pre-construction'],
+  ['Unit refresh', 'DEMO-21', 'Quality check'],
 ];
+
+const SAMPLE_EVENTS = [
+  ['Mon 10', '09:00', 'Site visit', 'Alder Row'],
+  ['Tue 11', '11:30', 'Progress inspection', 'Birch Court'],
+  ['Wed 12', '14:00', 'Walkthrough', 'Alder Row'],
+];
+
+function WorkspaceBar({ section }) {
+  return (
+    <div className={styles.dashboardBar}>
+      <strong><span aria-hidden="true">▤</span> BuildCore</strong>
+      {section ? (
+        <span className={styles.workspaceSection}>Workspace / {section}</span>
+      ) : (
+        <span className={styles.dashboardSearch}>⌕ Search workspace</span>
+      )}
+    </div>
+  );
+}
 
 function SampleTable({ columns, rows }) {
   return (
@@ -63,11 +71,11 @@ function SampleTable({ columns, rows }) {
         <tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr>
       </thead>
       <tbody>
-        {rows.map(([record, related, status]) => (
+        {rows.map(([record, detail, category, status]) => (
           <tr key={record}>
-            <th scope="row">{record}</th>
-            <td>{related}</td>
-            <td><span className={styles.badge}>{status}</span></td>
+            <th scope="row">{record}<small>{detail}</small></th>
+            <td>{category}</td>
+            <td><span className={styles.badge} data-stage={status}>{status}</span></td>
           </tr>
         ))}
       </tbody>
@@ -78,10 +86,7 @@ function SampleTable({ columns, rows }) {
 function Overview() {
   return (
     <div className={styles.dashboard}>
-      <div className={styles.dashboardBar}>
-        <strong><span aria-hidden="true">▤</span> BuildCore</strong>
-        <span className={styles.dashboardSearch}>⌕ Search workspace</span>
-      </div>
+      <WorkspaceBar />
       <div className={styles.dashboardLayout}>
         <div className={styles.sidebar}>
           {NAVIGATION.map((label) => <span key={label}>{label}</span>)}
@@ -147,41 +152,86 @@ function Procurement() {
   );
 }
 
+function Users() {
+  return (
+    <>
+      <SampleTable columns={['Organization', 'Role', 'Access']} rows={[
+        ['Alder Row Housing', 'Property team', 'Client', 'Active'],
+        ['Juniper Field Works', 'Field services', 'Vendor', 'Active'],
+        ['Cedar Bench Supply', 'Materials supplier', 'Vendor', 'Invite pending'],
+      ]} />
+      <div className={styles.detailPanel}>
+        <span>Vendor assignment</span>
+        <strong>Juniper Field Works · Entry repairs</strong>
+        <small>Alder Row · Assigned to site visit</small>
+      </div>
+    </>
+  );
+}
+
 function Properties() {
   return (
-    <ul className={styles.propertyCards} role="list">
-      <li>
-        <strong>Alder Row</strong>
-        <span>2 linked projects</span>
-        <span className={styles.badge}>Verified</span>
-      </li>
-      <li>
-        <strong>Birch Court</strong>
-        <span>1 linked project</span>
-        <span className={styles.badge}>Review needed</span>
-      </li>
-    </ul>
+    <>
+      <SampleTable columns={['Property', 'Type', 'Verification']} rows={[
+        ['Alder Row', '2 linked projects', 'Residential', 'Verified'],
+        ['Birch Court', '1 linked project', 'Residential', 'Review needed'],
+      ]} />
+      <div className={styles.detailPanel}>
+        <span>Alder Row · Linked projects</span>
+        <ul className={styles.detailList} role="list">
+          {LINKED_PROJECTS.map(([name, id, stage]) => (
+            <li key={id}><strong>{name}</strong><span className={styles.badge} data-stage={stage}>{stage}</span></li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+function Projects() {
+  return (
+    <>
+      <SampleTable columns={['Project', 'Property', 'Stage']} rows={
+        LINKED_PROJECTS.map(([name, id, stage]) => [name, id, 'Alder Row', stage])
+      } />
+      <div className={styles.detailPanel}>
+        <span>Unit refresh · Next handoff</span>
+        <strong>Quality check → Walkthrough</strong>
+        <small>Confirm the visit before closing the punch list.</small>
+      </div>
+    </>
   );
 }
 
 function Calendar() {
   return (
-    <ul className={styles.calendar} role="list">
-      {SAMPLE_EVENTS.map(([day, event, property]) => (
-        <li key={day}>
-          <span>{day}</span>
-          <strong>{event}</strong>
-          <small>{property}</small>
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className={styles.calendarRange}><strong>Week of Jun 10</strong><span>Site schedule</span></div>
+      <ul className={styles.calendar} role="list">
+        {SAMPLE_EVENTS.map(([day, time, event, property]) => (
+          <li key={day}>
+            <span>{day}</span>
+            <div>
+              <small>{time}</small>
+              <strong>{event}</strong>
+              <small>{property}</small>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className={styles.detailPanel}>
+        <span>Next visit</span>
+        <strong>Alder Row · Entry repairs</strong>
+        <small>Mon 10 · Juniper Field Works</small>
+      </div>
+    </>
   );
 }
 
-const SAMPLE_VIEWS = { procurement: Procurement, properties: Properties, calendar: Calendar };
+const SAMPLE_VIEWS = { procurement: Procurement, users: Users, properties: Properties, projects: Projects, calendar: Calendar };
 
 export default function BuildCoreVisual({ view = 'overview', compact = false }) {
-  const { title, description, columns, rows } = VIEWS[view];
+  const { title, description } = VIEWS[view];
   const SampleView = SAMPLE_VIEWS[view];
   const caption = view === 'procurement' ? 'Early procurement concept' : `BuildCore · ${title}`;
 
@@ -189,9 +239,12 @@ export default function BuildCoreVisual({ view = 'overview', compact = false }) 
     <figure className={`${styles.figure} ${compact ? styles.compact : ''}`} data-preview={view}>
       <div className={styles.window} role="img" aria-label={description}>
         {view === 'overview' ? <Overview /> : (
-          <div className={styles.screen}>
-            <div className={styles.screenTitle}>{title}</div>
-            {SampleView ? <SampleView /> : <SampleTable columns={columns} rows={rows} />}
+          <div className={styles.workspace}>
+            {view !== 'procurement' && <WorkspaceBar section={title} />}
+            <div className={styles.screen}>
+              <div className={styles.screenTitle}>{title}</div>
+              <SampleView />
+            </div>
           </div>
         )}
       </div>

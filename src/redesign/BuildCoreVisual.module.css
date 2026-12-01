@@ -130,7 +130,9 @@
   font-weight: 600;
 }
 
-.badge[data-stage='Construction'] {
+.badge[data-stage='Construction'],
+.badge[data-stage='Invite pending'],
+.badge[data-stage='Review needed'] {
   background: #fff0ce;
   color: #674600;
 }
@@ -174,7 +176,7 @@
 }
 
 .sampleTable,
-.propertyCards li,
+.detailPanel,
 .calendar li,
 .procurement > div {
   border: 1px solid #e2e8ec;
@@ -227,40 +229,105 @@
   font-weight: 650;
 }
 
-.calendar li > span,
-.calendar small,
-.propertyCards li > span:first-of-type {
-  color: #4e606d;
+.workspace {
+  width: 100%;
+  min-width: 0;
 }
 
-.propertyCards,
-.calendar,
-.procurement {
+.workspaceSection,
+.calendarRange span,
+.calendar small,
+.detailPanel > span,
+.detailPanel > small,
+.sampleTable th small {
+  color: #4e606d;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.sampleTable th small {
+  display: block;
+}
+
+.workspace .sampleTable th:first-child {
+  width: 48%;
+}
+
+.detailPanel {
   display: grid;
-  gap: 8px;
+  gap: 4px;
+  margin-top: 9px;
+  padding: 8px 9px;
+  border-left: 3px solid #008c95;
+  font-size: 12px;
+}
+
+.detailPanel > span {
+  color: #146663;
+  font-weight: 650;
+}
+
+.detailList {
   list-style: none;
 }
 
-.propertyCards,
+.detailList li,
+.calendarRange {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.detailList li + li {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #e2e8ec;
+}
+
+.calendar,
+.procurement {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+
 .procurement {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.calendarRange {
+  margin-bottom: 6px;
+  font-size: 12px;
 }
 
 .calendar {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.propertyCards li,
 .calendar li,
 .procurement > div {
   display: grid;
   align-content: start;
   gap: 6px;
-  padding: 9px;
+  padding: 8px;
 }
 
 .calendar li {
-  border-top: 2px solid #008c95;
+  padding: 5px;
+  color: #405761;
+  font-size: 11px;
+}
+
+.calendar li > div {
+  display: grid;
+  gap: 3px;
+  padding: 4px;
+  border-left: 2px solid #008c95;
+  border-radius: 2px;
+  background: #edf7f6;
+  color: #172b36;
 }
 
 .procurement ul {
@@ -326,6 +393,14 @@
 }
 
 @media (max-width: 500px) {
+  .workspace .sampleTable th:first-child {
+    width: 43%;
+  }
+
+  .workspace .sampleTable th:nth-child(2) {
+    width: 23%;
+  }
+
   .dashboardTable th:nth-child(2),
   .dashboardTable th:nth-child(3):not(:last-child),
   .dashboardTable td:nth-child(2),
