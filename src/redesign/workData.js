@@ -1,99 +1,72 @@
-import { BUILDCORE_PATH, BUILDCORE_SUMMARY, BUILDCORE_OUTCOME } from './buildcoreContent';
+import jnaLogo from '../assets/JNA-logo.png';
+import csmediaLogo from '../assets/C.s.media-logo.png';
+import embrLogo from '../assets/EMBR-Logo.png';
+import musclebeesLogo from '../assets/musclebees-logo.png';
 
-/* ============================================================
-   /work page data.
-   Bodies are written from real research of each live site, not
-   placeholders. `outcome` is optional. The card omits it when no outcome is available.
-   `thumb` is a key resolved to a component in WorkPage.jsx.
-   Order: BuildCore (flagship) → client work newest-first → side.
-   ============================================================ */
-
-// Featured + grid. Order = display order. BuildCore is featured.
-export const WORK_PROJECTS = [
+export const SELECTED_PROJECTS = [
   {
-    id: 'buildcore',
-    featured: true,
-    year: '3+ years',
-    name: 'BuildCore',
-    subtitle: 'Construction and property operations',
-    status: 'concluded',
-    category: 'fullstack',
-    caseStudyPath: BUILDCORE_PATH,
-    body: BUILDCORE_SUMMARY,
-    outcome: BUILDCORE_OUTCOME,
-  },
-  {
-    id: 'jna',
+    id: 'project-jna',
     year: '2024',
     name: 'JNA Group',
-    url: 'jnagroup.net.au',
+    industry: 'Structural engineering',
+    summary: 'Website for commercial, residential, and community projects',
     link: 'https://www.jnagroup.net.au/',
-    status: 'live',
-    category: 'marketing site',
-    thumb: 'jna',
+    logo: jnaLogo,
+    lightLogoBackground: true,
     body:
-      'Structural-engineering consultancy serving three audiences that barely overlap: commercial clients, homeowners, and public/community projects. One site, several front doors, no compromise on any of them.',
-    tags: ['marketing site', 'IA', 'copy'],
-    stack: 'Webflow · CMS · copywriting',
-    outcome: null,
+      'JNA Group needed a site that could explain structural consulting to commercial clients, homeowners, and community organizations. I planned the information architecture, wrote the copy, and built the site in Webflow. A CMS organized project examples so visitors could find work relevant to their sector.',
+    technologies: ['Webflow CMS'],
   },
   {
-    id: 'csmedia',
+    id: 'project-csmedia',
     year: '2024',
     name: 'C.S. Media',
-    url: 'csmediaoc.com',
+    industry: 'Digital marketing',
+    summary: 'Agency website organized around client goals',
     link: 'https://www.csmediaoc.com/',
-    status: 'live',
-    category: 'marketing site',
-    thumb: 'csm',
+    logo: csmediaLogo,
     body:
-      'Digital marketing agency built around a goal-first pitch: custom content, video, and a local creator network, sold as outcomes rather than a service menu. Rebuilt the site so the positioning lands — the whole page is the deck.',
-    tags: ['marketing site', 'brand', 'copy'],
-    stack: 'Webflow · brand design · positioning',
-    outcome: null,
+      'C.S. Media combines video, content, and creator partnerships in marketing programs tailored to client goals. I designed and built the agency site in Webflow and worked on the brand presentation and copy. The site organized service descriptions, examples of the agency’s work, and a path to make an inquiry.',
+    technologies: ['Webflow'],
   },
   {
-    id: 'embr',
+    id: 'project-embr',
     year: '2023',
     name: 'EMBR Solar',
-    url: 'embrsolar.com',
+    industry: 'Residential solar',
+    summary: 'Marketing site with a custom 3D hero',
     link: 'https://www.embrsolar.com/',
-    status: 'live',
-    category: 'marketing site',
-    thumb: 'embr',
+    logo: embrLogo,
     body:
-      'Marketing site for a residential solar installer offering purchase, lease, or subscription plans. Anchored by a 3D hero animation that had to load smooth and never become a liability. Conversion-tuned from the first wireframe, copy rewritten alongside the build.',
-    tags: ['marketing site', '3d', 'motion'],
-    stack: 'Webflow · 3D hero · custom code',
-    outcome: null,
+      'EMBR Solar needed to explain several ways for homeowners to go solar. I designed and built the marketing site in Webflow, revised the copy, and implemented a custom 3D hero. The project paired that visual with paths to compare purchase, lease, and subscription options.',
+    technologies: ['Webflow', 'Custom 3D animation'],
   },
   {
-    id: 'bees',
+    id: 'project-bees',
     year: '2021',
     name: 'Muscle Bees',
-    url: 'musclebees.co.uk',
+    industry: 'Sports nutrition · E-commerce',
+    summary: 'Mobile-first Shopify storefront',
     link: 'https://www.musclebees.co.uk/',
-    status: 'live',
-    category: 'e-commerce',
-    thumb: 'bees',
+    logo: musclebeesLogo,
+    lightLogoBackground: true,
     body:
-      'E-commerce build for a UK sports-nutrition retailer carrying premium brands like MuscleTech, Ghost, and Reflex. Conversion-first and mobile-first: product benefits up front, next-day delivery prominent, checkout friction stripped out.',
-    tags: ['e-commerce', 'CRO'],
-    stack: 'custom storefront · CRO · custom JS',
-    outcome: null,
+      'Muscle Bees is a UK sports nutrition retailer with a multi-brand catalog. I built and customized the Shopify storefront with a mobile-first shopping flow. The work focused on surfacing product benefits and delivery information and simplifying the route from browsing to checkout.',
+    technologies: ['Shopify', 'JavaScript'],
   },
 ];
 
-// Filter chips. Counts derive from WORK_PROJECTS categories.
-export const WORK_FILTERS = ['all', 'fullstack', 'marketing site', 'e-commerce'];
+export const WORK_FILTERS = [
+  ['all', 'All work'],
+  ['software', 'Software & platforms'],
+  ['websites', 'Websites & digital experiences'],
+];
 
-// Archive = the real remaining portfolio projects (researched scope per site).
-// `type` is the engagement category, not the platform. No fabricated dates.
-// (Adhero, Valorem, Blur types are best guesses — confirm.)
+// Missing engagement types require confirmation. Preserve the archive entries and known scope.
 export const WORK_ARCHIVE = [
   { name: 'Marjorie Restaurant', scope: 'restaurant · brand + SEO site', type: 'end-to-end', link: 'https://www.marjorierestaurant.com/' },
   { name: 'EdXeno', scope: 'edtech · college-prep app site', type: 'end-to-end', link: 'https://www.edxeno.com/' },
-  { name: 'Adhero', scope: 'UGC creative agency · site', type: 'end-to-end', link: null },
+  { name: 'Adhero', scope: 'UGC creative agency · site', type: null, link: null },
   { name: 'Dog Bandana Co', scope: 'pet accessories · e-commerce', type: 'end-to-end · shopify', link: 'https://dogbandanaco.com/' },
   { name: 'Materially', scope: 'aggregates procurement platform', type: 'build only · webflow', link: null },
   { name: 'Big Health', scope: 'digital therapeutics · marketing site', type: 'migration', link: 'https://www.bighealth.com/' },
@@ -102,7 +75,7 @@ export const WORK_ARCHIVE = [
   { name: 'Beyond the Guidebook', scope: 'small-group travel · bookings', type: 'end-to-end', link: 'https://www.beyondtheguidebooktours.com/' },
   { name: 'Lustre', scope: 'infrared sauna studio · wellness site', type: 'end-to-end', link: 'https://www.lustreinfraredsauna.com/' },
   { name: 'The Fowl Drake', scope: 'waterfowl guide service · shop', type: 'end-to-end · shopify', link: 'https://fowldrake.com/' },
-  { name: 'Valorem', scope: 'enterprise procurement · IA + design', type: 'design', link: 'https://www.valoremps.com/' },
-  { name: 'Blur', scope: 'architecture studio · portfolio', type: 'end-to-end', link: null },
+  { name: 'Valorem', scope: 'enterprise procurement · workflow design', type: null, link: 'https://www.valoremps.com/' },
+  { name: 'Blur', scope: 'architecture studio · portfolio', type: null, link: null },
   { name: 'Rob Adamson', scope: 'artist portfolio', type: 'end-to-end · webflow', link: 'https://rob-adamson-md.webflow.io/' },
 ];

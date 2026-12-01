@@ -9,6 +9,8 @@ import BuildCoreVisual from './BuildCoreVisual';
 import study from './CaseStudyBuildCore.module.css';
 import { BUILDCORE_PATH, BUILDCORE_SUMMARY, BUILDCORE_OUTCOME, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
 import ContactLink from './ContactLink';
+import { CONTACT_AVAILABILITY, INDUSTRY_EXPERIENCE, PROFESSIONAL_TITLE } from './portfolioContent';
+import { SELECTED_PROJECTS } from './workData';
 
 const NAV = [
   ['~/work', '#work'],
@@ -17,10 +19,8 @@ const NAV = [
 ];
 
 const ASCII_RULE = '─'.repeat(120);
-const EMAIL = 'direct@alexbilba.com';
 const UPWORK = 'https://www.upwork.com/freelancers/~01905f084be42da06a?mp_source=share';
 const LINKEDIN = 'https://www.linkedin.com/in/alex-bilba-643898190/';
-const ROLE = 'Technical Product Manager';
 const AVAILABILITY = 'Open to full-time and project opportunities';
 
 const CAPABILITIES = [
@@ -39,21 +39,11 @@ const STACK = [
   ['glue', ['Make.com', 'Zapier', 'Webhooks', 'Postmark / SES']],
 ];
 
-const SHIP_LOG = [
-  ['2026', 'platform migration', 'B2B · construction', 'supabase/postgres → serverless aws · dual-write, reversible cutover', 'case study', MIGRATION_PATH],
-  ['3+ years', 'BuildCore', 'construction operations', 'product design · delivery · automation · development', 'case study', BUILDCORE_PATH],
-  ['2024', 'jnagroup.net.au', 'B2B · structural eng.', 'marketing site · three audiences', 'live', 'https://www.jnagroup.net.au/'],
-  ['2024', 'csmediaoc.com', 'B2B · marketing svc.', 'agency site + brand design', 'live', 'https://www.csmediaoc.com/'],
-  ['2023', 'embrsolar.com', 'B2B/C · solar', 'marketing site · 3D model · monday.com pipeline', 'live', 'https://www.embrsolar.com/'],
-  ['2021', 'musclebees.co.uk', 'D2C · sports nutrition', 'ecommerce at scale · CRO-first', 'live', 'https://www.musclebees.co.uk/'],
-];
-
-const PROCESS = [
-  ['01', 'you write', 'Two paragraphs, sent to direct@. What you do, what you want to ship, by when.'],
-  ['02', 'we talk', 'A 30-minute call within 48 hours. Bring the messy version. I record it.'],
-  ['03', 'you get a quote', 'Fixed price, fixed scope, by end of that week. No deck. No retainer.'],
-  ['04', 'I build', 'A clickable build by week 2. React + AWS underneath. We review Tuesdays, iterate from there.'],
-  ['05', 'we ship', 'App goes to production. Code, deploys, and docs handed off. I stay on call for two weeks.'],
+const APPROACH = [
+  ['Understand', 'Identify the business problem, user needs, existing workflows, and constraints.'],
+  ['Evaluate', 'Compare available solutions and implementation approaches, including feasibility and trade-offs.'],
+  ['Prioritize', 'Define the MVP, clarify requirements, and set a realistic delivery roadmap.'],
+  ['Deliver', 'Coordinate or contribute to implementation, validate outcomes, and adapt as requirements evolve.'],
 ];
 
 function Rule() {
@@ -71,7 +61,7 @@ export default function RedesignHome() {
         <div className={styles.row}>
           <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>alex.bilba</Link>
           <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>·</span>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>{ROLE}</span>
+          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>{PROFESSIONAL_TITLE}</span>
           <span className={`${styles.dim} ${styles.topbarLeftExtra} ${styles.topbarLocation}`}>·</span>
           <span className={`${styles.dim} ${styles.topbarLeftExtra} ${styles.topbarLocation}`}>tacoma / pacific time</span>
         </div>
@@ -82,7 +72,7 @@ export default function RedesignHome() {
             </a>
           ))}
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ say hi" copiedLabel="✓ copied" />
+          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
           <button
             type="button"
             className={styles.menuButton}
@@ -117,7 +107,7 @@ export default function RedesignHome() {
           </nav>
           <ContactLink
             className={styles.overlayStatus}
-            label="→ say hi"
+            label="→ email me"
             copiedLabel="✓ copied"
             onClick={() => setMenuOpen(false)}
           />
@@ -131,7 +121,7 @@ export default function RedesignHome() {
           From business problems to <span className={styles.ok}>working software</span>.
         </h1>
         <p className={styles.heroIntro}>
-          {ROLE} with over seven years of experience connecting business requirements, design, and technology to deliver digital products.
+          {PROFESSIONAL_TITLE} with over seven years of experience connecting business requirements, design, and technology to deliver digital products.
         </p>
         <ul className={styles.capabilityTags} aria-label="Capabilities" role="list">
           {CAPABILITIES.map((capability) => (
@@ -140,9 +130,9 @@ export default function RedesignHome() {
         </ul>
         <dl className={styles.metaGrid}>
           <dt className={styles.dim}>role</dt>
-          <dd>{ROLE}</dd>
+          <dd>{PROFESSIONAL_TITLE}</dd>
           <dt className={styles.dim}>experience</dt>
-          <dd>7+ years · 40+ project engagements</dd>
+          <dd>{INDUSTRY_EXPERIENCE}</dd>
           <dt className={styles.dim}>based</dt>
           <dd>Tacoma, WA · Pacific Time</dd>
           <dt className={styles.dim}>status</dt>
@@ -156,13 +146,55 @@ export default function RedesignHome() {
 
       <Rule />
 
+      {/* ── featured: buildcore ── */}
+      <section className={styles.section} id="work">
+        <div className={study.featureGrid}>
+          <div>
+            <SectionLabel hash="work">featured work</SectionLabel>
+            <h2 className={`${styles.display} ${study.featureTitle}`}>BuildCore</h2>
+            <p className={styles.csProse}>{BUILDCORE_SUMMARY}</p>
+            <p className={styles.csProse}>{BUILDCORE_OUTCOME}</p>
+            <div className={styles.featureLinks}>
+              <Link className={`${styles.csBack} ${study.studyLink}`} to={BUILDCORE_PATH}>Read the BuildCore case study →</Link>
+              <Link className={`${styles.csBack} ${study.studyLink}`} to={MIGRATION_PATH}>AWS migration deep dive →</Link>
+            </div>
+          </div>
+          <BuildCoreVisual compact />
+        </div>
+      </section>
+
+      <Rule />
+
+      {/* ── selected client projects ── */}
+      <section className={styles.section} id="ship-log">
+        <div className={styles.sectionHead}>
+          <SectionLabel hash="ship-log">selected work</SectionLabel>
+          <h2 className={`${styles.display} ${styles.h2}`}>Selected client projects.</h2>
+        </div>
+        <div className={styles.shipTable}>
+          {SELECTED_PROJECTS.map(({ id, name, year, summary, industry }) => (
+            <Link key={id} className={styles.shipRow} to={`/work#${id}`}>
+              <span>
+                <span className={styles.dim}>{year} · </span>
+                <span className={styles.shipProject}>{name}</span>
+              </span>
+              <span className={`${styles.dim} ${styles.shipScope}`}>{summary}</span>
+              <span className={`${styles.dim} ${styles.shipIndustry}`}>{industry}</span>
+              <span className={styles.ok}>Details →</span>
+            </Link>
+          ))}
+        </div>
+        <Link to="/work" className={styles.shipAll}>Explore all work →</Link>
+      </section>
+
+      <Rule />
+
       {/* ── stack ── */}
       <section className={styles.section} id="stack">
         <div className={styles.sectionHead}>
           <SectionLabel hash="stack">the stack</SectionLabel>
           <h2 className={`${styles.display} ${styles.h2}`}>
-            What I actually use, day to day.{' '}
-            <span className={styles.dim}>No "expertise" bar charts. Just the tools.</span>
+            Tools I work with.
           </h2>
         </div>
         <div className={styles.stackGrid}>
@@ -179,86 +211,20 @@ export default function RedesignHome() {
 
       <Rule />
 
-      {/* ── featured: buildcore ── */}
-      <section className={styles.section} id="work">
-        <div className={study.featureGrid}>
-          <div>
-            <SectionLabel hash="work">featured work</SectionLabel>
-            <h2 className={`${styles.display} ${study.featureTitle}`}>BuildCore</h2>
-            <p className={styles.csProse}>{BUILDCORE_SUMMARY}</p>
-            <p className={styles.csProse}>{BUILDCORE_OUTCOME}</p>
-            <Link className={`${styles.csBack} ${study.studyLink}`} to={BUILDCORE_PATH}>Read the case study →</Link>
-          </div>
-          <BuildCoreVisual compact />
-        </div>
-      </section>
-
-      <Rule />
-
-      {/* ── ship log ── */}
-      <section className={styles.section} id="ship-log">
-        <div className={styles.sectionHead}>
-          <SectionLabel hash="ship-log">ship log</SectionLabel>
-          <h2 className={`${styles.display} ${styles.h2}`}>
-            Recent deployments.{' '}
-            <span className={styles.dim}>Click any row for the receipts.</span>
-          </h2>
-        </div>
-        <div className={styles.shipTable}>
-          {SHIP_LOG.map((r) => {
-            const [year, project, category, description, status, link] = r;
-            const isInternal = Boolean(link) && link.startsWith('/');
-            const tagClass = link ? styles.ok : status === 'in dev' ? styles.warn : styles.dim;
-            const tagText = isInternal ? 'case study →' : link ? 'live ↗' : status;
-            const inner = (
-              <>
-                <span>
-                  <span className={styles.dim}>{year} · </span>
-                  <span className={styles.shipProject}>{project}</span>
-                </span>
-                <span className={`${styles.dim} ${styles.shipScope}`}>{description}</span>
-                <span className={`${styles.dim} ${styles.shipStack}`}>{category}</span>
-                <span className={tagClass} style={{ textAlign: 'right' }}>{tagText}</span>
-              </>
-            );
-            if (isInternal) {
-              return (
-                <Link key={project} className={styles.shipRow} to={link}>
-                  {inner}
-                </Link>
-              );
-            }
-            return link ? (
-              <a key={project} className={styles.shipRow} href={link} target="_blank" rel="noreferrer">
-                {inner}
-              </a>
-            ) : (
-              <div key={project} className={`${styles.shipRow} ${styles.shipDead}`}>{inner}</div>
-            );
-          })}
-        </div>
-        <Link to="/work" className={styles.shipAll}>
-          → view all work
-        </Link>
-      </section>
-
-      <Rule />
-
-      {/* ── how it works ── */}
+      {/* ── professional approach ── */}
       <section className={styles.section} id="how">
         <div className={styles.sectionHead}>
-          <SectionLabel hash="how">how it works</SectionLabel>
-          <h2 className={`${styles.display} ${styles.h2}`}>A short script, in five steps.</h2>
+          <SectionLabel hash="how">approach</SectionLabel>
+          <h2 className={`${styles.display} ${styles.h2}`}>How I approach projects.</h2>
         </div>
-        <div className={styles.processGrid}>
-          {PROCESS.map(([n, t, d]) => (
-            <div key={n} className={styles.processCell}>
-              <div className={styles.processNum}>{n}.</div>
-              <div className={styles.processTitle}>{t}</div>
-              <p className={styles.processBody}>{d}</p>
-            </div>
+        <ol className={styles.processGrid} role="list">
+          {APPROACH.map(([stage, description]) => (
+            <li key={stage} className={styles.processCell}>
+              <h3 className={styles.processTitle}>{stage}</h3>
+              <p className={styles.processBody}>{description}</p>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
 
       <Rule />
@@ -277,27 +243,15 @@ export default function RedesignHome() {
             <div className={styles.dim} style={{ marginBottom: 18 }}># status</div>
             <div className={styles.statusGrid}>
               <span className={styles.dim}>availability</span>
-              <span className={styles.ok}>{AVAILABILITY}</span>
-              <span className={styles.dim}>response time</span>
-              <span className={styles.ok}>&lt; 24h on weekdays</span>
+              <span className={styles.ok}>{CONTACT_AVAILABILITY}</span>
               <span className={styles.dim}>timezone</span>
-              <span>UTC−8 / Pacific</span>
-              <span className={styles.dim}>references</span>
-              <span>
-                buildcore ·{' '}
-                <a href="https://www.embrsolar.com/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>embr solar</a>
-                {' · '}
-                <a href="https://www.jnagroup.net.au/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>jna</a>
-                {' · on request'}
-              </span>
+              <span>Pacific Time</span>
               <span className={styles.dim}>elsewhere</span>
               <span>
                 <a href={UPWORK} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>upwork</a>
                 {' · '}
                 <a href={LINKEDIN} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>linkedin</a>
               </span>
-              <span className={styles.dim}>say hi</span>
-              <span>{EMAIL}</span>
             </div>
           </div>
         </div>

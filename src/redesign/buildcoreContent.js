@@ -2,7 +2,7 @@ export const BUILDCORE_PATH = '/work/buildcore';
 export const MIGRATION_PATH = '/work/platform-migration';
 
 export const BUILDCORE_SUMMARY =
-  'I started in Figma designing a procurement platform. Over more than three years, I led development, automated business processes, and helped build an integrated construction management platform.';
+  'My 3+ years on BuildCore started in Figma, designing a procurement platform. I went on to lead product delivery, automate business processes, and help build an integrated construction management platform.';
 
 export const BUILDCORE_OUTCOME =
   'The internal portal took over construction workflows from Monday.com and brought reporting and catalog management into the same system.';
