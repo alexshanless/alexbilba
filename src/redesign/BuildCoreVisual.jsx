@@ -1,3 +1,4 @@
+import { FiBarChart2, FiBell, FiCalendar, FiClipboard, FiFolder, FiHome, FiMenu, FiSearch, FiUsers } from 'react-icons/fi';
 import styles from './BuildCoreVisual.module.css';
 
 const VIEWS = {
@@ -7,19 +8,19 @@ const VIEWS = {
   },
   users: {
     title: 'Users',
-    description: 'A fictional client and vendor directory with role and invitation status, plus the active vendor’s assignment.',
+    description: 'BuildCore Users view with a fictional client and vendor directory with role and invitation status, plus the active vendor’s assignment.',
   },
   properties: {
     title: 'Properties',
-    description: 'A fictional property directory showing verification status and the selected property’s two linked construction projects.',
+    description: 'BuildCore Properties view with a fictional property directory showing verification status and the selected property’s two linked construction projects.',
   },
   projects: {
     title: 'Projects',
-    description: 'Two fictional projects at Alder Row with separate stages and the quality check to walkthrough handoff for Unit refresh.',
+    description: 'BuildCore Projects view with two fictional projects at Alder Row with separate stages and the quality check to walkthrough handoff for Unit refresh.',
   },
   calendar: {
     title: 'Calendar',
-    description: 'A three-day fictional calendar with times and properties for a site visit, progress inspection, and walkthrough.',
+    description: 'BuildCore Calendar view with three fictional days with times and properties for a site visit, progress inspection, and walkthrough.',
   },
 };
 
@@ -36,31 +37,64 @@ const SAMPLE_EVENTS = [
 
 const DASHBOARD_IMAGE = '/images/buildcore-dashboard.webp';
 
-function WorkspaceBar({ section }) {
+const WORKSPACE_NAV = [
+  ['overview', 'Home', FiHome],
+  ['properties', 'Properties', FiClipboard],
+  ['projects', 'Projects', FiFolder],
+  ['calendar', 'Calendar', FiCalendar],
+  ['users', 'Users', FiUsers],
+  ['analytics', 'Analytics', FiBarChart2],
+];
+
+function Workspace({ view, title, children }) {
   return (
-    <div className={styles.dashboardBar}>
-      <strong><span aria-hidden="true">▤</span> BuildCore</strong>
-      <span className={styles.workspaceSection}>Workspace / {section}</span>
+    <div className={styles.workspace}>
+      <div className={styles.dashboardBar}>
+        <FiMenu />
+        <strong>Build<span>Core</span></strong>
+        <span className={styles.searchPreview}><FiSearch /> Search</span>
+        <FiBell className={styles.notification} />
+        <span className={styles.avatar}>SR</span>
+      </div>
+      <div className={styles.workspaceLayout}>
+        <div className={styles.workspaceNav}>
+          {WORKSPACE_NAV.map(([id, label, icon]) => {
+            const Icon = icon;
+            return (
+              <span key={id} className={id === view ? styles.selectedNav : undefined}>
+                <Icon /><span>{label}</span>
+              </span>
+            );
+          })}
+        </div>
+        <div className={styles.screen}>
+          <div className={styles.screenTitle}>{title}</div>
+          {children}
+        </div>
+      </div>
     </div>
   );
 }
 
-function SampleTable({ columns, rows }) {
+function SampleTable({ title, columns, rows }) {
   return (
-    <table className={styles.sampleTable}>
-      <thead>
-        <tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr>
-      </thead>
-      <tbody>
-        {rows.map(([record, detail, category, status]) => (
-          <tr key={record}>
-            <th scope="row">{record}<small>{detail}</small></th>
-            <td>{category}</td>
-            <td><span className={styles.badge} data-stage={status}>{status}</span></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className={styles.tablePanel}>
+      <div className={styles.panelTitle}>{title}</div>
+      <table className={styles.sampleTable}>
+        <thead>
+          <tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map(([record, detail, category, status]) => (
+            <tr key={record}>
+              <th scope="row">{record}<small>{detail}</small></th>
+              <td>{category}</td>
+              <td><span className={styles.badge} data-stage={status}>{status}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -111,7 +145,7 @@ function Procurement() {
 function Users() {
   return (
     <>
-      <SampleTable columns={['Organization', 'Role', 'Access']} rows={[
+      <SampleTable title="Client and vendor directory" columns={['Organization', 'Role', 'Access']} rows={[
         ['Alder Row Housing', 'Property team', 'Client', 'Active'],
         ['Juniper Field Works', 'Field services', 'Vendor', 'Active'],
         ['Cedar Bench Supply', 'Materials supplier', 'Vendor', 'Invite pending'],
@@ -128,7 +162,7 @@ function Users() {
 function Properties() {
   return (
     <>
-      <SampleTable columns={['Property', 'Type', 'Verification']} rows={[
+      <SampleTable title="Property records" columns={['Property', 'Type', 'Verification']} rows={[
         ['Alder Row', '2 linked projects', 'Residential', 'Verified'],
         ['Birch Court', '1 linked project', 'Residential', 'Review needed'],
       ]} />
@@ -147,7 +181,7 @@ function Properties() {
 function Projects() {
   return (
     <>
-      <SampleTable columns={['Project', 'Property', 'Stage']} rows={
+      <SampleTable title="Project register" columns={['Project', 'Property', 'Stage']} rows={
         LINKED_PROJECTS.map(([name, id, stage]) => [name, id, 'Alder Row', stage])
       } />
       <div className={styles.detailPanel}>
@@ -162,7 +196,7 @@ function Projects() {
 function Calendar() {
   return (
     <>
-      <div className={styles.calendarRange}><strong>Week of Jun 10</strong><span>Site schedule</span></div>
+      <div className={styles.calendarRange}><strong><FiCalendar /> Week of Jun 10</strong><span>Week</span></div>
       <ul className={styles.calendar} role="list">
         {SAMPLE_EVENTS.map(([day, time, event, property]) => (
           <li key={day}>
@@ -196,13 +230,14 @@ export default function BuildCoreVisual({ view = 'overview', compact = false }) 
   return (
     <figure className={`${styles.figure} ${compact ? styles.compact : ''}`} data-preview={view}>
       <div className={styles.window} role="img" aria-label={description}>
-        <div className={styles.workspace}>
-          {view !== 'procurement' && <WorkspaceBar section={title} />}
+        {view === 'procurement' ? (
           <div className={styles.screen}>
             <div className={styles.screenTitle}>{title}</div>
             <SampleView />
           </div>
-        </div>
+        ) : (
+          <Workspace view={view} title={title}><SampleView /></Workspace>
+        )}
       </div>
       <figcaption><span>{caption}</span> · Illustrative reconstruction with fictional data</figcaption>
     </figure>
