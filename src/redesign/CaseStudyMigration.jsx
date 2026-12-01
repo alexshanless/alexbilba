@@ -44,7 +44,7 @@ const ARCH_BRIDGE = `  [ portal write ] ──▸ [ supabase · postgres ] ◂�
 // Ordered to lead with the arresting numbers (cost + team size).
 const STATS = [
   ['<$45/mo', 'infra · 3 AWS accounts'],
-  ['1', 'engineer · AI-assisted'],
+  ['1', 'engineer on the migration · AI-assisted'],
   [MIGRATION_METRICS.backendTests, 'backend tests · coverage floors + ratchets'],
   [MIGRATION_METRICS.mirroredTables, 'DynamoDB tables mirrored'],
   [MIGRATION_METRICS.entityTypes, 'entity types migrated'],
@@ -73,7 +73,7 @@ const WHY = [
 const CONSTRAINTS = [
   ['Live production, field users', 'Supabase stayed authoritative the whole time — every write kept landing in the system of record. The business never bet on the new stack.'],
   ['Money-path exactness', 'Invoices, draws, and payment schedules run on integer-cent arithmetic, fail-loud. One penny of divergence between stores fails a gate — not a warning.'],
-  ['One human engineer', 'I led the migration implementation. Derived manifests, drift-guarded gates, and automated verification supported the validation work.'],
+  ['Migration ownership', 'I led the migration implementation. Derived manifests, drift-guarded gates, and automated verification supported the validation work.'],
 ];
 
 // [name, one-line guarantee]
@@ -91,7 +91,7 @@ const RESULTS = [
   '~8,150 backend tests with coverage floors and quality ratchets',
   'Under $45/month total infrastructure across three AWS accounts — no standing capacity, cost scales with usage',
   '~3 months end to end · designed for reversibility, validated through soak, cutover gated',
-  '40+ PRs merged per week across three repositories, single engineer directing an AI-assisted pipeline',
+  '40+ PRs merged per week across three repositories using AI-assisted review',
   'Contract-first API design (Smithy / AWS PDK) with generated runtime types and documentation',
 ];
 
@@ -267,7 +267,7 @@ export default function CaseStudyMigration() {
         </div>
         <p className={styles.csProse} style={{ marginTop: 20 }}>
           That&apos;s the whole argument for the approach: the alternative is discovering it in production,
-          on money-adjacent data, with one engineer and no rollback plan.
+          on money-adjacent data, without a validated rollback path.
         </p>
 
         <h2 className={`${styles.display} ${styles.csH2}`} style={{ marginTop: 40 }}>

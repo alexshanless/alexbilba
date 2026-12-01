@@ -31,7 +31,7 @@ export default function CaseStudyHeader({ theme, onToggleTheme }) {
             )
           )}
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ say hi" copiedLabel="✓ copied" />
+          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
           <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(true)} aria-label="Open menu">
             ▤ menu
           </button>
@@ -53,7 +53,7 @@ export default function CaseStudyHeader({ theme, onToggleTheme }) {
               )
             )}
           </nav>
-          <ContactLink className={styles.overlayStatus} label="→ say hi" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
+          <ContactLink className={styles.overlayStatus} label="→ email me" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
         </div>
       )}
     </>

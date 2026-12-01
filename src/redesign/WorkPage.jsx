@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './WorkPage.module.css';
 import { useTheme } from './useTheme';
 import ThemeToggle from './ThemeToggle';
 import ContactLink from './ContactLink';
 import BuildCoreVisual from './BuildCoreVisual';
-import { STUDIO_CREDIT } from './buildcoreContent';
-import { THUMBS } from './WorkThumbs';
-import { WORK_PROJECTS, WORK_FILTERS, WORK_ARCHIVE } from './workData';
+import { BUILDCORE_OUTCOME, BUILDCORE_PATH, BUILDCORE_SUMMARY, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
+import { CONTACT_AVAILABILITY, INDUSTRY_EXPERIENCE, PROFESSIONAL_TITLE, PROJECT_ENGAGEMENT_COUNT } from './portfolioContent';
+import { SELECTED_PROJECTS, WORK_FILTERS, WORK_ARCHIVE } from './workData';
 
 const EMAIL = 'direct@alexbilba.com';
 const UPWORK = 'https://www.upwork.com/freelancers/~01905f084be42da06a?mp_source=share';
@@ -20,103 +20,49 @@ const NAV = [
   ['~/now', '/#now', false],
 ];
 
-const HERO_STATS = [
-  ['since', '2019', 'freelance, full-time'],
-  ['shipped', '20+', 'builds in this folio'],
-  ['fixed', '30+', 'client sites debugged + rescued'],
-];
-
 function Rule() {
   return <div className={styles.ascii}>{ASCII_RULE}</div>;
 }
 
-function StatusTag({ status }) {
-  if (status === 'live') return <span className={`${styles.tag} ${styles.tagLive}`}>live ↗</span>;
-  if (status === 'concluded') return <span className={styles.tag}>concluded</span>;
-  if (status === 'private') return <span className={`${styles.tag} ${styles.tagPriv}`}>private</span>;
-  return <span className={styles.tag}>side</span>;
+function BuildCoreFeature() {
+  return (
+    <article className={`${styles.card} ${styles.caseStudyCard}`}>
+      <div>
+        <div className={styles.caseStudyStatus}>Software &amp; platforms · Construction and property operations</div>
+        <h2 className={styles.display}>BuildCore</h2>
+        <p>{BUILDCORE_SUMMARY}</p>
+        <p>{BUILDCORE_OUTCOME}</p>
+        <p className={styles.dim}>About 30 internal users and 100–150 active projects, including projects in scoping, at last report.</p>
+        <div className={styles.projectLinks}>
+          <Link className={styles.caseStudyLink} to={BUILDCORE_PATH}>Read the BuildCore case study →</Link>
+          <Link className={styles.caseStudyLink} to={MIGRATION_PATH}>AWS migration deep dive →</Link>
+        </div>
+      </div>
+      <BuildCoreVisual compact />
+    </article>
+  );
 }
 
-function ProjectCard({ p }) {
-  if (p.caseStudyPath) {
-    return (
-      <Link className={`${styles.card} ${styles.projCard} ${styles.caseStudyCard}`} to={p.caseStudyPath}>
-        <div>
-          <div className={styles.caseStudyStatus}>
-            <span>{p.year}</span>
-            <StatusTag status={p.status} />
-          </div>
-          <h2 className={styles.display}>{p.name}</h2>
-          <p className={styles.dim}>{p.subtitle}</p>
-          <p>{p.body}</p>
-          <p>{p.outcome}</p>
-          <span className={styles.caseStudyLink}>Read the case study →</span>
-        </div>
-        <BuildCoreVisual compact />
-      </Link>
-    );
-  }
-
-  const Thumb = THUMBS[p.thumb];
-  const inner = (
-    <>
-      <div
-        style={{
-          padding: '18px 20px',
-          borderBottom: '1px solid var(--rule)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'baseline',
-        }}
-      >
-        <div>
-          <div className={styles.label} style={{ marginBottom: 6 }}>{p.year}</div>
-          <div className={`${styles.display} ${styles.projName}`} style={{ fontSize: 22, letterSpacing: '-0.02em' }}>
-            {p.name}
-          </div>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 11, color: 'var(--soft)' }}>{p.url}</div>
-          <div style={{ marginTop: 8 }}><StatusTag status={p.status} /></div>
-        </div>
+function ProjectCard({ project }) {
+  return (
+    <article id={project.id} className={`${styles.card} ${styles.clientCard}`}>
+      <div className={styles.projectHeader}>
+        <p className={styles.label}>{project.year} · {project.industry}</p>
+        <h3 className={styles.display}>{project.name}</h3>
       </div>
-
-      {Thumb ? <Thumb /> : null}
-
-      <div style={{ padding: '20px 20px 22px' }}>
-        <p style={{ fontSize: 14, lineHeight: 1.6, marginBottom: 14 }}>{p.body}</p>
-        <div style={{ marginBottom: 14 }}>
-          {p.tags.map((t) => <span key={t} className={styles.tag}>{t}</span>)}
-        </div>
-        <div
-          style={{
-            borderTop: '1px solid var(--rule)',
-            paddingTop: 14,
-            display: 'grid',
-            gridTemplateColumns: '80px 1fr',
-            gap: '8px 18px',
-            fontSize: 12,
-          }}
-        >
-          <span style={{ color: 'var(--soft)' }}>stack</span>
-          <span>{p.stack}</span>
-          {p.outcome ? (
-            <>
-              <span style={{ color: 'var(--soft)' }}>outcome</span>
-              <span style={{ color: 'var(--accent)' }}>{p.outcome}</span>
-            </>
-          ) : null}
-        </div>
+      <div className={styles.projectVisual} data-light-background={project.lightLogoBackground || undefined}>
+        <img src={project.logo} alt={project.name + ' logo'} loading="lazy" decoding="async" />
       </div>
-    </>
-  );
-
-  return p.link ? (
-    <a className={`${styles.card} ${styles.projCard}`} href={p.link} target="_blank" rel="noreferrer">
-      {inner}
-    </a>
-  ) : (
-    <div className={styles.card}>{inner}</div>
+      <div className={styles.projectBody}>
+        <p>{project.body}</p>
+        <ul className={styles.projectTags} aria-label="Technologies" role="list">
+          {project.technologies.map((technology) => <li className={styles.tag} key={technology}>{technology}</li>)}
+        </ul>
+        <a className={styles.caseStudyLink} href={project.link} target="_blank" rel="noreferrer" aria-label={`Visit current ${project.name} website (opens in a new tab)`}>
+          Current site ↗
+        </a>
+      </div>
+    </article>
   );
 }
 
@@ -125,24 +71,6 @@ export default function WorkPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [filter, setFilter] = useState('all');
 
-  const counts = useMemo(() => {
-    const c = { all: WORK_PROJECTS.length };
-    WORK_PROJECTS.forEach((p) => {
-      c[p.category] = (c[p.category] || 0) + 1;
-    });
-    return c;
-  }, []);
-
-  const featured = WORK_PROJECTS.find((p) => p.featured);
-  // On "all", the featured project gets its own block and the grid is the rest.
-  // On any specific filter, hide the featured block and fold every match
-  // (including the featured project) into the grid — so chip counts always
-  // equal what's actually shown.
-  const showFeatured = filter === 'all' && Boolean(featured);
-  const visible = filter === 'all'
-    ? WORK_PROJECTS.filter((p) => !p.featured)
-    : WORK_PROJECTS.filter((p) => p.category === filter);
-
   return (
     <div className={styles.page} data-theme={theme}>
       {/* ── top bar ── */}
@@ -150,7 +78,7 @@ export default function WorkPage() {
         <div className={styles.topbarLeft}>
           <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>alex.bilba</Link>
           <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>·</span>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>Technical Product Manager</span>
+          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>{PROFESSIONAL_TITLE}</span>
         </div>
         <nav className={styles.topbarRight}>
           {NAV.map(([label, href, active]) => (
@@ -163,8 +91,8 @@ export default function WorkPage() {
             </Link>
           ))}
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <ContactLink className={`${styles.sayHi} ${styles.desktopOnly}`} label="→ say hi" copiedLabel="✓ copied" />
-          <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(true)} aria-label="Open menu">
+          <ContactLink className={`${styles.sayHi} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
+          <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label={menuOpen ? "Close menu" : "Open menu"}>
             ▤ menu
           </button>
         </nav>
@@ -178,106 +106,62 @@ export default function WorkPage() {
                 {label}
               </Link>
             ))}
-            <ContactLink className={styles.sayHi} label="→ say hi" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
+            <ContactLink className={styles.sayHi} label="→ email me" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
           </nav>
         </div>
       )}
 
-      {/* ── hero ── */}
-      <section className={styles.section} style={{ padding: '56px 32px 48px' }}>
-        <div className={styles.heroGrid}>
-          <div>
-            <div className={styles.dim} style={{ marginBottom: 18 }}>$ ls ~/work</div>
-            <h1 className={styles.display} style={{ fontSize: 'clamp(30px, 7vw, 56px)', lineHeight: 1.08, letterSpacing: '-0.025em', marginBottom: 24 }}>
-              A few things<br />
-              <span className={styles.warn}>I&apos;ve built.</span>
-            </h1>
-            <p style={{ fontSize: 15, lineHeight: 1.7, color: 'var(--soft)', maxWidth: 560 }}>
-              A selection of client projects and public work. BuildCore is the featured case study,
-              followed by live projects and the archive.
-            </p>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {HERO_STATS.map(([label, big, caption]) => (
-              <div key={label} style={{ padding: '18px 20px', border: '1px solid var(--rule)' }}>
-                <div className={styles.label} style={{ marginBottom: 10 }}>{label}</div>
-                <div className={styles.display} style={{ fontSize: 36, lineHeight: 1, letterSpacing: '-0.02em' }}>{big}</div>
-                <div className={styles.dim} style={{ fontSize: 12, marginTop: 6 }}>{caption}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <section className={`${styles.section} ${styles.workIntro}`}>
+        <p className={styles.dim}>$ ls ~/work</p>
+        <h1 className={styles.display}>Selected work.</h1>
+        <p className={styles.introCopy}>
+          Projects across product development, technical leadership, and digital experiences, from business
+          websites to complex operational platforms.
+        </p>
+        <p className={styles.experience}>
+          <strong>{INDUSTRY_EXPERIENCE}</strong> of industry experience · <strong>{PROJECT_ENGAGEMENT_COUNT}</strong> project engagements
+        </p>
       </section>
 
       <Rule />
 
-      {/* ── filter bar ── */}
-      <section className={styles.section} style={{ padding: '24px 32px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <span className={styles.dim} style={{ fontSize: 12, marginRight: 8 }}>$ filter --by</span>
-        {WORK_FILTERS.map((f) => (
+      <div className={styles.filters} role="group" aria-label="Filter selected work">
+        {WORK_FILTERS.map(([id, label]) => (
           <button
-            key={f}
+            key={id}
             type="button"
-            className={`${styles.chip} ${filter === f ? styles.chipOn : ''}`}
-            aria-pressed={filter === f}
-            onClick={() => setFilter(f)}
+            className={`${styles.chip} ${filter === id ? styles.chipOn : ''}`}
+            aria-pressed={filter === id}
+            onClick={() => setFilter(id)}
           >
-            {f} <span className={styles.dim} style={{ marginLeft: 8 }}>({counts[f] || 0})</span>
+            {label}
           </button>
         ))}
-        <span className={styles.dim} style={{ marginLeft: 'auto' }}>sort: recent ▾</span>
-      </section>
+      </div>
 
-      <Rule />
+      {filter !== 'websites' && (
+        <section className={styles.section} aria-label="Flagship case study">
+          <div className={styles.featuredLabel}># flagship case study</div>
+          <BuildCoreFeature />
+        </section>
+      )}
 
-      {/* ── featured: buildcore (only on the unfiltered view) ── */}
-      {showFeatured && (
-        <section className={styles.section} style={{ padding: '48px 32px 32px' }}>
-          <div className={styles.featuredLabel}># featured</div>
-          <ProjectCard p={featured} />
+      {filter !== 'software' && (
+        <section className={styles.section} id="selected-projects" aria-labelledby="selected-projects-heading">
+          <h2 className={`${styles.display} ${styles.selectionTitle}`} id="selected-projects-heading">Selected client projects</h2>
+          <div className={styles.gridTwo}>
+            {SELECTED_PROJECTS.map((project) => <ProjectCard key={project.id} project={project} />)}
+          </div>
         </section>
       )}
 
       <Rule />
 
-      {/* ── project grid ── */}
-      <section className={styles.section}>
-        <div className={styles.sectionHead}>
-          <div className={styles.label}>{filter === 'all' ? '# the rest' : '# results'}</div>
-          <div className={styles.display} style={{ fontSize: 'clamp(24px, 4vw, 32px)', letterSpacing: '-0.02em' }}>
-            {filter === 'all' ? (
-              <>The public ones, <span className={styles.dim}>most of them client work.</span></>
-            ) : (
-              <>Filtered: <span className={styles.dim}>{filter}.</span></>
-            )}
-          </div>
-        </div>
-
-        {visible.length > 0 ? (
-          <div className={styles.gridTwo}>
-            {visible.map((p) => <ProjectCard key={p.id} p={p} />)}
-          </div>
-        ) : (
-          <div className={styles.dim} style={{ padding: '28px 0' }}>$ no matches · try a different filter</div>
-        )}
-      </section>
-
-      <Rule />
-
       {/* ── archive ── */}
-      <section className={styles.section} style={{ padding: '48px 32px 32px' }}>
+      <section className={styles.section} id="archive" aria-label="Project archive">
         <div className={styles.sectionHead} style={{ marginBottom: 24 }}>
           <div className={styles.label}># archive</div>
-          <div>
-            <div className={styles.display} style={{ fontSize: 24, letterSpacing: '-0.02em', marginBottom: 6 }}>
-              More I can show you.
-            </div>
-            <p className={styles.dim} style={{ fontSize: 13, maxWidth: 620 }}>
-              Shorter entries — company, scope, stack. Live ones open in a new tab; a few
-              are offline now and aren&apos;t linked. The full card treatment is reserved
-              for the headliners above.
-            </p>
-          </div>
+          <h2 className={styles.display}>Project archive</h2>
         </div>
 
         <div style={{ borderTop: '1px solid var(--rule)' }}>
@@ -288,7 +172,7 @@ export default function WorkPage() {
                 <span className={`${styles.dim} ${styles.archScope}`}>{r.scope}</span>
                 <span className={`${styles.dim} ${styles.archStack}`}>{r.type}</span>
                 <span className={r.link ? styles.ok : styles.dim} style={{ textAlign: 'right' }}>
-                  {r.link ? 'live ↗' : '—'}
+                  {r.link ? 'site ↗' : '—'}
                 </span>
               </>
             );
@@ -313,12 +197,12 @@ export default function WorkPage() {
           <div>
             <div className={styles.dim} style={{ marginBottom: 14 }}># next</div>
             <h2 className={styles.display} style={{ fontSize: 'clamp(34px, 7vw, 64px)', lineHeight: 1.05, letterSpacing: '-0.025em' }}>
-              Open to full-time and project opportunities.
+              Get in touch.
             </h2>
           </div>
           <div>
             <p style={{ fontSize: 15, lineHeight: 1.65, color: 'var(--soft)', marginBottom: 24, maxWidth: 480 }}>
-              Email me about the role or project you have in mind. I reply within a day.
+              {CONTACT_AVAILABILITY}
             </p>
             <ContactLink
               style={{ display: 'inline-block', padding: '14px 18px', background: 'var(--term-bg)', border: '1px solid var(--rule)', color: 'var(--term-ink)', textDecoration: 'none' }}
