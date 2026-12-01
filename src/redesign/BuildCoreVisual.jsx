@@ -1,10 +1,6 @@
 import styles from './BuildCoreVisual.module.css';
 
 const VIEWS = {
-  overview: {
-    title: 'Operations overview',
-    description: 'A sample BuildCore dashboard with a project review queue, schedule and team summaries, and a property list.',
-  },
   procurement: {
     title: 'Purchase requests',
     description: 'An illustrative early procurement wireframe showing a request queue and the details needed to review one request.',
@@ -27,19 +23,6 @@ const VIEWS = {
   },
 };
 
-const NAVIGATION = ['Home', 'Properties', 'Calendar', 'Users', 'Analytics'];
-
-const REVIEW_ITEMS = [
-  ['DEMO-14', 'Estimate approval', 'Today', 'SR', 'Pre-construction'],
-  ['DEMO-21', 'Walkthrough review', 'Yesterday', 'JC', 'Quality check'],
-  ['DEMO-35', 'Vendor confirmation', 'Monday', 'SR', 'Construction'],
-];
-
-const SAMPLE_PROPERTIES = [
-  ['Alder Row', 'Residential', 'Active'],
-  ['Birch Court', 'Residential', 'In scoping'],
-];
-
 const LINKED_PROJECTS = [
   ['Entry repairs', 'DEMO-14', 'Pre-construction'],
   ['Unit refresh', 'DEMO-21', 'Quality check'],
@@ -51,15 +34,13 @@ const SAMPLE_EVENTS = [
   ['Wed 12', '14:00', 'Walkthrough', 'Alder Row'],
 ];
 
+const DASHBOARD_IMAGE = '/images/buildcore-dashboard.webp';
+
 function WorkspaceBar({ section }) {
   return (
     <div className={styles.dashboardBar}>
       <strong><span aria-hidden="true">▤</span> BuildCore</strong>
-      {section ? (
-        <span className={styles.workspaceSection}>Workspace / {section}</span>
-      ) : (
-        <span className={styles.dashboardSearch}>⌕ Search workspace</span>
-      )}
+      <span className={styles.workspaceSection}>Workspace / {section}</span>
     </div>
   );
 }
@@ -83,50 +64,25 @@ function SampleTable({ columns, rows }) {
   );
 }
 
-function Overview() {
+function DashboardImage({ compact }) {
   return (
-    <div className={styles.dashboard}>
-      <WorkspaceBar />
-      <div className={styles.dashboardLayout}>
-        <div className={styles.sidebar}>
-          {NAVIGATION.map((label) => <span key={label}>{label}</span>)}
-        </div>
-        <div className={styles.dashboardContent}>
-          <div className={styles.dashboardTitle}>Operations overview</div>
-          <div className={styles.dashboardPanel}>
-            <div className={styles.queueLabel}>Needs your attention</div>
-            <table className={`${styles.sampleTable} ${styles.dashboardTable}`}>
-              <thead><tr><th>Project</th><th>Submitted</th><th>Assignee</th><th>Stage</th></tr></thead>
-              <tbody>
-                {REVIEW_ITEMS.map(([id, task, submitted, initials, stage]) => (
-                  <tr key={id}>
-                    <th scope="row">{id}<small>{task}</small></th>
-                    <td>{submitted}</td>
-                    <td><span className={styles.initials}>{initials}</span></td>
-                    <td><span className={styles.badge} data-stage={stage}>{stage}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className={styles.dashboardSummary}>
-            <div><span>Schedule</span><strong>Site visit</strong><small>Mon 10 · Alder Row</small></div>
-            <div><span>Team</span><strong>8 members</strong><small>1 invite pending</small></div>
-            <div><span>Invoices</span><strong>2 open</strong><small>Awaiting payment</small></div>
-          </div>
-          <div className={styles.dashboardPanel}>
-            <table className={`${styles.sampleTable} ${styles.dashboardTable} ${styles.propertyTable}`}>
-              <thead><tr><th>Property</th><th>Type</th><th>Status</th></tr></thead>
-              <tbody>
-                {SAMPLE_PROPERTIES.map(([name, type, status]) => (
-                  <tr key={name}><th scope="row">{name}</th><td>{type}</td><td><span className={styles.badge}>{status}</span></td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
+    <figure className={styles.figure} data-preview="overview">
+      <img
+        className={styles.dashboardImage}
+        src={DASHBOARD_IMAGE}
+        srcSet={`/images/buildcore-dashboard-780.webp 780w, ${DASHBOARD_IMAGE} 1563w`}
+        sizes="(max-width: 768px) 90vw, 600px"
+        width={1563}
+        height={1152}
+        alt="BuildCore dashboard showing the project review queue, calendar and team summaries, open invoices, and the property list."
+        loading={compact ? 'lazy' : 'eager'}
+        decoding="async"
+      />
+      <figcaption>
+        <span>BuildCore · Operations overview</span> · Screenshot with fictional data
+        {!compact && <> · <a className={styles.fullImageLink} href={DASHBOARD_IMAGE} target="_blank" rel="noreferrer">View full size ↗</a></>}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -231,6 +187,8 @@ function Calendar() {
 const SAMPLE_VIEWS = { procurement: Procurement, users: Users, properties: Properties, projects: Projects, calendar: Calendar };
 
 export default function BuildCoreVisual({ view = 'overview', compact = false }) {
+  if (view === 'overview') return <DashboardImage compact={compact} />;
+
   const { title, description } = VIEWS[view];
   const SampleView = SAMPLE_VIEWS[view];
   const caption = view === 'procurement' ? 'Early procurement concept' : `BuildCore · ${title}`;
@@ -238,15 +196,13 @@ export default function BuildCoreVisual({ view = 'overview', compact = false }) 
   return (
     <figure className={`${styles.figure} ${compact ? styles.compact : ''}`} data-preview={view}>
       <div className={styles.window} role="img" aria-label={description}>
-        {view === 'overview' ? <Overview /> : (
-          <div className={styles.workspace}>
-            {view !== 'procurement' && <WorkspaceBar section={title} />}
-            <div className={styles.screen}>
-              <div className={styles.screenTitle}>{title}</div>
-              <SampleView />
-            </div>
+        <div className={styles.workspace}>
+          {view !== 'procurement' && <WorkspaceBar section={title} />}
+          <div className={styles.screen}>
+            <div className={styles.screenTitle}>{title}</div>
+            <SampleView />
           </div>
-        )}
+        </div>
       </div>
       <figcaption><span>{caption}</span> · Illustrative reconstruction with fictional data</figcaption>
     </figure>
