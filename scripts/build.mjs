@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { getPageHead, PAGES, SITE_ORIGIN } from '../src/siteMetadata.js';
+import { getCanonicalUrl, getPageHead, PAGES, SITE_ORIGIN } from '../src/siteMetadata.js';
 
 await build();
 
@@ -58,7 +58,7 @@ try {
     await writeFile(destination, html);
   }
 
-  const urls = routes.map((path) => `  <url><loc>${escapeHtml(SITE_ORIGIN + path)}</loc></url>`);
+  const urls = routes.map((path) => `  <url><loc>${escapeHtml(getCanonicalUrl(path))}</loc></url>`);
   await writeFile(join(outputDirectory, 'sitemap.xml'), [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

@@ -32,6 +32,10 @@ export const PAGES = {
   },
 };
 
+export function getCanonicalUrl(path) {
+  return SITE_ORIGIN + (path.endsWith('/') ? path : path + '/');
+}
+
 export function getPageHead(pathname, preview = false) {
   const path = pathname.replace(/\/+$/, '') || '/';
   const page = Object.hasOwn(PAGES, path) ? PAGES[path] : undefined;
@@ -42,7 +46,7 @@ export function getPageHead(pathname, preview = false) {
     };
   }
 
-  const url = SITE_ORIGIN + path;
+  const url = getCanonicalUrl(path);
   const image = SITE_ORIGIN + page.image;
 
   return {
