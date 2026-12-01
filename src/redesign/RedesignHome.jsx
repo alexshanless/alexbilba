@@ -339,8 +339,6 @@ export default function RedesignHome() {
           <div>
             <div className={styles.dim} style={{ marginBottom: 18 }}># status</div>
             <div className={styles.statusGrid}>
-              <span className={styles.dim}>current project</span>
-              <span>buildcore · ongoing fullstack work</span>
               <span className={styles.dim}>availability</span>
               <span className={styles.ok}>{AVAILABILITY}</span>
               <span className={styles.dim}>response time</span>
@@ -371,7 +369,7 @@ export default function RedesignHome() {
       {/* ── footer (inverts — open decision) ── */}
       <footer className={styles.footer}>
         <span>© 2026 alex bilba · tacoma</span>
-        <span className={styles.footerDim}>built in react · ~/site.v7 · last deploy 2026-07-23</span>
+        <span>Site by Websense Studio</span>
         <span className={styles.footerDim}>
           <a href={UPWORK} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>upwork</a>
           {' · '}
