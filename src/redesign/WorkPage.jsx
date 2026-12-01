@@ -52,7 +52,7 @@ function ProjectCard({ p }) {
           <p>{p.outcome}</p>
           <span className={styles.caseStudyLink}>Read the case study →</span>
         </div>
-        <BuildCoreVisual />
+        <BuildCoreVisual compact />
       </Link>
     );
   }
@@ -150,7 +150,7 @@ export default function WorkPage() {
         <div className={styles.topbarLeft}>
           <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>alex.bilba</Link>
           <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>·</span>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>fullstack dev + ui designer</span>
+          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>Technical Product Manager</span>
         </div>
         <nav className={styles.topbarRight}>
           {NAV.map(([label, href, active]) => (

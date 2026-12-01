@@ -189,7 +189,7 @@ export default function RedesignHome() {
             <p className={styles.csProse}>{BUILDCORE_OUTCOME}</p>
             <Link className={`${styles.csBack} ${study.studyLink}`} to={BUILDCORE_PATH}>Read the case study →</Link>
           </div>
-          <BuildCoreVisual />
+          <BuildCoreVisual compact />
         </div>
       </section>
 

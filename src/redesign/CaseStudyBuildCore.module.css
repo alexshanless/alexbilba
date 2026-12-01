@@ -7,39 +7,31 @@
 .introGrid,
 .featureGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: clamp(24px, 5vw, 64px);
-  align-items: start;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
 }
 
 .introGrid {
-  grid-template-areas: 'summary visual' 'facts visual';
-  row-gap: 24px;
-}
-
-.introGrid > p {
-  grid-area: summary;
-}
-
-.introGrid > figure {
-  grid-area: visual;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
 }
 
 .featureGrid {
   max-width: 1160px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
 }
 
 .intro .title {
-  margin-bottom: 32px;
-  font-size: clamp(30px, 5vw, 58px);
-  line-height: 1.1;
+  margin-bottom: 16px;
+  font-size: clamp(28px, 3.4vw, 48px);
+  line-height: 1.12;
   letter-spacing: -0.035em;
 }
 
 .title span {
   display: block;
-  max-width: 25ch;
+  margin-top: 4px;
+  font-size: 0.83em;
+  text-wrap: balance;
 }
 
 .featureGrid .featureTitle {
@@ -48,68 +40,62 @@
   line-height: 1.15;
 }
 
-.facts {
-  grid-area: facts;
+.engagementScale {
+  margin-top: 32px;
+}
+
+.engagementScale .statsHeading {
+  margin-bottom: 10px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.stats {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  gap: 8px 18px;
-  padding-block: 18px;
-  border-block: 1px solid var(--rule);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--rule);
+  background: var(--rule);
+  list-style: none;
+}
+
+.stats li {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px clamp(8px, 1.25vw, 16px);
+  background: var(--buildcore-outer);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.stats strong {
+  color: var(--accent);
+  font-size: clamp(21px, 2.6vw, 32px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+
+.stats small {
+  color: var(--soft);
+  font-size: 10px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 7px 16px;
+  max-width: 760px;
+  margin-top: 20px;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
 .facts dt {
   color: var(--soft);
-}
-
-.visual {
-  min-width: 0;
-  border: 1px solid var(--rule);
-  background: var(--buildcore-outer);
-}
-
-.visual figcaption {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--rule);
-  font-size: 12px;
-}
-
-.visual figcaption span,
-.visualScope {
-  color: var(--soft);
-}
-
-.visual ol {
-  padding: 8px 16px;
-  list-style: none;
-}
-
-.visual li {
-  position: relative;
-  display: grid;
-  gap: 4px;
-  margin-left: 5px;
-  padding: 12px 0 12px 18px;
-  border-left: 1px solid var(--rule);
-}
-
-.visual li::before {
-  position: absolute;
-  top: 20px;
-  left: -4px;
-  width: 7px;
-  height: 7px;
-  background: var(--accent);
-  content: '';
-}
-
-.visual strong {
-  font-weight: 500;
-}
-
-.visualScope {
-  font-size: 12px;
 }
 
 .contents {
@@ -147,44 +133,136 @@ a.studyLink {
   font-size: 18px;
 }
 
-.modules,
-.workflow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  border: 1px solid var(--rule);
-  background: var(--rule);
+.chapterVisual {
+  max-width: 720px;
+  margin-top: 24px;
 }
 
-.modules > div,
-.workflow > div {
-  padding: 18px;
-  background: var(--buildcore-outer);
-}
-
-.modules p,
-.workflow p {
-  margin-top: 8px;
-}
-
-.workflow {
-  margin-block: 20px;
-}
-
-.workflow h3 {
-  color: var(--accent);
-}
-
+.evolution,
+.architecture,
+.workflow,
 .lifecycle {
   margin-block: 24px;
   padding: 16px;
   border: 1px solid var(--rule);
 }
 
+.evolution figcaption,
+.architecture figcaption,
+.workflow figcaption,
 .lifecycle figcaption {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   color: var(--soft);
   font-size: 13px;
+}
+
+.evolution ol,
+.architecture ol {
+  display: grid;
+  list-style: none;
+}
+
+.evolution ol {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.evolution li,
+.architecture li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 12px;
+  background: var(--buildcore-outer);
+  font-size: 13px;
+}
+
+.evolution li {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.evolution li::before {
+  position: absolute;
+  top: -4px;
+  left: 12px;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  content: '';
+}
+
+.evolution strong,
+.architecture strong {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.modules,
+.workflowGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.modules {
+  gap: 1px;
+  border: 1px solid var(--rule);
+  background: var(--rule);
+}
+
+.module,
+.workflowGrid > div {
+  padding: clamp(12px, 2vw, 20px);
+  background: var(--buildcore-outer);
+}
+
+.module {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.module figure {
+  margin-top: auto;
+}
+
+.module p {
+  padding-bottom: 6px;
+}
+
+.workflowGrid {
+  gap: 24px;
+}
+
+.workflowGrid > div {
+  position: relative;
+  border: 1px solid var(--rule);
+}
+
+.workflowGrid > div + div::before {
+  position: absolute;
+  top: 14px;
+  left: -19px;
+  color: var(--accent);
+  content: '→' / '';
+}
+
+.workflowGrid h3 {
+  margin-bottom: 10px;
+  color: var(--accent);
+}
+
+.workflowGrid ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.workflowGrid li {
+  padding: 4px 7px;
+  border: 1px solid var(--rule);
+  font-size: 12px;
 }
 
 .lifecycle ol {
@@ -204,24 +282,89 @@ a.studyLink {
   color: var(--accent);
 }
 
+.architecture ol {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.architecture li {
+  border: 1px solid var(--rule);
+}
+
+.architecture li + li::before {
+  position: absolute;
+  top: 11px;
+  left: -19px;
+  color: var(--accent);
+  content: '→' / '';
+}
+
+.migrationScale h3 {
+  margin-bottom: 10px;
+}
+
+.engineeringStats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.migrationScale p {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+a.deepDiveLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 7px 12px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+a.deepDiveLink:hover {
+  background: var(--row-hover);
+}
+
+@media (max-width: 960px) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .engineeringStats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .main {
-    padding: 32px 20px 0;
+    padding: 28px 20px 0;
   }
 
   .introGrid,
   .featureGrid,
   .modules,
-  .workflow {
+  .workflowGrid,
+  .architecture ol {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .introGrid {
-    grid-template-areas: 'summary' 'visual' 'facts';
+    gap: 18px;
   }
 
   .intro .title {
-    margin-bottom: 20px;
+    margin-bottom: 12px;
+  }
+
+  .introGrid > div > p {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .engagementScale {
+    margin-top: 20px;
   }
 
   .facts {
@@ -230,5 +373,44 @@ a.studyLink {
 
   .chapter {
     padding-block: 28px;
+  }
+
+  .evolution ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+
+  .architecture li + li::before,
+  .workflowGrid > div + div::before {
+    top: -23px;
+    left: 12px;
+    content: '↓' / '';
+  }
+
+  .engineeringStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 370px) {
+  .main {
+    padding-top: 24px;
+  }
+
+  .introGrid {
+    gap: 14px;
+  }
+
+  .engagementScale {
+    margin-top: 16px;
+  }
+
+  .stats li {
+    padding: 10px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .stats strong {
+    font-size: 18px;
   }
 }

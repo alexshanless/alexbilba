@@ -6,16 +6,46 @@ import { useTheme } from './useTheme';
 import CaseStudyHeader from './CaseStudyHeader';
 import SectionLabel from './SectionLabel';
 import BuildCoreVisual from './BuildCoreVisual';
-import { MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
+import { MIGRATION_METRICS, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
 
 const FACTS = [
   ['industry', 'Construction and property management'],
-  ['engagement', 'Over three years · concluded'],
   ['roles', 'UI/UX Designer, Technical Project Manager, technical contributor'],
-  ['initial team', 'Approximately 5–6 developers'],
-  ['internal users', 'Approximately 30 (historical estimate)'],
-  ['active projects', 'Approximately 100–150, including scoping (historical estimate)'],
-  ['product status', 'Launched and used internally, based on the last known status'],
+  ['engagement', 'Concluded'],
+  ['product status', 'Launched for internal use at last report'],
+];
+
+const ENGAGEMENT_STATS = [
+  ['3+', 'years on the product'],
+  ['5–6', 'developers managed initially', 'Historical estimate'],
+  ['~30', 'internal platform users', 'Historical estimate'],
+  ['~100–150', 'concurrent projects, including scoping', 'Historical estimate'],
+  ['4', 'core modules I owned'],
+  ['2–3', 'months to implement migration', 'Approximate duration'],
+];
+
+const ENGINEERING_STATS = [
+  [MIGRATION_METRICS.backendTests, 'backend tests'],
+  [MIGRATION_METRICS.mirroredTables, 'DynamoDB tables mirrored'],
+  [MIGRATION_METRICS.entityTypes, 'entity types migrated'],
+  [MIGRATION_METRICS.soakWindows, 'validated soak windows'],
+];
+
+const EVOLUTION = [
+  ['UI/UX design', 'I designed procurement workflows for the original Valorem initiative.'],
+  ['Technical project management', 'I defined the roadmap and recruited the team as the product expanded into scoping and construction.'],
+  ['Operations automation', 'I worked with the CTO to improve day-to-day workflows in the tools staff already used.'],
+  ['Hands-on development', 'The CTO and I built out the internal portal. I later implemented the phased AWS migration.'],
+];
+
+const WORKFLOWS = [
+  ['Before', 'Work spread across tools', [
+    'Monday.com', 'Google Sheets', 'Google Forms', 'Manual communication', 'Zapier and Make.com automations',
+  ]],
+  ['After', 'Shared operational records in BuildCore', [
+    'Property management', 'Construction project management', 'Client and vendor management',
+    'Scheduling', 'Reporting and analytics', 'Catalog management',
+  ]],
 ];
 
 const SECTIONS = [
@@ -33,11 +63,25 @@ const LIFECYCLE = [
 ];
 
 const MODULES = [
-  ['User management', 'Operations needed a dependable way to manage the clients and vendors involved in projects. I built the client and vendor management workflows so staff could maintain those records and use them in day-to-day project work.'],
-  ['Property management', 'Teams needed reliable property information before scoping a job. I built workflows to create and edit properties, retrieve and verify external property data, and connect each property record to its construction projects.'],
-  ['Project management', 'A single property could have several construction projects, each at a different stage. I built the property-to-project relationship and connected project management workflows to the wider property system so staff could manage each job through its own lifecycle.'],
-  ['Scheduling and calendar', 'Project events needed a place in the same system where staff tracked the work. I built scheduling for site visits, progress inspections, walkthroughs, and quality control visits, keeping those events connected to the construction workflow.'],
+  ['users', 'User management', 'Operations needed a dependable way to manage the clients and vendors involved in projects. I built the client and vendor management workflows so staff could maintain those records and use them in day-to-day project work.'],
+  ['properties', 'Property management', 'Teams needed reliable property information before scoping a job. I built workflows to create and edit properties, retrieve and verify external property data, and connect each property record to its construction projects.'],
+  ['projects', 'Project management', 'A single property could have several construction projects, each at a different stage. I built the property-to-project relationship and connected project management workflows to the wider property system so staff could manage each job through its own lifecycle.'],
+  ['calendar', 'Scheduling and calendar', 'Project events needed a place in the same system where staff tracked the work. I built scheduling for site visits, progress inspections, walkthroughs, and quality control visits, keeping those events connected to the construction workflow.'],
 ];
+
+function Statistics({ items, compact = false }) {
+  return (
+    <ul className={`${study.stats} ${compact ? study.engineeringStats : ''}`} role="list">
+      {items.map(([value, label, note]) => (
+        <li key={label}>
+          <strong>{value}</strong>
+          <span>{label}</span>
+          {note && <small>{note}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Chapter({ id, label, title, children }) {
   return (
@@ -58,26 +102,31 @@ export default function CaseStudyBuildCore() {
 
       <main className={study.main}>
         <header className={study.intro}>
-          <div className={styles.csKicker}># case study · buildcore</div>
-          <h1 className={`${styles.display} ${study.title}`}>
-            BuildCore <span className={styles.ok}>From procurement to an integrated business operations platform.</span>
-          </h1>
           <div className={study.introGrid}>
-            <p className={styles.csProse}>
-              I joined a construction and property management company to design a procurement product in Figma.
-              Over more than three years, I took on product decisions, technical project management, and
-              operations automation, then helped the CTO build the internal portal the business adopted.
-            </p>
+            <div>
+              <div className={styles.csKicker}># case study · buildcore</div>
+              <h1 className={`${styles.display} ${study.title}`}>
+                BuildCore <span className={styles.ok}>From procurement to an integrated business operations platform.</span>
+              </h1>
+              <p className={styles.csProse}>
+                I joined a construction and property management company to design procurement workflows in Figma.
+                I went on to lead product delivery, automate operations, and help the CTO build the internal portal.
+              </p>
+            </div>
             <BuildCoreVisual />
-            <dl className={study.facts}>
-              {FACTS.map(([label, value]) => (
-                <Fragment key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </Fragment>
-              ))}
-            </dl>
           </div>
+          <div className={study.engagementScale} role="region" aria-labelledby="engagement-scale-title">
+            <h2 id="engagement-scale-title" className={study.statsHeading}>Engagement at a glance</h2>
+            <Statistics items={ENGAGEMENT_STATS} />
+          </div>
+          <dl className={study.facts}>
+            {FACTS.map(([label, value]) => (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
         </header>
 
         <nav className={study.contents} aria-label="Case study contents">
@@ -97,6 +146,7 @@ export default function CaseStudyBuildCore() {
             BuildCore as part of the same product journey. I used design to work through how these processes
             connected and where a shared workflow would help.
           </p>
+          <div className={study.chapterVisual}><BuildCoreVisual view="procurement" /></div>
         </Chapter>
 
         <Chapter id="delivery" label="product and team" title="From designing workflows to leading delivery">
@@ -120,6 +170,14 @@ export default function CaseStudyBuildCore() {
             The application rolled out to a limited group for scoping and vendor management. Broader construction
             operations continued in Monday.com and supporting tools.
           </p>
+          <figure className={study.evolution}>
+            <figcaption>How my role and the product evolved</figcaption>
+            <ol role="list">
+              {EVOLUTION.map(([role, milestone]) => (
+                <li key={role}><strong>{role}</strong><span>{milestone}</span></li>
+              ))}
+            </ol>
+          </figure>
         </Chapter>
 
         <Chapter id="operations" label="operations and portal" title="Learning from the tools the business already used">
@@ -150,11 +208,12 @@ export default function CaseStudyBuildCore() {
 
         <Chapter id="contributions" label="individual contributions" title="Four modules I owned">
           <div className={study.modules}>
-            {MODULES.map(([title, body]) => (
-              <div key={title}>
+            {MODULES.map(([view, title, body]) => (
+              <article key={view} className={study.module}>
                 <h3>{title}</h3>
                 <p>{body}</p>
-              </div>
+                <BuildCoreVisual view={view} compact />
+              </article>
             ))}
           </div>
           <figure className={study.lifecycle}>
@@ -184,25 +243,39 @@ export default function CaseStudyBuildCore() {
             objective. My engagement ended before I could verify the final production read cutover or its
             downtime outcome.
           </p>
-          <Link className={`${styles.csBack} ${study.studyLink}`} to={MIGRATION_PATH}>Read the AWS migration deep dive →</Link>
+          <figure className={study.architecture}>
+            <figcaption>Migration design</figcaption>
+            <ol role="list">
+              <li><strong>Supabase / PostgreSQL</strong><span>Production writes stayed authoritative.</span></li>
+              <li><strong>Dual-write mirror</strong><span>The same changes flowed to the existing AWS infrastructure.</span></li>
+              <li><strong>DynamoDB</strong><span>Shadow reads compared both stores. Validation gates controlled whether reads could switch.</span></li>
+            </ol>
+          </figure>
+          <div className={study.migrationScale} role="region" aria-labelledby="migration-scale-title">
+            <h3 id="migration-scale-title">Migration validation</h3>
+            <Statistics items={ENGINEERING_STATS} compact />
+            <p>Figures from the migration deep dive. Pending owner confirmation before publication.</p>
+          </div>
+          <Link className={study.deepDiveLink} to={MIGRATION_PATH}>Read the AWS migration deep dive →</Link>
         </Chapter>
 
         <Chapter id="outcomes" label="business outcomes" title="One portal for construction operations">
           <p className={styles.csProse}>
-            The internal launch replaced Monday.com and consolidated Google Sheets used for reporting, catalog
-            management, and other operations. At last report, the platform supported roughly 30 internal
+            The internal portal took over construction workflows previously run in Monday.com and consolidated
+            reporting and catalog data from Google Sheets. At last report, the platform supported roughly 30 internal
             users and 100–150 active projects, including projects still in scoping.
           </p>
-          <div className={study.workflow}>
-            <div>
-              <h3>Before</h3>
-              <p>Staff ran projects in Monday.com, maintained reporting and catalogs in Google Sheets, and used forms and automations to connect parts of the process.</p>
+          <figure className={study.workflow}>
+            <figcaption>From separate tools to shared workflows</figcaption>
+            <div className={study.workflowGrid}>
+              {WORKFLOWS.map(([phase, label, items]) => (
+                <div key={phase}>
+                  <h3>{phase} · {label}</h3>
+                  <ul role="list">{items.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+              ))}
             </div>
-            <div>
-              <h3>After</h3>
-              <p>The internal portal brought construction management, scheduling, reporting, and catalog workflows together around shared operational data.</p>
-            </div>
-          </div>
+          </figure>
           <p className={styles.csProse}>
             Centralizing the work reduced reliance on third-party tools and manual workarounds. The company
             gained more control over workflows specific to its business, and staff had a more traceable

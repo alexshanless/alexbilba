@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import styles from './RedesignHome.module.css';
 import { useTheme } from './useTheme';
 import CaseStudyHeader from './CaseStudyHeader';
-import { BUILDCORE_PATH, STUDIO_CREDIT } from './buildcoreContent';
+import { BUILDCORE_PATH, MIGRATION_METRICS, STUDIO_CREDIT } from './buildcoreContent';
 import ContactLink from './ContactLink';
 
 /* Case study: migrating a live B2B platform to serverless AWS.
@@ -45,11 +45,11 @@ const ARCH_BRIDGE = `  [ portal write ] ──▸ [ supabase · postgres ] ◂�
 const STATS = [
   ['<$45/mo', 'infra · 3 AWS accounts'],
   ['1', 'engineer · AI-assisted'],
-  ['~8,150', 'backend tests · coverage floors + ratchets'],
-  ['~25', 'DynamoDB tables mirrored'],
-  ['15+', 'entity types migrated'],
+  [MIGRATION_METRICS.backendTests, 'backend tests · coverage floors + ratchets'],
+  [MIGRATION_METRICS.mirroredTables, 'DynamoDB tables mirrored'],
+  [MIGRATION_METRICS.entityTypes, 'entity types migrated'],
   ['~50', 'write paths, mechanically derived'],
-  ['8', 'soak windows validated'],
+  [MIGRATION_METRICS.soakWindows, 'soak windows validated'],
   ['40+', 'PRs/week · 3 repos'],
 ];
 

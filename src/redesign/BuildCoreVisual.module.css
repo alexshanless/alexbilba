@@ -1,0 +1,244 @@
+.figure {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  background: var(--buildcore-outer);
+}
+
+.window {
+  display: flex;
+  min-width: 0;
+  border: 1px solid #e2e8ec;
+  border-radius: 5px;
+  background: #f9fafb;
+  color: #172b36;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.sidebar {
+  display: flex;
+  flex: 0 0 124px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 10px;
+  border-right: 1px solid #e2e8ec;
+  background: #fff;
+  border-radius: 5px 0 0 5px;
+  color: #4e606d;
+}
+
+.sidebar strong {
+  padding: 0 7px 8px;
+  color: #172b36;
+  font-size: 14px;
+}
+
+.sidebar span {
+  padding: 5px 7px;
+}
+
+.sidebar .active {
+  border-radius: 4px;
+  background: #e4f3f1;
+  color: #146663;
+  font-weight: 600;
+}
+
+.screen {
+  flex: 1;
+  min-width: 0;
+  padding: clamp(12px, 1.8vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+.screenTitle {
+  margin-bottom: 12px;
+  font-size: clamp(17px, 2vw, 24px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.queue,
+.sampleTable,
+.dashboardEvent,
+.propertyCards li,
+.calendar li,
+.procurement > div {
+  border: 1px solid #e2e8ec;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.sampleTable {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.sampleTable th,
+.sampleTable td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.sampleTable thead th {
+  background: #edf2f4;
+  color: #405761;
+}
+
+.sampleTable tr + tr > *,
+.sampleTable tbody tr:first-child > * {
+  border-top: 1px solid #e2e8ec;
+}
+
+.sampleTable tbody th {
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #e4f3f1;
+  color: #185951;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.queueLabel {
+  padding: 9px;
+  font-weight: 650;
+}
+
+.queue .sampleTable {
+  border: 0;
+  border-radius: 0;
+}
+
+.dashboardEvent {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-left: 3px solid #008c95;
+}
+
+.dashboardEvent span,
+.dashboardEvent small,
+.calendar li > span,
+.calendar small,
+.propertyCards li > span:first-of-type {
+  color: #4e606d;
+}
+
+.propertyCards,
+.calendar,
+.procurement {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+.propertyCards,
+.procurement {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.calendar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.propertyCards li,
+.calendar li,
+.procurement > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 9px;
+}
+
+.calendar li {
+  border-top: 2px solid #008c95;
+}
+
+.procurement ul {
+  list-style: none;
+}
+
+.procurement li,
+.procurement dt {
+  padding-top: 6px;
+  border-top: 1px solid #e2e8ec;
+}
+
+.procurement li span,
+.procurement dt {
+  display: block;
+  color: #4e606d;
+  font-size: 11px;
+}
+
+.procurement dd {
+  padding-bottom: 6px;
+}
+
+.figure figcaption {
+  padding: 8px 4px 1px;
+  color: var(--soft);
+  font-size: 11px;
+}
+
+.figure figcaption span {
+  color: var(--ink);
+}
+
+.compact .sidebar {
+  display: none;
+}
+
+.compact .screen {
+  padding: 12px;
+}
+
+.compact .screenTitle {
+  font-size: 18px;
+}
+
+@media (max-width: 600px) {
+  .sidebar {
+    display: none;
+  }
+
+  .sampleTable th,
+  .sampleTable td {
+    padding: 6px;
+  }
+
+  .sampleTable .badge {
+    padding-inline: 3px;
+  }
+}
+
+@media (max-width: 370px) {
+  .figure[data-preview='overview'] .screen {
+    padding: 8px;
+  }
+
+  .queueLabel {
+    padding: 6px;
+  }
+
+  .sampleTable th,
+  .sampleTable td {
+    padding: 4px;
+  }
+
+  .dashboardEvent {
+    gap: 2px;
+    margin-top: 8px;
+    padding: 6px 8px;
+  }
+}
