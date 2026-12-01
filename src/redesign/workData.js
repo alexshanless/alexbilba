@@ -1,5 +1,5 @@
 import jnaLogo from '../assets/JNA-logo.png';
-import csmediaLogo from '../assets/C.s.media-logo.png';
+import csmediaLogo from '../assets/cs-media-logo.webp';
 import embrLogo from '../assets/EMBR-Logo.png';
 import musclebeesLogo from '../assets/musclebees-logo.png';
 

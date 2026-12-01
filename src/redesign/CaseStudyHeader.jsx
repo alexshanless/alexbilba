@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import styles from './RedesignHome.module.css';
 import ThemeToggle from './ThemeToggle';
 import ContactLink from './ContactLink';
+import MobileMenu from './MobileMenu';
 
 const NAV = [
   ['~/work', '/work'],
@@ -22,7 +23,7 @@ export default function CaseStudyHeader({ theme, onToggleTheme }) {
           <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>·</span>
           <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>case study</span>
         </div>
-        <nav className={styles.topbarRight}>
+        <nav className={styles.topbarRight} aria-label="Site navigation">
           {NAV.map(([label, href]) =>
             href.startsWith('/#') ? (
               <a key={href} className={`${styles.navLink} ${styles.desktopOnly}`} href={href}>{label}</a>
@@ -32,30 +33,14 @@ export default function CaseStudyHeader({ theme, onToggleTheme }) {
           )}
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
-          <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(true)} aria-label="Open menu">
+          <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-menu" aria-haspopup="dialog">
             ▤ menu
           </button>
         </nav>
       </header>
 
-      {menuOpen && (
-        <div className={styles.mobileOverlay}>
-          <div className={styles.overlayTop}>
-            <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }} onClick={() => setMenuOpen(false)}>alex.bilba</Link>
-            <button type="button" className={styles.overlayClose} onClick={() => setMenuOpen(false)} aria-label="Close menu">✗</button>
-          </div>
-          <nav className={styles.overlayNav}>
-            {NAV.map(([label, href]) =>
-              href.startsWith('/#') ? (
-                <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
-              ) : (
-                <Link key={href} to={href} onClick={() => setMenuOpen(false)}>{label}</Link>
-              )
-            )}
-          </nav>
-          <ContactLink className={styles.overlayStatus} label="→ email me" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
-        </div>
-      )}
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} items={NAV} />
+
     </>
   );
 }

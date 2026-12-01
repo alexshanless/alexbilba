@@ -1,124 +1,31 @@
-# Alex Bilba - Portfolio Website
+# Alex Bilba’s portfolio
 
-![Portfolio Preview](https://alexbilba.com)
+A React and Vite portfolio for [alexbilba.com](https://alexbilba.com).
 
-> A modern, responsive portfolio website showcasing web development and UI/UX design work.
+## Development
 
-## 🌐 Live Site
+Use Node.js 22.12 or later. Netlify builds with Node 22.
 
-**[alexbilba.com](https://alexbilba.com)**
-
-## ✨ Features
-
-- **Modern Bento Grid Layout** - Dynamic project cards with varied layouts
-- **Interactive Animations** - Smooth transitions and hover effects
-- **Dad Joke Easter Egg** - Fun popup that appears when scrolling to bottom
-- **SEO Optimized** - Meta tags, Open Graph, and Twitter cards
-- **Fully Responsive** - Mobile-first design
-- **Dark Theme** - Professional dark mode aesthetic
-- **Project Filtering** - Filter projects by technology (Webflow, Shopify, End-to-End, Design)
-
-## 🛠️ Tech Stack
-
-- **Framework:** React 18
-- **Build Tool:** Vite
-- **Routing:** React Router v6
-- **Styling:** CSS3 (Custom)
-- **Icons:** Custom SVG Components
-- **Analytics:** Google Analytics 4
-- **API:** Dad Jokes API (icanhazdadjoke.com)
-
-## 📦 Project Structure
-
-```
-src/
-├── components/
-│   ├── experience/       # Work experience components
-│   ├── icons/           # SVG icon components
-│   ├── profile/         # Profile and bio cards
-│   ├── projects/        # Project cards and pages
-│   ├── sections/        # Homepage sections
-│   ├── skills/          # Skills display components
-│   ├── testimonials/    # Testimonials slider
-│   └── JokePopup.jsx    # Easter egg component
-├── data/
-│   └── projectsData.js  # Project information
-├── assets/              # Images and logos
-├── App.jsx              # Main app component
-├── index.css            # Global styles
-└── main.jsx             # Entry point
-```
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js 16+
-- npm or yarn
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/alexbilba/alexbilba.git
-
-# Navigate to project directory
-cd alexbilba
-
-# Install dependencies
-npm install
-
-# Start development server
+```sh
+npm ci
 npm run dev
 ```
 
-### Build for Production
+## Production build
 
-```bash
+```sh
 npm run build
+npm run verify
+npm run lint
+npm run preview
 ```
 
-## 🎨 Key Components
+The build renders the homepage, Work page, and both BuildCore case studies to static HTML, then React hydrates their interactive features in the browser. Update `src/siteMetadata.js` and the route in `src/App.jsx` together when adding a public page. The same metadata drives the HTML, canonical links, social previews, and sitemap. The verification command checks the generated pages, sitemap, crawler instructions, and 404 page.
 
-### Projects
-- **Bento Grid Layout** - Dynamic card sizes (wide, tall, default)
-- **Project Filtering** - Filter by technology stack
-- **Logo Integration** - Company logos displayed in cards
-- **External Links** - All projects open in new tabs
+Netlify serves the files in `dist` and uses `404.html` for missing routes. The security and cache headers are in `netlify.toml`. Netlify provides HTTPS and HSTS. Deploy previews receive a `noindex` response header, and the build sets a `noindex` meta tag in nonproduction Netlify contexts.
 
-### Profile
-- **Random Title Shuffle** - Developer/Designer/PM titles randomize on refresh
-- **Bio Section** - Personal introduction and expertise
-- **Portfolio Links** - LinkedIn, Upwork, Dribbble
+JetBrains Mono is served from the site’s own build assets. Public portfolio images live under `public/images`, and Work card logo imports sit beside their project data in `src/redesign/workData.js`.
 
-### Easter Egg
-- **Dad Joke Popup** - Appears when scrolling to bottom
-- **Staggered Animations** - Icon, bubble, and button appear sequentially
-- **API Integration** - Fetches random dad jokes
-- **Dismiss Functionality** - Won't reappear until page refresh
+## Analytics
 
-## 📊 SEO Features
-
-- Meta descriptions and keywords
-- Open Graph tags for social sharing
-- Twitter Card integration
-- Semantic HTML structure
-- Alt text for all images
-- Proper heading hierarchy
-
-## 📞 Contact
-
-- **Website:** [alexbilba.com](https://alexbilba.com)
-- **Email:** hello@alexbilba.com
-- **LinkedIn:** [alex-bilba](https://www.linkedin.com/in/alex-bilba-643898190/)
-- **Upwork:** [Profile](https://www.upwork.com/freelancers/~01905f084be42da06a)
-- **Dribbble:** [shanless](https://dribbble.com/shanless)
-- **Schedule a Call:** [Calendly](https://calendly.com/alexbilba/30min)
-
-## 📝 License
-
-© 2025 Alex Bilba. All rights reserved.
-
----
-
-Built with ❤️ using React + Vite
+The existing Google Analytics 4 tag runs on the canonical production origin only. It uses GA4’s automatic pageview behavior. Use [GA4 DebugView](https://developers.google.com/analytics/devguides/collection/ga4/single-page-applications) after a release to confirm that first loads and client-side navigation each record a single pageview.

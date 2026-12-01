@@ -1,34 +1,30 @@
-import { useState } from 'react';
 import styles from './RedesignHome.module.css';
+import { useClipboard } from './useClipboard';
 
-/**
- * A "# label" section anchor. Hovering reveals a ▍ cursor on the prefix;
- * clicking copies the URL with this section's hash and shows a brief
- * "$ link copied" toast (3s).
- */
 export default function SectionLabel({ hash, children }) {
-  const [copied, setCopied] = useState(false);
+  const { copy, status } = useClipboard();
 
-  const copyLink = () => {
-    const url = `${window.location.origin}${window.location.pathname}#${hash}`;
-    navigator.clipboard?.writeText(url).catch(() => {});
-    if (window.history?.replaceState) {
-      window.history.replaceState(null, '', `#${hash}`);
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 3000);
-  };
+  function copyLink() {
+    const url = new URL(window.location.href);
+    url.hash = hash;
+    window.history.replaceState(window.history.state, '', url);
+    copy(url.href);
+  }
 
   return (
-    <span
-      className={styles.secLabel}
-      role="button"
-      tabIndex={0}
-      onClick={copyLink}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && copyLink()}
-    >
-      #<span className={styles.secCursor}>▍</span> {children}
-      {copied && <span className={styles.linkToast}>$ link copied</span>}
-    </span>
+    <div>
+      <button
+        type="button"
+        className={styles.secLabel}
+        onClick={copyLink}
+        aria-label={`Copy link to ${children}`}
+      >
+        #<span className={styles.secCursor} aria-hidden="true">▍</span> {children}
+        {status === 'copied' && <span className={styles.linkToast} aria-hidden="true">$ link copied</span>}
+      </button>
+      <span className="sr-only" role="status">
+        {status === 'copied' ? 'Section link copied.' : status === 'unavailable' ? 'Copy unavailable. The section link is in the address bar.' : ''}
+      </span>
+    </div>
   );
 }
