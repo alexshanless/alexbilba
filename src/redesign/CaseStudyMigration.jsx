@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './RedesignHome.module.css';
 import { useTheme } from './useTheme';
-import ThemeToggle from './ThemeToggle';
+import CaseStudyHeader from './CaseStudyHeader';
+import { BUILDCORE_PATH, STUDIO_CREDIT } from './buildcoreContent';
 import ContactLink from './ContactLink';
 
 /* Case study: migrating a live B2B platform to serverless AWS.
@@ -15,16 +15,10 @@ const UPWORK = 'https://www.upwork.com/freelancers/~01905f084be42da06a?mp_source
 const LINKEDIN = 'https://www.linkedin.com/in/alex-bilba-643898190/';
 const ASCII_RULE = '─'.repeat(120);
 
-const NAV = [
-  ['~/work', '/work'],
-  ['~/stack', '/#stack'],
-  ['~/now', '/#now'],
-];
-
 const META = [
   ['role', 'senior project manager · technical owner (architecture, planning, execution)'],
   ['timeline', 'May–July 2026 · ~3 months end to end'],
-  ['status', 'cutover-ready · read cutover pending'],
+  ['status', 'migration implemented · final production read cutover unconfirmed'],
   ['stack', 'TypeScript · AWS (Lambda/DynamoDB/API Gateway/Cognito) · Redshift Serverless · CDK'],
   ['from', 'Supabase / Postgres → serverless AWS'],
 ];
@@ -79,7 +73,7 @@ const WHY = [
 const CONSTRAINTS = [
   ['Live production, field users', 'Supabase stayed authoritative the whole time — every write kept landing in the system of record. The business never bet on the new stack.'],
   ['Money-path exactness', 'Invoices, draws, and payment schedules run on integer-cent arithmetic, fail-loud. One penny of divergence between stores fails a gate — not a warning.'],
-  ['One human engineer', 'No QA, no rollback budget, no second reviewer. The machinery replaces headcount: derived manifests, drift-guarded gates, adversarial verification.'],
+  ['One human engineer', 'I led the migration implementation. Derived manifests, drift-guarded gates, and automated verification supported the validation work.'],
 ];
 
 // [name, one-line guarantee]
@@ -117,51 +111,10 @@ function ArchBlock({ label, art, note }) {
 
 export default function CaseStudyMigration() {
   const { theme, toggleTheme } = useTheme();
-  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <div className={styles.page} data-theme={theme}>
-      {/* ── top bar ── */}
-      <header className={styles.topbar}>
-        <div className={styles.row}>
-          <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>alex.bilba</Link>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>·</span>
-          <span className={`${styles.dim} ${styles.topbarLeftExtra}`}>case study</span>
-        </div>
-        <nav className={styles.topbarRight}>
-          {NAV.map(([label, href]) =>
-            href.startsWith('/#') ? (
-              <a key={href} className={`${styles.navLink} ${styles.desktopOnly}`} href={href}>{label}</a>
-            ) : (
-              <Link key={href} className={`${styles.navLink} ${styles.desktopOnly}`} to={href}>{label}</Link>
-            )
-          )}
-          <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ say hi" copiedLabel="✓ copied" />
-          <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(true)} aria-label="Open menu">
-            ▤ menu
-          </button>
-        </nav>
-      </header>
-
-      {menuOpen && (
-        <div className={styles.mobileOverlay}>
-          <div className={styles.overlayTop}>
-            <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }} onClick={() => setMenuOpen(false)}>alex.bilba</Link>
-            <button type="button" className={styles.overlayClose} onClick={() => setMenuOpen(false)} aria-label="Close menu">✗</button>
-          </div>
-          <nav className={styles.overlayNav}>
-            {NAV.map(([label, href]) =>
-              href.startsWith('/#') ? (
-                <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
-              ) : (
-                <Link key={href} to={href} onClick={() => setMenuOpen(false)}>{label}</Link>
-              )
-            )}
-          </nav>
-          <ContactLink className={styles.overlayStatus} label="→ say hi" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
-        </div>
-      )}
+      <CaseStudyHeader theme={theme} onToggleTheme={toggleTheme} />
 
       {/* ── header ── */}
       <section className={styles.csHead}>
@@ -171,10 +124,11 @@ export default function CaseStudyMigration() {
           <span className={styles.warn}>without betting the business.</span>
         </h1>
         <p className={styles.csSub}>
-          A B2B construction-management platform, running two backends at once. This is how it got to
-          one data model — on the newer stack, live the entire time, with money on the line and a single
-          engineer directing the work.
+          BuildCore ran two backends at once. I designed and implemented the bridge to consolidate its
+          data model while the existing production system stayed authoritative. I designed for zero downtime
+          and reversibility. The engagement ended before I could confirm the final production read cutover.
         </p>
+        <Link to={BUILDCORE_PATH} className={styles.csBack}>← BuildCore flagship case study</Link>
         <div className={styles.metaGrid} style={{ marginTop: 32 }}>
           {META.map(([k, v]) => (
             <span key={k} style={{ display: 'contents' }}>
@@ -203,13 +157,12 @@ export default function CaseStudyMigration() {
           A B2B construction-management platform was running two backends at once — an inherited
           Supabase/Postgres staff portal and a purpose-built AWS customer portal. Not a crisis; a
           convergence problem. Every cross-portal feature got built twice, entities lived in two shapes,
-          tenant isolation was only designed properly on one side, and the cost compounded with every
-          release.
+          the two systems handled access differently, and each release added maintenance.
         </p>
         <ArchBlock
           label="# before · divergence"
           art={ARCH_BEFORE}
-          note="two systems of record · isolation designed properly on only one side"
+          note="two systems of record · different access models"
         />
       </section>
 
@@ -265,7 +218,7 @@ export default function CaseStudyMigration() {
       {/* ── safety machinery ── */}
       <section className={styles.csSection}>
         <div className={styles.csSectionLabel}># what I built to make it safe</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>The machinery that replaced a team.</h2>
+        <h2 className={`${styles.display} ${styles.csH2}`}>Validation before switching reads.</h2>
         <ArchBlock
           label="# the dual-write bridge"
           art={ARCH_BRIDGE}
@@ -360,16 +313,16 @@ export default function CaseStudyMigration() {
         <div className={styles.csSectionLabel}># what I&apos;d take from it</div>
         <h2 className={`${styles.display} ${styles.csH2}`}>The machinery was the consequence, not the flourish.</h2>
         <ul className={styles.csBullets}>
-          <li>The safety machinery wasn&apos;t over-engineering — it&apos;s what one engineer plus a live money-path system forces. With a team it&apos;s review and QA; alone it has to be mechanical: derived manifests, drift guards, gates that fail closed.</li>
+          <li>For this migration, derived manifests, drift guards, and gates that fail closed made validation repeatable while production stayed on its existing read path.</li>
           <li>Overriding the recommended architecture only worked because every step was reversible. The higher-variance path was defensible precisely because being wrong was a toggle, not an outage.</li>
         </ul>
-        <Link to="/#work" className={styles.csBack}>← back to building now</Link>
+        <Link to={BUILDCORE_PATH} className={styles.csBack}>← Back to BuildCore</Link>
       </section>
 
       {/* ── footer ── */}
       <footer className={styles.footer}>
         <span>© 2026 alex bilba · tacoma</span>
-        <span className={styles.footerDim}>built in react · ~/work/platform-migration · last update 2026-07-23</span>
+        <span>{STUDIO_CREDIT}</span>
         <span className={styles.footerDim}>
           <a href={UPWORK} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>upwork</a>
           {' · '}

@@ -1,0 +1,234 @@
+.main {
+  width: min(100%, 1160px);
+  margin-inline: auto;
+  padding: 48px 32px 0;
+}
+
+.introGrid,
+.featureGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 64px);
+  align-items: start;
+}
+
+.introGrid {
+  grid-template-areas: 'summary visual' 'facts visual';
+  row-gap: 24px;
+}
+
+.introGrid > p {
+  grid-area: summary;
+}
+
+.introGrid > figure {
+  grid-area: visual;
+}
+
+.featureGrid {
+  max-width: 1160px;
+  align-items: center;
+}
+
+.intro .title {
+  margin-bottom: 32px;
+  font-size: clamp(30px, 5vw, 58px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.title span {
+  display: block;
+  max-width: 25ch;
+}
+
+.featureGrid .featureTitle {
+  margin-block: 8px 12px;
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.15;
+}
+
+.facts {
+  grid-area: facts;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 8px 18px;
+  padding-block: 18px;
+  border-block: 1px solid var(--rule);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.facts dt {
+  color: var(--soft);
+}
+
+.visual {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  background: var(--buildcore-outer);
+}
+
+.visual figcaption {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+}
+
+.visual figcaption span,
+.visualScope {
+  color: var(--soft);
+}
+
+.visual ol {
+  padding: 8px 16px;
+  list-style: none;
+}
+
+.visual li {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin-left: 5px;
+  padding: 12px 0 12px 18px;
+  border-left: 1px solid var(--rule);
+}
+
+.visual li::before {
+  position: absolute;
+  top: 20px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  content: '';
+}
+
+.visual strong {
+  font-weight: 500;
+}
+
+.visualScope {
+  font-size: 12px;
+}
+
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: baseline;
+  margin-top: 32px;
+  padding-block: 14px;
+  font-size: 13px;
+}
+
+.contents a,
+a.studyLink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chapter {
+  padding-block: 38px;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 56px;
+}
+
+.chapter .chapterTitle {
+  margin-block: 10px 16px;
+  font-size: clamp(24px, 3.5vw, 34px);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.chapter .subheading {
+  margin-block: 22px 8px;
+  font-size: 18px;
+}
+
+.modules,
+.workflow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--rule);
+  background: var(--rule);
+}
+
+.modules > div,
+.workflow > div {
+  padding: 18px;
+  background: var(--buildcore-outer);
+}
+
+.modules p,
+.workflow p {
+  margin-top: 8px;
+}
+
+.workflow {
+  margin-block: 20px;
+}
+
+.workflow h3 {
+  color: var(--accent);
+}
+
+.lifecycle {
+  margin-block: 24px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+}
+
+.lifecycle figcaption {
+  margin-bottom: 8px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.lifecycle ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style-position: inside;
+  font-size: 13px;
+}
+
+.lifecycle li {
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+}
+
+.lifecycle li::marker {
+  color: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .main {
+    padding: 32px 20px 0;
+  }
+
+  .introGrid,
+  .featureGrid,
+  .modules,
+  .workflow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .introGrid {
+    grid-template-areas: 'summary' 'visual' 'facts';
+  }
+
+  .intro .title {
+    margin-bottom: 20px;
+  }
+
+  .facts {
+    gap: 8px 12px;
+  }
+
+  .chapter {
+    padding-block: 28px;
+  }
+}

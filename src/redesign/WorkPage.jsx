@@ -4,6 +4,8 @@ import styles from './WorkPage.module.css';
 import { useTheme } from './useTheme';
 import ThemeToggle from './ThemeToggle';
 import ContactLink from './ContactLink';
+import BuildCoreVisual from './BuildCoreVisual';
+import { STUDIO_CREDIT } from './buildcoreContent';
 import { THUMBS } from './WorkThumbs';
 import { WORK_PROJECTS, WORK_FILTERS, WORK_ARCHIVE } from './workData';
 
@@ -30,12 +32,31 @@ function Rule() {
 
 function StatusTag({ status }) {
   if (status === 'live') return <span className={`${styles.tag} ${styles.tagLive}`}>live ↗</span>;
-  if (status === 'wip') return <span className={`${styles.tag} ${styles.tagPriv}`}>in dev</span>;
+  if (status === 'concluded') return <span className={styles.tag}>concluded</span>;
   if (status === 'private') return <span className={`${styles.tag} ${styles.tagPriv}`}>private</span>;
   return <span className={styles.tag}>side</span>;
 }
 
 function ProjectCard({ p }) {
+  if (p.caseStudyPath) {
+    return (
+      <Link className={`${styles.card} ${styles.projCard} ${styles.caseStudyCard}`} to={p.caseStudyPath}>
+        <div>
+          <div className={styles.caseStudyStatus}>
+            <span>{p.year}</span>
+            <StatusTag status={p.status} />
+          </div>
+          <h2 className={styles.display}>{p.name}</h2>
+          <p className={styles.dim}>{p.subtitle}</p>
+          <p>{p.body}</p>
+          <p>{p.outcome}</p>
+          <span className={styles.caseStudyLink}>Read the case study →</span>
+        </div>
+        <BuildCoreVisual />
+      </Link>
+    );
+  }
+
   const Thumb = THUMBS[p.thumb];
   const inner = (
     <>
@@ -79,7 +100,6 @@ function ProjectCard({ p }) {
         >
           <span style={{ color: 'var(--soft)' }}>stack</span>
           <span>{p.stack}</span>
-          {/* outcome row only renders once Alex supplies a real metric */}
           {p.outcome ? (
             <>
               <span style={{ color: 'var(--soft)' }}>outcome</span>
@@ -122,7 +142,6 @@ export default function WorkPage() {
   const visible = filter === 'all'
     ? WORK_PROJECTS.filter((p) => !p.featured)
     : WORK_PROJECTS.filter((p) => p.category === filter);
-  const FeaturedThumb = featured ? THUMBS[featured.thumb] : null;
 
   return (
     <div className={styles.page} data-theme={theme}>
@@ -174,9 +193,8 @@ export default function WorkPage() {
               <span className={styles.warn}>I&apos;ve built.</span>
             </h1>
             <p style={{ fontSize: 15, lineHeight: 1.7, color: 'var(--soft)', maxWidth: 560 }}>
-              A short list, the public slice of the work. Most are live and linked; a couple
-              are private or still in progress and say so. If you&apos;re sizing me up, the
-              answer is probably somewhere on this page.
+              A selection of client projects and public work. BuildCore is the featured case study,
+              followed by live projects and the archive.
             </p>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -215,60 +233,8 @@ export default function WorkPage() {
       {/* ── featured: buildcore (only on the unfiltered view) ── */}
       {showFeatured && (
         <section className={styles.section} style={{ padding: '48px 32px 32px' }}>
-          <div className={styles.sectionHead} style={{ marginBottom: 24 }}>
-            <div>
-              <div className={styles.label} style={{ marginBottom: 6 }}># featured</div>
-              <div className={styles.dim} style={{ fontSize: 12 }}>in active development</div>
-            </div>
-            <div className={styles.display} style={{ fontSize: 'clamp(26px, 5vw, 42px)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-              {featured.name} <span className={styles.dim} style={{ fontSize: 18 }}>· {featured.subtitle}</span>
-            </div>
-          </div>
-
-          <div className={styles.featuredGrid}>
-            <div className={styles.card}>
-              <div style={{ aspectRatio: '21/9' }}>{FeaturedThumb ? <FeaturedThumb /> : null}</div>
-              <div style={{ padding: '22px 24px' }}>
-                <p style={{ fontSize: 16, lineHeight: 1.65, marginBottom: 18 }}>{featured.body}</p>
-                <div className={styles.dim} style={{ fontSize: 13, lineHeight: 1.7 }}>
-                  <strong style={{ color: 'var(--ink)', fontWeight: 500 }}>What it includes:</strong> {featured.built}
-                </div>
-              </div>
-            </div>
-
-            <div>
-              {/* honest status panel — replaces the fabricated metrics grid */}
-              <div style={{ padding: '22px', border: '1px solid var(--rule)', marginBottom: 16 }}>
-                <div className={styles.label} style={{ marginBottom: 14 }}>status</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 14px' }}>
-                  {[['WIP', 'in active dev', styles.ok], ['solo', 'one engineer', ''], ['2025', 'started', ''], ['private', 'pre-launch', styles.warn]].map(([big, cap, cls]) => (
-                    <div key={cap}>
-                      <div className={`${styles.display} ${cls}`} style={{ fontSize: 28, lineHeight: 1 }}>{big}</div>
-                      <div className={styles.dim} style={{ fontSize: 11, marginTop: 4 }}>{cap}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ padding: '22px', border: '1px solid var(--rule)', marginBottom: 16 }}>
-                <div className={styles.label} style={{ marginBottom: 14 }}>stack</div>
-                <div style={{ fontSize: 12, lineHeight: 1.8 }}>
-                  <div>React · Vite</div>
-                  <div className={styles.dim}>─</div>
-                  <div>API Gateway → Lambda</div>
-                  <div>DynamoDB · S3</div>
-                  <div>Cognito · SES</div>
-                  <div className={styles.dim}>─</div>
-                  <div>CDK · GitHub Actions</div>
-                </div>
-              </div>
-
-              <div style={{ padding: '18px 22px', border: '1px solid var(--rule)', background: 'var(--grid)' }}>
-                <div className={styles.label} style={{ marginBottom: 10 }}>private · demo</div>
-                <div className={styles.dim} style={{ fontSize: 14 }}>not available yet · still in build</div>
-              </div>
-            </div>
-          </div>
+          <div className={styles.featuredLabel}># featured</div>
+          <ProjectCard p={featured} />
         </section>
       )}
 
@@ -347,15 +313,12 @@ export default function WorkPage() {
           <div>
             <div className={styles.dim} style={{ marginBottom: 14 }}># next</div>
             <h2 className={styles.display} style={{ fontSize: 'clamp(34px, 7vw, 64px)', lineHeight: 1.05, letterSpacing: '-0.025em' }}>
-              Mostly booked.<br />
-              <span className={styles.warn}>Still up for a good problem.</span>
+              Open to full-time and project opportunities.
             </h2>
           </div>
           <div>
             <p style={{ fontSize: 15, lineHeight: 1.65, color: 'var(--soft)', marginBottom: 24, maxWidth: 480 }}>
-              Availability is tight right now, but I&apos;m open to consultations: a quick
-              call, a second opinion, untangling something gnarly. Two paragraphs is enough,
-              what you&apos;re building and where you&apos;re stuck. I reply within a day.
+              Email me about the role or project you have in mind. I reply within a day.
             </p>
             <ContactLink
               style={{ display: 'inline-block', padding: '14px 18px', background: 'var(--term-bg)', border: '1px solid var(--rule)', color: 'var(--term-ink)', textDecoration: 'none' }}
@@ -369,7 +332,7 @@ export default function WorkPage() {
       {/* ── footer ── */}
       <footer className={styles.footer}>
         <span>© 2026 alex bilba · tacoma</span>
-        <span className={styles.footerDim}>built in react · ~/work · last update 2026-07-23</span>
+        <span>{STUDIO_CREDIT}</span>
         <span className={styles.footerDim}>
           <a href={UPWORK} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>upwork</a>
           {' · '}

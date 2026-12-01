@@ -9,37 +9,6 @@ import styles from './WorkPage.module.css';
    beyond the frame.
    ============================================================ */
 
-function ThumbBuildCore() {
-  return (
-    <div className={styles.thumb} style={{ aspectRatio: '16/9' }}>
-      <div style={{ position: 'absolute', inset: 0, padding: '14px 18px', fontSize: 11 }}>
-        <div style={{ color: 'var(--soft)', marginBottom: 8 }}>buildcore · /lakeline-tower</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: 12, height: 'calc(100% - 24px)' }}>
-          <div style={{ borderRight: '1px solid var(--rule)', paddingRight: 8 }}>
-            {['▸ docs', '  roles', '  reports', '  timeline'].map((s, i) => (
-              <div key={i} style={{ padding: '3px 0', color: i === 0 ? 'var(--accent)' : 'var(--soft)', fontSize: 10 }}>{s}</div>
-            ))}
-          </div>
-          <div>
-            {['DRW-104 · foundation_C', 'RFI-021 · curtainwall', 'DRW-102 · lvl3_mech', 'SUB-014 · glazing_B'].map((r, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--rule)', fontSize: 10 }}>
-                <span>{r}</span>
-                <span style={{ color: i === 1 ? 'var(--warn)' : 'var(--accent)' }}>{i === 1 ? '!' : '✓'}</span>
-              </div>
-            ))}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, marginTop: 8 }}>
-              {[6, 10, 8, 12, 10, 16, 12, 18, 14, 22].map((h, i) => (
-                <span key={i} style={{ width: 5, height: h, background: i === 9 ? 'var(--accent)' : 'var(--rule)' }} />
-              ))}
-              <span style={{ color: 'var(--accent)', marginLeft: 'auto', fontSize: 11 }}>+47%</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function ThumbEMBR() {
   return (
     <div className={styles.thumb} style={{ aspectRatio: '16/9' }}>
@@ -153,7 +122,6 @@ function ThumbBees() {
 }
 
 export const THUMBS = {
-  buildcore: ThumbBuildCore,
   embr: ThumbEMBR,
   jna: ThumbJNA,
   csm: ThumbCSM,

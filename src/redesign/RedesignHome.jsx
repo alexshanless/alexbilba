@@ -5,7 +5,9 @@ import { useTheme } from './useTheme';
 import ThemeToggle from './ThemeToggle';
 import SectionLabel from './SectionLabel';
 import MailtoLine from './MailtoLine';
-import BuildCoreDemo from './BuildCoreDemo';
+import BuildCoreVisual from './BuildCoreVisual';
+import study from './CaseStudyBuildCore.module.css';
+import { BUILDCORE_PATH, BUILDCORE_SUMMARY, BUILDCORE_OUTCOME, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
 import ContactLink from './ContactLink';
 
 const NAV = [
@@ -38,8 +40,8 @@ const STACK = [
 ];
 
 const SHIP_LOG = [
-  ['2026', 'platform migration', 'B2B · construction', 'supabase/postgres → serverless aws · dual-write, reversible cutover', 'case study', '/work/platform-migration'],
-  ['2025', 'buildcore (private)', 'B2B · construction', 'fullstack SaaS · react + aws', 'in dev', null],
+  ['2026', 'platform migration', 'B2B · construction', 'supabase/postgres → serverless aws · dual-write, reversible cutover', 'case study', MIGRATION_PATH],
+  ['3+ years', 'BuildCore', 'construction operations', 'product design · delivery · automation · development', 'case study', BUILDCORE_PATH],
   ['2024', 'jnagroup.net.au', 'B2B · structural eng.', 'marketing site · three audiences', 'live', 'https://www.jnagroup.net.au/'],
   ['2024', 'csmediaoc.com', 'B2B · marketing svc.', 'agency site + brand design', 'live', 'https://www.csmediaoc.com/'],
   ['2023', 'embrsolar.com', 'B2B/C · solar', 'marketing site · 3D model · monday.com pipeline', 'live', 'https://www.embrsolar.com/'],
@@ -53,14 +55,6 @@ const PROCESS = [
   ['04', 'I build', 'A clickable build by week 2. React + AWS underneath. We review Tuesdays, iterate from there.'],
   ['05', 'we ship', 'App goes to production. Code, deploys, and docs handed off. I stay on call for two weeks.'],
 ];
-
-const ARCH = `  [ react spa ] ──▸ [ api gateway ] ──▸ [ lambda fns ] ──▸ [ dynamodb ]
-        │                                       │
-        └───▸ [ cognito user pools ]                 └───▸ [ s3 • docs ]
-                                                                  │
-                                              [ scheduled λ ] ◂───┘
-                                                    │
-                                              [ reports.pdf ] ▸ mail`;
 
 function Rule() {
   return <div className={styles.ascii}>{ASCII_RULE}</div>;
@@ -187,72 +181,15 @@ export default function RedesignHome() {
 
       {/* ── featured: buildcore ── */}
       <section className={styles.section} id="work">
-        <div className={styles.sectionHead}>
+        <div className={study.featureGrid}>
           <div>
-            <div className={styles.dim} style={{ marginBottom: 14 }}># building now</div>
-            <div>2026</div>
-            <div className={`${styles.dim} ${styles.fcMetaDate}`}>cutover-ready · read cutover pending</div>
+            <SectionLabel hash="work">featured work</SectionLabel>
+            <h2 className={`${styles.display} ${study.featureTitle}`}>BuildCore</h2>
+            <p className={styles.csProse}>{BUILDCORE_SUMMARY}</p>
+            <p className={styles.csProse}>{BUILDCORE_OUTCOME}</p>
+            <Link className={`${styles.csBack} ${study.studyLink}`} to={BUILDCORE_PATH}>Read the case study →</Link>
           </div>
-          <div>
-            <div className={styles.row} style={{ marginBottom: 14 }}>
-              <span className={styles.warn}>●</span>
-              <span className={styles.dim}>migration.ready</span>
-              <span className={styles.dim}>·</span>
-              <span>buildcore (private)</span>
-            </div>
-            <h3 className={`${styles.display} ${styles.fcH3}`}>
-              BuildCore. A B2B construction-management platform.<br />
-              Migrating it from Supabase/Postgres to serverless AWS — <span className={styles.warn}>dual-write</span>, reversible entity-by-entity cutover.
-            </h3>
-            <div style={{ marginBottom: 24 }}>
-              <Link to="/work/platform-migration" className={styles.shipAll} style={{ marginTop: 0 }}>
-                → read the migration case study
-              </Link>
-            </div>
-
-            {/* interactive wireframe — click tabs to swap page screenshots */}
-            <BuildCoreDemo />
-
-            {/* architecture diagram */}
-            <div className={styles.arch}>
-              <div className={styles.archLabel}># architecture</div>
-              <pre className={styles.archPre}>{ARCH}</pre>
-              <div className={styles.archNote}>
-                everything stateless except dynamodb · deploys via cdk · a single engineer can hold it in their head
-              </div>
-            </div>
-
-            {/* meta matrix */}
-            <table className={styles.matrix}>
-              <tbody>
-                <tr>
-                  <td className={styles.matrixLabel}>brief</td>
-                  <td>A live B2B construction-management platform running two backends — an inherited Supabase/Postgres staff portal and a native AWS customer portal. Converging both onto one serverless AWS data model, migrated live: Supabase stays authoritative while every write mirrors to DynamoDB, and reads flip per entity behind a flag.</td>
-                </tr>
-                <tr>
-                  <td className={styles.matrixLabel}>scope</td>
-                  <td>dual-write fan-out · field-by-field shadow compare · soak-gated cutover · instant per-entity reversal · zero-ETL warehouse to Redshift</td>
-                </tr>
-                <tr>
-                  <td className={styles.matrixLabel}>stack</td>
-                  <td>TypeScript · Lambda · DynamoDB · API Gateway · Cognito · Redshift Serverless · CDK</td>
-                </tr>
-                <tr>
-                  <td className={styles.matrixLabel}>stage</td>
-                  <td>
-                    <span className={styles.warn}>cutover-ready · read cutover pending</span>
-                  </td>
-                </tr>
-                <tr>
-                  <td className={styles.matrixLabel}>status</td>
-                  <td>
-                    private ·{' '}
-                    <Link to="/work/platform-migration" style={{ color: 'var(--accent)' }}>read the case study →</Link>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <BuildCoreVisual />
         </div>
       </section>
 
@@ -369,7 +306,7 @@ export default function RedesignHome() {
       {/* ── footer (inverts — open decision) ── */}
       <footer className={styles.footer}>
         <span>© 2026 alex bilba · tacoma</span>
-        <span>Site by Websense Studio</span>
+        <span>{STUDIO_CREDIT}</span>
         <span className={styles.footerDim}>
           <a href={UPWORK} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>upwork</a>
           {' · '}
