@@ -128,11 +128,6 @@ a.studyLink {
   line-height: 1.2;
 }
 
-.chapter .subheading {
-  margin-block: 22px 8px;
-  font-size: 18px;
-}
-
 .chapterVisual {
   max-width: 720px;
   margin-top: 24px;
@@ -271,6 +266,22 @@ a.studyLink {
   font-size: 12px;
 }
 
+.outcomes {
+  display: grid;
+  gap: 8px;
+  max-width: 68ch;
+  padding-left: 1.5ch;
+}
+
+.outcomes li::marker {
+  color: var(--accent);
+}
+
+.outcomes strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
 .lifecycle ol {
   display: flex;
   flex-wrap: wrap;
@@ -305,20 +316,6 @@ a.studyLink {
   content: '→' / '';
 }
 
-.migrationScale h3 {
-  margin-bottom: 10px;
-}
-
-.engineeringStats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.migrationScale p {
-  margin-top: 8px;
-  color: var(--soft);
-  font-size: 12px;
-}
-
 a.deepDiveLink {
   display: inline-flex;
   align-items: center;
@@ -336,10 +333,6 @@ a.deepDiveLink:hover {
 @media (max-width: 960px) {
   .stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .engineeringStats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -391,10 +384,6 @@ a.deepDiveLink:hover {
     top: -23px;
     left: 12px;
     content: '↓' / '';
-  }
-
-  .engineeringStats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
