@@ -103,7 +103,7 @@ function ArchBlock({ label, art, note }) {
   return (
     <div className={styles.arch}>
       <div className={styles.archLabel}>{label}</div>
-      <pre className={styles.archPre}>{art}</pre>
+      <pre className={styles.archPre} tabIndex={0} aria-label={label.replace(/^#\s*/, '')}>{art}</pre>
       {note ? <div className={styles.archNote}>{note}</div> : null}
     </div>
   );
@@ -116,208 +116,211 @@ export default function CaseStudyMigration() {
     <div className={styles.page} data-theme={theme}>
       <CaseStudyHeader theme={theme} onToggleTheme={toggleTheme} />
 
-      {/* ── header ── */}
-      <section className={styles.csHead}>
-        <div className={styles.csKicker}># case study · platform migration</div>
-        <h1 className={`${styles.display} ${styles.csTitle}`}>
-          Migrating a live B2B platform to serverless AWS<br />
-          <span className={styles.warn}>without betting the business.</span>
-        </h1>
-        <p className={styles.csSub}>
-          BuildCore ran two backends at once. I designed and implemented the bridge to consolidate its
-          data model while the existing production system stayed authoritative. I designed for zero downtime
-          and reversibility. The engagement ended before I could confirm the final production read cutover.
-        </p>
-        <Link to={BUILDCORE_PATH} className={styles.csBack}>← BuildCore flagship case study</Link>
-        <div className={styles.metaGrid} style={{ marginTop: 32 }}>
-          {META.map(([k, v]) => (
-            <span key={k} style={{ display: 'contents' }}>
-              <span className={styles.dim}>{k}</span>
-              <span>{v}</span>
-            </span>
-          ))}
-        </div>
-        <div className={styles.csStats}>
-          {STATS.map(([big, cap]) => (
-            <div key={cap} className={styles.csStat}>
-              <div className={`${styles.display} ${styles.csStatBig}`}>{big}</div>
-              <div className={styles.csStatCap}>{cap}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <Rule />
-
-      {/* ── the problem ── */}
-      <section className={styles.csSection}>
-        <div className={styles.csSectionLabel}># the problem</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>Two backends, two data models.</h2>
-        <p className={styles.csProse}>
-          A B2B construction-management platform was running two backends at once — an inherited
-          Supabase/Postgres staff portal and a purpose-built AWS customer portal. Not a crisis; a
-          convergence problem. Every cross-portal feature got built twice, entities lived in two shapes,
-          the two systems handled access differently, and each release added maintenance.
-        </p>
-        <ArchBlock
-          label="# before · divergence"
-          art={ARCH_BEFORE}
-          note="two systems of record · different access models"
-        />
-      </section>
-
-      <Rule />
-
-      {/* ── the decision ── */}
-      <section className={styles.csSection}>
-        <div className={styles.csSectionLabel}># the decision that didn&apos;t go as recommended</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>We overrode the safe recommendation.</h2>
-        <p className={styles.csProse}>
-          The strategy analysis recommended Aurora Postgres as the system of record. We went the other
-          way — an all-in port to DynamoDB with a dual-write bridge.
-        </p>
-        <div className={styles.csCmp}>
-          <div className={styles.csCmpHead}>
-            <span />
-            <span>recommended</span>
-            <span>chosen</span>
-          </div>
-          {CMP.map(([dim, rec, chosen]) => (
-            <div key={dim} className={styles.csCmpRow}>
-              <span>{dim}</span>
-              <span>{rec}</span>
-              <span className={styles.csChosen}>{chosen}</span>
-            </div>
-          ))}
-        </div>
-        <ul className={styles.csBullets}>
-          {WHY.map((w) => <li key={w}>{w}</li>)}
-        </ul>
-      </section>
-
-      <Rule />
-
-      {/* ── constraints ── */}
-      <section className={styles.csSection}>
-        <div className={styles.csSectionLabel}># three constraints that shaped everything</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>What the design had to survive.</h2>
-        <div className={styles.csSpec}>
-          {CONSTRAINTS.map(([name, body], i) => (
-            <div key={name} className={styles.csSpecRow}>
-              <span className={styles.csSpecName}>
-                <span className={styles.csNum}>{String(i + 1).padStart(2, '0')}</span>{name}
+      <main id="main-content" tabIndex={-1}>
+        {/* ── header ── */}
+        <section className={styles.csHead}>
+          <div className={styles.csKicker}># case study · platform migration</div>
+          <h1 className={`${styles.display} ${styles.csTitle}`}>
+            Migrating a live B2B platform to serverless AWS<br />
+            <span className={styles.warn}>without betting the business.</span>
+          </h1>
+          <p className={styles.csSub}>
+            BuildCore ran two backends at once. I designed and implemented the bridge to consolidate its
+            data model while the existing production system stayed authoritative. I designed for zero downtime
+            and reversibility. The engagement ended before I could confirm the final production read cutover.
+          </p>
+          <Link to={BUILDCORE_PATH} className={styles.csBack}>← BuildCore flagship case study</Link>
+          <div className={styles.metaGrid} style={{ marginTop: 32 }}>
+            {META.map(([k, v]) => (
+              <span key={k} style={{ display: 'contents' }}>
+                <span className={styles.dim}>{k}</span>
+                <span>{v}</span>
               </span>
-              <span className={styles.csSpecBody}>{body}</span>
+            ))}
+          </div>
+          <div className={styles.csStats}>
+            {STATS.map(([big, cap]) => (
+              <div key={cap} className={styles.csStat}>
+                <div className={`${styles.display} ${styles.csStatBig}`}>{big}</div>
+                <div className={styles.csStatCap}>{cap}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <Rule />
+
+        {/* ── the problem ── */}
+        <section className={styles.csSection}>
+          <div className={styles.csSectionLabel}># the problem</div>
+          <h2 className={`${styles.display} ${styles.csH2}`}>Two backends, two data models.</h2>
+          <p className={styles.csProse}>
+            A B2B construction-management platform was running two backends at once — an inherited
+            Supabase/Postgres staff portal and a purpose-built AWS customer portal. Not a crisis; a
+            convergence problem. Every cross-portal feature got built twice, entities lived in two shapes,
+            the two systems handled access differently, and each release added maintenance.
+          </p>
+          <ArchBlock
+            label="# before · divergence"
+            art={ARCH_BEFORE}
+            note="two systems of record · different access models"
+          />
+        </section>
+
+        <Rule />
+
+        {/* ── the decision ── */}
+        <section className={styles.csSection}>
+          <div className={styles.csSectionLabel}># the decision that didn&apos;t go as recommended</div>
+          <h2 className={`${styles.display} ${styles.csH2}`}>We overrode the safe recommendation.</h2>
+          <p className={styles.csProse}>
+            The strategy analysis recommended Aurora Postgres as the system of record. We went the other
+            way — an all-in port to DynamoDB with a dual-write bridge.
+          </p>
+          <div className={styles.csCmp}>
+            <div className={styles.csCmpHead}>
+              <span />
+              <span>recommended</span>
+              <span>chosen</span>
             </div>
-          ))}
-        </div>
-      </section>
-
-      <Rule />
-
-      {/* ── safety machinery ── */}
-      <section className={styles.csSection}>
-        <div className={styles.csSectionLabel}># what I built to make it safe</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>Validation before switching reads.</h2>
-        <ArchBlock
-          label="# the dual-write bridge"
-          art={ARCH_BRIDGE}
-          note="supabase authoritative throughout · dynamo mirrored + shadow-compared · reads flip per entity behind a flag"
-        />
-        <div className={styles.csSpec}>
-          {MACHINERY.map(([name, body]) => (
-            <div key={name} className={styles.csSpecRow}>
-              <span className={styles.csSpecName}>{name}</span>
-              <span className={styles.csSpecBody}>{body}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <Rule />
-
-      {/* ── when it earned its cost ── */}
-      <section className={styles.csSection}>
-        <div className={styles.csSectionLabel}># when the machinery earned its cost — continuously</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>Defects surfaced throughout, not once.</h2>
-        <p className={styles.csProse}>
-          Shadow compare and soak validation ran continuously and surfaced defects throughout —
-          divergences, missed cascades, status drift, write-path edge cases unit tests didn&apos;t reach.
-          Most were caught and fixed inside the same soak window. One shows the shape of it:
-        </p>
-        <div className={styles.csSpec} style={{ marginTop: 20 }}>
-          <div className={styles.csSpecRow}>
-            <span className={styles.csSpecName}>divergence</span>
-            <span className={styles.csSpecBody}>
-              <code>scopeStatus</code>: primary said <code>ARCHIVED</code>, mirror said <code>SCHEDULED</code> — one field, one row.
-            </span>
+            {CMP.map(([dim, rec, chosen]) => (
+              <div key={dim} className={styles.csCmpRow}>
+                <span>{dim}</span>
+                <span>{rec}</span>
+                <span className={styles.csChosen}>{chosen}</span>
+              </div>
+            ))}
           </div>
-          <div className={styles.csSpecRow}>
-            <span className={styles.csSpecName}>cause</span>
-            <span className={styles.csSpecBody}>Archiving a project cascade-archived its scopes and work orders in the primary DB; the cascade never wrote to the mirror.</span>
-          </div>
-          <div className={styles.csSpecRow}>
-            <span className={styles.csSpecName}>if shipped</span>
-            <span className={styles.csSpecBody}>Every archived project&apos;s scopes and work orders reappear as open, scheduled work — cancelled jobs field teams could act on.</span>
-          </div>
-          <div className={styles.csSpecRow}>
-            <span className={styles.csSpecName}>caught by</span>
-            <span className={styles.csSpecBody}>The first soak window to exercise the archive path — a path the mechanically-derived manifest had just picked up. Fix cost nothing in validation.</span>
-          </div>
-        </div>
-        <p className={styles.csProse} style={{ marginTop: 20 }}>
-          That&apos;s the whole argument for the approach: the alternative is discovering it in production,
-          on money-adjacent data, without a validated rollback path.
-        </p>
+          <ul className={styles.csBullets}>
+            {WHY.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        </section>
 
-        <h2 className={`${styles.display} ${styles.csH2}`} style={{ marginTop: 40 }}>
-          The Tier-B warehouse: 8 deploy attempts, one error mask.
-        </h2>
-        <p className={styles.csProse}>
-          Zero-ETL replication from DynamoDB to Redshift Serverless failed repeatedly with what looked like
-          a single AWS error. It was two stacked root causes wearing the same mask:
-        </p>
-        <ul className={styles.csBullets}>
-          <li>a split across two policy stores;</li>
-          <li>an IAM ARN service-prefix mismatch underneath it.</li>
-        </ul>
-        <p className={styles.csProse} style={{ marginTop: 16 }}>
-          Each fix revealed the next, identically — written up as a root-cause ledger. The instructive
-          failure mode: an identical error across attempts read as one unsolved problem, not two sequential
-          ones.
-        </p>
-      </section>
+        <Rule />
 
-      <Rule />
+        {/* ── constraints ── */}
+        <section className={styles.csSection}>
+          <div className={styles.csSectionLabel}># three constraints that shaped everything</div>
+          <h2 className={`${styles.display} ${styles.csH2}`}>What the design had to survive.</h2>
+          <div className={styles.csSpec}>
+            {CONSTRAINTS.map(([name, body], i) => (
+              <div key={name} className={styles.csSpecRow}>
+                <span className={styles.csSpecName}>
+                  <span className={styles.csNum}>{String(i + 1).padStart(2, '0')}</span>{name}
+                </span>
+                <span className={styles.csSpecBody}>{body}</span>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* ── results ── */}
-      <section className={styles.csSection}>
-        <div className={styles.csSectionLabel}># results</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>What it came to.</h2>
-        <div className={styles.csResults}>
-          {RESULTS.map((r, i) => (
-            <div key={r} className={styles.csResult}>
-              <span>
-                <span className={styles.csResultNum}>{String(i + 1).padStart(2, '0')}</span>
-                {r}
+        <Rule />
+
+        {/* ── safety machinery ── */}
+        <section className={styles.csSection}>
+          <div className={styles.csSectionLabel}># what I built to make it safe</div>
+          <h2 className={`${styles.display} ${styles.csH2}`}>Validation before switching reads.</h2>
+          <ArchBlock
+            label="# the dual-write bridge"
+            art={ARCH_BRIDGE}
+            note="supabase authoritative throughout · dynamo mirrored + shadow-compared · reads flip per entity behind a flag"
+          />
+          <div className={styles.csSpec}>
+            {MACHINERY.map(([name, body]) => (
+              <div key={name} className={styles.csSpecRow}>
+                <span className={styles.csSpecName}>{name}</span>
+                <span className={styles.csSpecBody}>{body}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <Rule />
+
+        {/* ── when it earned its cost ── */}
+        <section className={styles.csSection}>
+          <div className={styles.csSectionLabel}># when the machinery earned its cost — continuously</div>
+          <h2 className={`${styles.display} ${styles.csH2}`}>Defects surfaced throughout, not once.</h2>
+          <p className={styles.csProse}>
+            Shadow compare and soak validation ran continuously and surfaced defects throughout —
+            divergences, missed cascades, status drift, write-path edge cases unit tests didn&apos;t reach.
+            Most were caught and fixed inside the same soak window. One shows the shape of it:
+          </p>
+          <div className={styles.csSpec} style={{ marginTop: 20 }}>
+            <div className={styles.csSpecRow}>
+              <span className={styles.csSpecName}>divergence</span>
+              <span className={styles.csSpecBody}>
+                <code>scopeStatus</code>: primary said <code>ARCHIVED</code>, mirror said <code>SCHEDULED</code> — one field, one row.
               </span>
             </div>
-          ))}
-        </div>
-      </section>
+            <div className={styles.csSpecRow}>
+              <span className={styles.csSpecName}>cause</span>
+              <span className={styles.csSpecBody}>Archiving a project cascade-archived its scopes and work orders in the primary DB; the cascade never wrote to the mirror.</span>
+            </div>
+            <div className={styles.csSpecRow}>
+              <span className={styles.csSpecName}>if shipped</span>
+              <span className={styles.csSpecBody}>Every archived project&apos;s scopes and work orders reappear as open, scheduled work — cancelled jobs field teams could act on.</span>
+            </div>
+            <div className={styles.csSpecRow}>
+              <span className={styles.csSpecName}>caught by</span>
+              <span className={styles.csSpecBody}>The first soak window to exercise the archive path — a path the mechanically-derived manifest had just picked up. Fix cost nothing in validation.</span>
+            </div>
+          </div>
+          <p className={styles.csProse} style={{ marginTop: 20 }}>
+            That&apos;s the whole argument for the approach: the alternative is discovering it in production,
+            on money-adjacent data, without a validated rollback path.
+          </p>
 
-      <Rule />
+          <h2 className={`${styles.display} ${styles.csH2}`} style={{ marginTop: 40 }}>
+            The Tier-B warehouse: 8 deploy attempts, one error mask.
+          </h2>
+          <p className={styles.csProse}>
+            Zero-ETL replication from DynamoDB to Redshift Serverless failed repeatedly with what looked like
+            a single AWS error. It was two stacked root causes wearing the same mask:
+          </p>
+          <ul className={styles.csBullets}>
+            <li>a split across two policy stores;</li>
+            <li>an IAM ARN service-prefix mismatch underneath it.</li>
+          </ul>
+          <p className={styles.csProse} style={{ marginTop: 16 }}>
+            Each fix revealed the next, identically — written up as a root-cause ledger. The instructive
+            failure mode: an identical error across attempts read as one unsolved problem, not two sequential
+            ones.
+          </p>
+        </section>
 
-      {/* ── what I'd take from it ── */}
-      <section className={styles.csSection}>
-        <div className={styles.csSectionLabel}># what I&apos;d take from it</div>
-        <h2 className={`${styles.display} ${styles.csH2}`}>The machinery was the consequence, not the flourish.</h2>
-        <ul className={styles.csBullets}>
-          <li>For this migration, derived manifests, drift guards, and gates that fail closed made validation repeatable while production stayed on its existing read path.</li>
-          <li>Overriding the recommended architecture only worked because every step was reversible. The higher-variance path was defensible precisely because being wrong was a toggle, not an outage.</li>
-        </ul>
-        <Link to={BUILDCORE_PATH} className={styles.csBack}>← Back to BuildCore</Link>
-      </section>
+        <Rule />
+
+        {/* ── results ── */}
+        <section className={styles.csSection}>
+          <div className={styles.csSectionLabel}># results</div>
+          <h2 className={`${styles.display} ${styles.csH2}`}>What it came to.</h2>
+          <div className={styles.csResults}>
+            {RESULTS.map((r, i) => (
+              <div key={r} className={styles.csResult}>
+                <span>
+                  <span className={styles.csResultNum}>{String(i + 1).padStart(2, '0')}</span>
+                  {r}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <Rule />
+
+        {/* ── what I'd take from it ── */}
+        <section className={styles.csSection}>
+          <div className={styles.csSectionLabel}># what I&apos;d take from it</div>
+          <h2 className={`${styles.display} ${styles.csH2}`}>The machinery was the consequence, not the flourish.</h2>
+          <ul className={styles.csBullets}>
+            <li>For this migration, derived manifests, drift guards, and gates that fail closed made validation repeatable while production stayed on its existing read path.</li>
+            <li>Overriding the recommended architecture only worked because every step was reversible. The higher-variance path was defensible precisely because being wrong was a toggle, not an outage.</li>
+          </ul>
+          <Link to={BUILDCORE_PATH} className={styles.csBack}>← Back to BuildCore</Link>
+        </section>
+
+      </main>
 
       {/* ── footer ── */}
       <footer className={styles.footer}>

@@ -1,7 +1,53 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { PAGES } from './src/siteMetadata.js';
 
-// https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
-})
+function staticPreview() {
+  return {
+    name: 'portfolio-static-preview',
+    configurePreviewServer(server) {
+      const knownFiles = new Set(['/404.html']);
+      for (const path of Object.keys(PAGES)) {
+        knownFiles.add(path === '/' ? '/index.html' : path + '/index.html');
+      }
+
+      server.middlewares.use((request, _response, next) => {
+        const url = new URL(request.url, 'http://localhost');
+        const path = url.pathname.replace(/\/+$/, '') || '/';
+        if (Object.hasOwn(PAGES, path)) {
+          request.url = (path === '/' ? '/index.html' : path + '/index.html') + url.search;
+        }
+        next();
+      });
+
+      return () => {
+        server.middlewares.use(async (request, response, next) => {
+          const { pathname } = new URL(request.url, 'http://localhost');
+          if (knownFiles.has(pathname) || !request.headers.accept?.includes('text/html') ||
+              (request.method !== 'GET' && request.method !== 'HEAD')) {
+            next();
+            return;
+          }
+          try {
+            const page = await readFile(join(server.config.root, server.config.build.outDir, '404.html'));
+            response.statusCode = 404;
+            for (const [name, value] of Object.entries(server.config.preview.headers ?? {})) {
+              response.setHeader(name, value);
+            }
+            response.setHeader('Content-Type', 'text/html; charset=utf-8');
+            response.end(request.method === 'HEAD' ? undefined : page);
+          } catch (error) {
+            next(error);
+          }
+        });
+      };
+    },
+  };
+}
+
+export default defineConfig(({ isPreview }) => ({
+  appType: isPreview ? 'mpa' : 'spa',
+  plugins: [react(), staticPreview()],
+}));

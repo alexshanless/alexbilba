@@ -1,45 +1,35 @@
-import { useState } from 'react';
 import styles from './RedesignHome.module.css';
+import { useClipboard } from './useClipboard';
 
 const EMAIL = 'direct@alexbilba.com';
 
-/**
- * Interactive terminal mailto line.
- * - Hover: a ▍ left-edge slides in (accent), the trailing cursor stops blinking.
- * - Click / Enter / Space: copies the email, flips to "$ copied · …" for 3s.
- */
 export default function MailtoLine() {
-  const [copied, setCopied] = useState(false);
-
-  const copy = () => {
-    navigator.clipboard?.writeText(EMAIL).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 3000);
-  };
+  const { copy, status } = useClipboard();
 
   return (
     <div>
-      <div
+      <button
+        type="button"
         className={`${styles.term} ${styles.mailLine}`}
-        role="button"
-        tabIndex={0}
-        onClick={copy}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && copy()}
-        aria-label="Copy email address"
+        onClick={() => copy(EMAIL)}
+        aria-label={status === 'copied' ? `copied · ${EMAIL}` : `mail ${EMAIL}, copy email address`}
       >
-        <span className={styles.mailEdge}>▍ </span>
-        {copied ? (
-          <span>
-            <span className={styles.prompt}>$</span> copied · {EMAIL}
-          </span>
+        <span className={styles.mailEdge} aria-hidden="true">▍ </span>
+        {status === 'copied' ? (
+          <span><span className={styles.prompt} aria-hidden="true">$</span> copied · {EMAIL}</span>
         ) : (
           <span>
-            <span className={styles.prompt}>$</span> mail {EMAIL}
-            <span className={`${styles.cursor} ${styles.cursorBlink}`}>_</span>
+            <span className={styles.prompt} aria-hidden="true">$</span> mail {EMAIL}
+            <span className={`${styles.cursor} ${styles.cursorBlink}`} aria-hidden="true">_</span>
           </span>
         )}
+      </button>
+      <div className={styles.mailHint}>
+        {status === 'unavailable' ? <a href={`mailto:${EMAIL}`}>Open in your email app</a> : '→ copy email'}
       </div>
-      <div className={styles.mailHint}>→ copy email · ⌘C</div>
+      <span className="sr-only" role="status">
+        {status === 'copied' ? 'Email address copied.' : status === 'unavailable' ? 'Copy unavailable. Use the email link.' : ''}
+      </span>
     </div>
   );
 }

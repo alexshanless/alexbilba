@@ -32,6 +32,7 @@
   overflow-x: clip;
 }
 
+:global(html[data-initial-theme='light']) .page,
 .page[data-theme='light'] {
   --bg: #f1eee6;
   --ink: #16140f;
@@ -375,7 +376,7 @@
   flex-wrap: wrap;
 }
 .footerDim {
-  color: var(--soft);
+  color: color-mix(in srgb, var(--bg) 75%, var(--ink));
 }
 
 /* ---------- responsive ---------- */

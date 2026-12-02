@@ -92,7 +92,7 @@ export default function CaseStudyBuildCore() {
     <div className={styles.page} data-theme={theme}>
       <CaseStudyHeader theme={theme} onToggleTheme={toggleTheme} />
 
-      <main className={study.main}>
+      <main className={study.main} id="main-content" tabIndex={-1}>
         <header className={study.intro}>
           <div className={study.introGrid}>
             <div>

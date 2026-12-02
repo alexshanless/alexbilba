@@ -110,6 +110,7 @@ function DashboardImage({ compact }) {
         height={1152}
         alt="BuildCore dashboard showing the project review queue, calendar and team summaries, open invoices, and the property list."
         loading={compact ? 'lazy' : 'eager'}
+        fetchPriority={compact ? undefined : 'high'}
         decoding="async"
       />
       <figcaption>
