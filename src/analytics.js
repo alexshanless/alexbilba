@@ -1,9 +1,10 @@
 import { SITE_ORIGIN } from './siteMetadata';
 
+const ENABLE_GA4 = import.meta.env.VITE_ENABLE_GA4 === 'true';
 const MEASUREMENT_ID = 'G-GFD7NZGK1R';
 
 export function startAnalytics() {
-  if (window.location.origin !== SITE_ORIGIN) return;
+  if (!ENABLE_GA4 || window.location.origin !== SITE_ORIGIN) return;
 
   window.dataLayer ||= [];
   function gtag() {
