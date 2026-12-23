@@ -47,7 +47,28 @@ function staticPreview() {
   };
 }
 
+// Dev-only lab pages live in lab/<name>/index.html. The build only reads the root
+// index.html, so they never ship. This sends /lab/drive to /lab/drive/ in dev.
+function devLabs() {
+  return {
+    name: 'portfolio-dev-labs',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const url = new URL(request.url, 'http://localhost');
+        if (/^\/lab\/[\w-]+$/.test(url.pathname)) {
+          response.statusCode = 302;
+          response.setHeader('Location', url.pathname + '/' + url.search);
+          response.end();
+          return;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ isPreview }) => ({
   appType: isPreview ? 'mpa' : 'spa',
-  plugins: [react(), staticPreview()],
+  plugins: [react(), staticPreview(), devLabs()],
 }));

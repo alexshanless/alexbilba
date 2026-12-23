@@ -1,0 +1,374 @@
+import {
+  AmbientLight, BoxGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Fog, Group,
+  HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial,
+  PerspectiveCamera, PlaneGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
+} from 'three';
+import { BAND_COUNT, type Pulse } from '../pulse/pulse';
+
+// Grey-box drive: a straight road along -Z, a box car, slab towers lit by the
+// shared pulse, and one labeled box per stop. Flat greys plus one color.
+
+export interface DriveParams {
+  camHeight: number;
+  camDistance: number;
+  /** How far past the car the camera looks, in world units. */
+  lookAhead: number;
+  /** Seconds for the car to close most of the gap to its target. 0 is instant. */
+  smoothing: number;
+  stopSpacing: number;
+  towerCount: number;
+  fogNear: number;
+  fogFar: number;
+  /** Extra degrees of field of view at full speed. */
+  speedWiden: number;
+}
+
+export interface DriveStats {
+  fps: number;
+  calls: number;
+  triangles: number;
+  pixelRatio: number;
+  position: number;
+  speed: number;
+  fov: number;
+}
+
+const COLORS = {
+  sky: new Color('#2a2c31'),
+  ground: new Color('#33363c'),
+  road: new Color('#43464d'),
+  dash: new Color('#8a8e97'),
+  unlit: new Color('#3d4048'),
+  lit: new Color('#1f4dff'),
+  peak: new Color('#e4e7ec'),
+  car: new Color('#c9ccd2'),
+  stop: new Color('#5a5e67'),
+};
+
+const BASE_FOV = 50;
+/** Road speed (stops per second) that counts as full speed for widening. */
+const FULL_SPEED = 1.6;
+const SLAB_HEIGHT = 1.1;
+const SLAB_GAP = 0.25;
+const MAX_SLABS = 16;
+const ROAD_HALF = 4;
+const LEAD_IN = 60;
+const LEAD_OUT = 160;
+const STOP_AHEAD = 28;
+/** Tower meters: quick rise, slow fall, and peak caps that sink about 1.5 slabs a second. */
+const RISE_S = 0.03;
+const FALL_S = 0.45;
+const CAP_FALL_PER_S = 1.5;
+
+// Deterministic random so towers keep their shape between rebuilds.
+function seeded(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+interface Towers {
+  mesh: InstancedMesh;
+  slabs: number[];
+  firstSlab: number[];
+  band: number[];
+  level: Float32Array;
+  peak: Float32Array;
+}
+
+export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.setClearColor(COLORS.sky);
+
+  const scene = new Scene();
+  scene.fog = new Fog(COLORS.sky, initial.fogNear, initial.fogFar);
+  scene.add(new HemisphereLight('#ffffff', '#3a3d44', 1.6));
+  scene.add(new AmbientLight('#ffffff', 0.4));
+  const sun = new DirectionalLight('#ffffff', 1.4);
+  sun.position.set(-30, 60, 20);
+  scene.add(sun);
+
+  const camera = new PerspectiveCamera(BASE_FOV, 1, 0.5, 1200);
+
+  let params = { ...initial };
+  let width = 1;
+  let height = 1;
+  /** Where the car should sit on screen, as fractions of the canvas. */
+  const carScreen = { x: 0.7, y: 0.66 };
+
+  // ---- static pieces, rebuilt when spacing or tower count changes ----
+  const level = new Group();
+  scene.add(level);
+  let towers: Towers | null = null;
+
+  const roadLength = () => (stopLabels.length - 1) * params.stopSpacing + LEAD_IN + LEAD_OUT;
+  const roadCenterZ = () => LEAD_IN - roadLength() / 2;
+
+  function disposeGroup(group: Group) {
+    group.traverse((object) => {
+      const mesh = object as Mesh;
+      mesh.geometry?.dispose();
+      const material = mesh.material as MeshLambertMaterial | SpriteMaterial | undefined;
+      if (material) {
+        (material as SpriteMaterial).map?.dispose();
+        material.dispose();
+      }
+    });
+    group.clear();
+  }
+
+  function buildLevel() {
+    disposeGroup(level);
+    const length = roadLength();
+
+    const ground = new Mesh(new PlaneGeometry(800, length + 600), new MeshLambertMaterial({ color: COLORS.ground }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, -0.02, roadCenterZ());
+    level.add(ground);
+
+    const road = new Mesh(new PlaneGeometry(ROAD_HALF * 2, length), new MeshLambertMaterial({ color: COLORS.road }));
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0, roadCenterZ());
+    level.add(road);
+
+    const dashCount = Math.ceil(length / 8);
+    const dashes = new InstancedMesh(new BoxGeometry(0.25, 0.02, 3), new MeshLambertMaterial({ color: COLORS.dash }), dashCount);
+    const m = new Matrix4();
+    for (let i = 0; i < dashCount; i++) dashes.setMatrixAt(i, m.makeTranslation(0, 0.01, LEAD_IN - i * 8));
+    level.add(dashes);
+
+    stopLabels.forEach((label, i) => {
+      // Ahead of the parked car so it is in view, not beside the camera.
+      const z = -i * params.stopSpacing - STOP_AHEAD;
+      const box = new Mesh(new BoxGeometry(5, 5, 5), new MeshLambertMaterial({ color: COLORS.stop }));
+      box.position.set(ROAD_HALF + 6, 2.5, z);
+      level.add(box);
+      const sprite = labelSprite(`${i + 1}  ${label}`);
+      sprite.position.set(ROAD_HALF + 6, 7.4, z);
+      level.add(sprite);
+    });
+
+    towers = buildTowers();
+    level.add(towers.mesh);
+  }
+
+  function buildTowers(): Towers {
+    const random = seeded(118);
+    const count = Math.max(2, Math.round(params.towerCount));
+    const length = roadLength();
+    const slabs: number[] = [];
+    const firstSlab: number[] = [];
+    const band: number[] = [];
+    const placements: { x: number; z: number; w: number; d: number }[] = [];
+    let total = 0;
+
+    for (let t = 0; t < count; t++) {
+      const side = t % 2 === 0 ? -1 : 1;
+      const along = Math.floor(t / 2) / Math.ceil(count / 2);
+      const z = LEAD_IN - along * length - random() * 6;
+      const w = 3 + random() * 4;
+      const d = 3 + random() * 4;
+      const x = side * (ROAD_HALF + 14 + random() * 40 + w / 2);
+      const n = 6 + Math.floor(random() * (MAX_SLABS - 6 + 1));
+      placements.push({ x, z, w, d });
+      slabs.push(n);
+      firstSlab.push(total);
+      // Neighbours along each side read as one sweep from low to high.
+      band.push(Math.floor(t / 2) % BAND_COUNT);
+      total += n;
+    }
+
+    const mesh = new InstancedMesh(new BoxGeometry(1, SLAB_HEIGHT, 1), new MeshLambertMaterial({ color: '#ffffff' }), total);
+    mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(total * 3), 3);
+    mesh.instanceColor.setUsage(DynamicDrawUsage);
+    const m = new Matrix4();
+    const s = new Matrix4();
+    placements.forEach(({ x, z, w, d }, t) => {
+      for (let k = 0; k < slabs[t]; k++) {
+        m.makeTranslation(x, SLAB_HEIGHT / 2 + k * (SLAB_HEIGHT + SLAB_GAP), z).multiply(s.makeScale(w, 1, d));
+        mesh.setMatrixAt(firstSlab[t] + k, m);
+        mesh.setColorAt(firstSlab[t] + k, COLORS.unlit);
+      }
+    });
+    mesh.frustumCulled = false;
+    return { mesh, slabs, firstSlab, band, level: new Float32Array(count), peak: new Float32Array(count) };
+  }
+
+  function labelSprite(text: string) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#e4e7ec';
+    g.fillRect(0, 0, 512, 128);
+    g.fillStyle = '#16181d';
+    g.font = '600 56px system-ui, sans-serif';
+    g.textBaseline = 'middle';
+    g.fillText(text, 28, 66);
+    const texture = new CanvasTexture(c);
+    texture.colorSpace = SRGBColorSpace;
+    const sprite = new Sprite(new SpriteMaterial({ map: texture, fog: true }));
+    sprite.scale.set(8, 2, 1);
+    return sprite;
+  }
+
+  // ---- the car ----
+  const car = new Group();
+  const carMaterial = new MeshLambertMaterial({ color: COLORS.car });
+  const body = new Mesh(new BoxGeometry(2, 0.6, 4.2), carMaterial);
+  body.position.y = 0.55;
+  const cabin = new Mesh(new BoxGeometry(1.6, 0.45, 1.9), carMaterial);
+  cabin.position.set(0, 1.07, 0.3);
+  car.add(body, cabin);
+  scene.add(car);
+
+  // ---- motion state ----
+  let position = 0;
+  let target = 0;
+  let speed = 0;
+  let fov = BASE_FOV;
+  let instant = true;
+  let reducedMotion = false;
+  let fps = 60;
+  const color = new Color();
+  const anchor = new Vector3();
+
+  function setTarget(road: number, jump = false) {
+    target = road;
+    if (jump) instant = true;
+  }
+
+  function setParams(next: DriveParams) {
+    const rebuild = next.stopSpacing !== params.stopSpacing || next.towerCount !== params.towerCount;
+    params = { ...next };
+    const fog = scene.fog as Fog;
+    fog.near = params.fogNear;
+    fog.far = Math.max(params.fogNear + 1, params.fogFar);
+    if (rebuild) buildLevel();
+  }
+
+  /** Fractions of the canvas where the car should appear. */
+  function setCarScreen(x: number, y: number) {
+    carScreen.x = x;
+    carScreen.y = y;
+  }
+
+  function setReducedMotion(on: boolean) {
+    reducedMotion = on;
+    instant = true;
+  }
+
+  function resize(w: number, h: number) {
+    width = Math.max(1, w);
+    height = Math.max(1, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
+  }
+
+  // Portrait screens see a narrow slice of road, so the car fills the width.
+  // Widen the vertical field of view there, capped to keep distortion modest.
+  function baseFov() {
+    const aspect = width / height;
+    if (aspect >= 0.75) return BASE_FOV;
+    const k = Math.min(1.6, Math.sqrt(0.75 / aspect));
+    return (2 * Math.atan(Math.tan((BASE_FOV * Math.PI) / 360) * k) * 180) / Math.PI;
+  }
+
+  // The camera sits straight behind the car. The picture is then shifted so the
+  // car lands on carScreen, whatever the camera height, distance or field of view.
+  function frameCamera(z: number) {
+    camera.position.set(0, params.camHeight, z + params.camDistance);
+    camera.lookAt(0, 0.6, z - params.lookAhead);
+    camera.fov = fov;
+    camera.aspect = width / height;
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    anchor.set(0, 0.6, z).project(camera);
+    const sx = ((anchor.x + 1) / 2) * width;
+    const sy = ((1 - anchor.y) / 2) * height;
+    camera.setViewOffset(width, height, sx - carScreen.x * width, sy - carScreen.y * height, width, height);
+    camera.updateProjectionMatrix();
+  }
+
+  function updateTowers(pulse: Pulse, dt: number) {
+    if (!towers) return;
+    const { mesh, slabs, firstSlab, band, level: lv, peak } = towers;
+    const still = reducedMotion || dt <= 0;
+    const rise = still ? 1 : 1 - Math.exp(-dt / RISE_S);
+    const fall = still ? 1 : 1 - Math.exp(-dt / FALL_S);
+    const capFall = still ? Infinity : dt * CAP_FALL_PER_S;
+    for (let t = 0; t < slabs.length; t++) {
+      const n = slabs[t];
+      const goal = pulse.levels[band[t]] * n;
+      lv[t] += (goal - lv[t]) * (goal > lv[t] ? rise : fall);
+      peak[t] = Math.max(lv[t], peak[t] - capFall);
+      const lit = Math.round(lv[t]);
+      const cap = Math.min(n - 1, Math.round(peak[t]));
+      for (let k = 0; k < n; k++) {
+        if (k === cap && cap >= lit) color.copy(COLORS.peak);
+        else if (k < lit) color.copy(COLORS.lit);
+        else color.copy(COLORS.unlit);
+        mesh.setColorAt(firstSlab[t] + k, color);
+      }
+    }
+    mesh.instanceColor!.needsUpdate = true;
+  }
+
+  function render(pulse: Pulse, dt: number) {
+    if (dt > 0) fps += (1 / dt - fps) * 0.05;
+
+    const before = position;
+    if (instant || reducedMotion || params.smoothing <= 0) position = target;
+    else position += (target - position) * (1 - Math.exp(-dt / params.smoothing));
+    instant = false;
+    const rawSpeed = dt > 0 ? Math.abs(position - before) / dt : 0;
+    speed += (rawSpeed - speed) * (dt > 0 ? 1 - Math.exp(-dt / 0.12) : 0);
+
+    const z = -position * params.stopSpacing;
+    // Parked: bounce on the suspension with the kick. Driving: settle.
+    const idle = reducedMotion ? 0 : 1 - Math.min(1, speed / 0.15);
+    car.position.set(0, idle * pulse.kick * 0.09, z);
+    car.rotation.x = idle * pulse.kick * 0.015;
+
+    const s = Math.min(1, speed / FULL_SPEED);
+    const base = baseFov();
+    const goalFov = reducedMotion ? base : base + params.speedWiden * s * s * (3 - 2 * s);
+    fov = reducedMotion || dt <= 0 ? goalFov : fov + (goalFov - fov) * (1 - Math.exp(-dt / 0.25));
+
+    frameCamera(z);
+    updateTowers(pulse, dt);
+    renderer.render(scene, camera);
+  }
+
+  function stats(): DriveStats {
+    return {
+      fps,
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      pixelRatio: renderer.getPixelRatio(),
+      position,
+      speed,
+      fov,
+    };
+  }
+
+  function dispose() {
+    disposeGroup(level);
+    car.traverse((object) => (object as Mesh).geometry?.dispose());
+    carMaterial.dispose();
+    renderer.dispose();
+  }
+
+  buildLevel();
+  return {
+    setTarget, setParams, setCarScreen, setReducedMotion, resize, render, stats, dispose,
+    /** For lab measurements only: read pixels right after render. */
+    gl: () => renderer.getContext(),
+  };
+}
+
+export type Drive = ReturnType<typeof createDrive>;
