@@ -50,6 +50,9 @@ h1, p { margin: 0; }
 #skip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; }
 #readout { position: absolute; z-index: 5; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 3px 8px; background: #000c; color: #fff; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
 
+#devmode { position: absolute; z-index: 5; left: 8px; top: 10px; display: flex; gap: 6px; align-items: center; padding: 4px 8px; background: #000c; color: #fff; font: 12px/1.4 ui-monospace, monospace; cursor: auto; }
+#devmode select { font: inherit; min-height: 32px; cursor: pointer; }
+#hall.go #devmode { display: none; }
 #hall.go #dark, #hall.flick #dark { opacity: 0; }
 #hall.go #leak, #hall.go #switchBox, #hall.go #skip { display: none; }
 #hall.go .open .leaf { transform: rotateY(-104deg); }

@@ -34,6 +34,32 @@ let driveModule: Promise<typeof import('../drive/withSound')> | null = null;
 
 const loadDrive = () => (driveModule ??= import('../drive/withSound'));
 
+// Dev switch: what the party door leads to. ?mode=club or ?mode=drive also sets it.
+type Mode = 'drive' | 'club';
+const MODE_KEY = 'lab-hallway-mode';
+const fromQuery = new URLSearchParams(location.search).get('mode');
+let leadsTo: Mode = fromQuery === 'club' || fromQuery === 'drive'
+  ? fromQuery
+  : (() => {
+      try {
+        return localStorage.getItem(MODE_KEY) === 'club' ? 'club' : 'drive';
+      } catch {
+        return 'drive';
+      }
+    })();
+const modeSelect = $<HTMLSelectElement>('mode');
+modeSelect.value = leadsTo;
+modeSelect.addEventListener('change', () => {
+  leadsTo = modeSelect.value === 'club' ? 'club' : 'drive';
+  try {
+    localStorage.setItem(MODE_KEY, leadsTo);
+  } catch {
+    // Storage blocked: the choice lasts for this visit.
+  }
+});
+// Keep pointer moves on the switch from steering the flashlight.
+modeSelect.parentElement!.addEventListener('pointerdown', (e) => e.stopPropagation());
+
 function torch(x: number, y: number) {
   dark.style.setProperty('--x', `${x}px`);
   dark.style.setProperty('--y', `${y}px`);
@@ -129,7 +155,7 @@ async function show(mode: 'party' | 'simple') {
   const { mountPartyDrive } = await loadDrive();
   hall.remove();
   stopped = true;
-  mountPartyDrive(party);
+  mountPartyDrive(party, leadsTo);
   const stage = document.getElementById('stage');
   if (stage) {
     stage.tabIndex = -1;

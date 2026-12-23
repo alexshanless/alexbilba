@@ -1,0 +1,137 @@
+import { Fog, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer, Color } from 'three';
+import type { Pulse } from '../pulse/pulse';
+import { createClub } from './club';
+import type { DriveParams } from './drive';
+import { createAdaptiveDpr } from './quality';
+import { COBALT } from './skin';
+import type { World, WorldStats } from './types';
+
+// Club-only mode: every section is a camera position inside the club, and a
+// short camera move takes the place of the road between them.
+
+const BASE_FOV = 52;
+/** How high the camera lifts at the middle of a move, world units. */
+const LIFT = 0.7;
+
+export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams): World {
+  const skin = COBALT;
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.setClearColor(new Color(skin.ink));
+  let width = 1;
+  let height = 1;
+  const adaptive = createAdaptiveDpr(renderer, () => renderer.setSize(width, height, false));
+
+  const scene = new Scene();
+  // Light haze: distant parts of the room sink into the dark.
+  scene.fog = new Fog(new Color(skin.ink), 26, 70);
+  const club = createClub(skin);
+  scene.add(club.group);
+  const views = club.views;
+  const last = Math.min(stopLabels.length, views.length) - 1;
+
+  const camera = new PerspectiveCamera(BASE_FOV, 1, 0.1, 200);
+  let params = { ...initial };
+  const subject = { x: 0.7, y: 0.6 };
+  let position = 0;
+  let target = 0;
+  let speed = 0;
+  let instant = true;
+  let reduced = false;
+  let fps = 60;
+  const p = new Vector3();
+  const look = new Vector3();
+  const anchor = new Vector3();
+
+  function baseFov() {
+    const aspect = width / height;
+    if (aspect >= 0.75) return BASE_FOV;
+    const k = Math.min(1.7, Math.sqrt(0.75 / aspect));
+    return (2 * Math.atan(Math.tan((BASE_FOV * Math.PI) / 360) * k) * 180) / Math.PI;
+  }
+
+  function render(pulse: Pulse, dt: number) {
+    if (dt > 0) fps += (1 / dt - fps) * 0.05;
+    adaptive.frame(dt);
+    const before = position;
+    if (instant || reduced || params.smoothing <= 0) position = target;
+    else position += (target - position) * (1 - Math.exp(-dt / params.smoothing));
+    instant = false;
+    position = Math.min(last, Math.max(0, position));
+    const raw = dt > 0 ? Math.abs(position - before) / dt : 0;
+    speed += (raw - speed) * (dt > 0 ? 1 - Math.exp(-dt / 0.12) : 0);
+
+    const i = Math.min(last - 1, Math.floor(position));
+    const f = position - i;
+    const e = f * f * f * (f * (f * 6 - 15) + 10);
+    p.lerpVectors(views[i].position, views[i + 1].position, e);
+    p.y += LIFT * Math.sin(Math.PI * f);
+    look.lerpVectors(views[i].focus, views[i + 1].focus, e);
+    club.group.updateMatrixWorld();
+
+    camera.position.copy(p);
+    camera.lookAt(look);
+    camera.fov = baseFov();
+    camera.aspect = width / height;
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    // Shift the picture so the focus point lands where the page wants it.
+    anchor.copy(look).project(camera);
+    const sx = ((anchor.x + 1) / 2) * width;
+    const sy = ((1 - anchor.y) / 2) * height;
+    camera.setViewOffset(width, height, sx - subject.x * width, sy - subject.y * height, width, height);
+    camera.updateProjectionMatrix();
+
+    club.update(pulse, dt);
+    renderer.render(scene, camera);
+  }
+
+  function stats(): WorldStats {
+    return {
+      fps,
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      pixelRatio: renderer.getPixelRatio(),
+      position,
+      speed,
+      fov: camera.fov,
+      muffle: 0,
+    };
+  }
+
+  return {
+    setTarget(road, jump = false) {
+      target = road;
+      if (jump) instant = true;
+    },
+    setParams(next) {
+      params = { ...next };
+    },
+    setCarScreen(x, y) {
+      subject.x = x;
+      subject.y = y;
+    },
+    setCompact() {},
+    setReducedMotion(on) {
+      reduced = on;
+      instant = true;
+    },
+    resize(w, h) {
+      width = Math.max(1, w);
+      height = Math.max(1, h);
+      renderer.setPixelRatio(adaptive.ratio);
+      renderer.setSize(width, height, false);
+    },
+    render,
+    stats,
+    dispose() {
+      club.dispose();
+      renderer.dispose();
+    },
+    gl: () => renderer.getContext(),
+    setAdaptive: (on) => adaptive.setEnabled(on),
+    /** Lab only: the scene graph, for checks that hide parts one at a time. */
+    debug: { scene, club },
+  } as World;
+}

@@ -28,6 +28,10 @@ const LOOKAHEAD = 0.13;
 const HALL_DOOR = 0.24;
 /** Room gain in the half beat before the drop lands: about -35 dB, almost silent. */
 const DROP_FLOOR = 0.02;
+/** Room gain once inside (prototype). */
+const ROOM_GAIN = 1.15;
+/** Low-pass while heard through the club's walls from outside. */
+const CLUB_WALL_HZ = 700;
 
 export class AudioEngine {
   readonly ctx: BaseAudioContext;
@@ -49,6 +53,7 @@ export class AudioEngine {
   private readonly wave: Float32Array<ArrayBuffer>;
   private readonly targets: StemMix = { ...HALL_MIX };
   private filterTarget = 300;
+  private roomTarget = 0.12;
   private volume = 0.7;
   private muted = false;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -183,7 +188,8 @@ export class AudioEngine {
     g.linearRampToValueAtTime(0.28, cut);
     g.linearRampToValueAtTime(DROP_FLOOR, silent);
     g.setValueAtTime(DROP_FLOOR, hit);
-    g.linearRampToValueAtTime(1.15, hit + 0.004);
+    g.linearRampToValueAtTime(ROOM_GAIN, hit + 0.004);
+    this.roomTarget = ROOM_GAIN;
 
     for (const stem of STEMS) {
       const p = this.buses[stem].gain;
@@ -221,8 +227,10 @@ export class AudioEngine {
    * filter closes a little, most at the middle of the road, so the full mix
    * of the next stop lands on arrival. Symmetric, so it works in reverse.
    * depth 0 turns the thinning and filter off and keeps the crossfade.
+   * muffle (0 to 1) is how much the music is heard through the club's walls:
+   * low-passed and quieter, opening as the camera passes the doorway.
    */
-  setRoad(road: number, depth: number, mixes: StemMix[]) {
+  setRoad(road: number, depth: number, mixes: StemMix[], muffle = 0) {
     if (this.place !== 'room' || this.ctx.currentTime < this.quietUntil) return;
     const last = mixes.length - 1;
     const r = Math.min(last, Math.max(0, road));
@@ -232,6 +240,7 @@ export class AudioEngine {
     const to = mixes[Math.min(last, i + 1)];
     const w = f * f * (3 - 2 * f);
     const dip = Math.max(0, Math.min(1, depth)) * Math.sin(Math.PI * f);
+    const m = Math.max(0, Math.min(1, muffle));
     const t = this.ctx.currentTime;
 
     for (const stem of STEMS) {
@@ -242,10 +251,18 @@ export class AudioEngine {
         this.targets[stem] = g;
       }
     }
-    const hz = Math.exp(Math.log(OPEN_HZ) + (Math.log(ROAD_CLOSED_HZ) - Math.log(OPEN_HZ)) * dip);
+    const logOpen = Math.log(OPEN_HZ);
+    const roadHz = Math.exp(logOpen + (Math.log(ROAD_CLOSED_HZ) - logOpen) * dip);
+    const wallHz = Math.exp(logOpen + (Math.log(CLUB_WALL_HZ) - logOpen) * m);
+    const hz = Math.min(roadHz, wallHz);
     if (Math.abs(hz - this.filterTarget) / this.filterTarget > 0.01) {
       this.wall.frequency.setTargetAtTime(hz, t, MIX_TAU * 0.6);
       this.filterTarget = hz;
+    }
+    const room = ROOM_GAIN * (1 - 0.45 * m);
+    if (Math.abs(room - this.roomTarget) > 0.005) {
+      this.room.gain.setTargetAtTime(room, t, MIX_TAU);
+      this.roomTarget = room;
     }
   }
 

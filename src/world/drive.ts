@@ -4,6 +4,10 @@ import {
   PerspectiveCamera, PlaneGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { BAND_COUNT, type Pulse } from '../pulse/pulse';
+import { createClub } from './club';
+import { createAdaptiveDpr } from './quality';
+import { COBALT } from './skin';
+import type { World, WorldStats } from './types';
 
 // Grey-box drive: a straight road along -Z, a box car, slab towers lit by the
 // shared pulse, and one labeled box per stop. Flat greys plus one color.
@@ -23,15 +27,7 @@ export interface DriveParams {
   speedWiden: number;
 }
 
-export interface DriveStats {
-  fps: number;
-  calls: number;
-  triangles: number;
-  pixelRatio: number;
-  position: number;
-  speed: number;
-  fov: number;
-}
+export type DriveStats = WorldStats;
 
 // Cobalt skin from SPEC.md: background #1222d6, lit slabs #7f9bff, peak #d6f4ff.
 // The other surfaces are shades of the background so the scene stays flat.
@@ -61,6 +57,18 @@ const STOP_AHEAD = 28;
 const RISE_S = 0.03;
 const FALL_S = 0.45;
 const CAP_FALL_PER_S = 1.5;
+/** The club's doorway is this far past the last stop, where the car parks. */
+const CLUB_AHEAD = 11;
+/** Half the club's width plus a margin: towers keep out of it. */
+const CLUB_CLEAR = 16.5;
+const CLUB_DEPTH = 31;
+/** The arrival camera starts this far (in stops) before the last stop. */
+const ARRIVE = 0.6;
+
+const ease = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 // Deterministic random so towers keep their shape between rebuilds.
 function seeded(seed: number) {
@@ -80,7 +88,7 @@ interface Towers {
   peak: Float32Array;
 }
 
-export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams) {
+export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams): World {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(COLORS.sky);
@@ -93,7 +101,15 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
   sun.position.set(-30, 60, 20);
   scene.add(sun);
 
-  const camera = new PerspectiveCamera(BASE_FOV, 1, 0.5, 1200);
+  const camera = new PerspectiveCamera(BASE_FOV, 1, 0.3, 1200);
+  const adaptive = createAdaptiveDpr(renderer, () => renderer.setSize(width, height, false));
+
+  // The club at the end of the road: stop 6. Lifted a little so its floor
+  // does not fight the road surface running under it.
+  const club = createClub(COBALT);
+  scene.add(club.group);
+  const last = stopLabels.length - 1;
+  const clubZ = () => -last * params.stopSpacing - CLUB_AHEAD;
 
   let params = { ...initial };
   /** Portrait screens see a narrow slice beside the road: pull the city in. */
@@ -144,7 +160,15 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     for (let i = 0; i < dashCount; i++) dashes.setMatrixAt(i, m.makeTranslation(0, 0.01, LEAD_IN - i * 8));
     level.add(dashes);
 
+    club.group.position.set(0, 0.05, clubZ());
     stopLabels.forEach((label, i) => {
+      if (i === last) {
+        // The last stop is the club: its sign sits above the door.
+        const sprite = labelSprite(`${i + 1}  ${label}`);
+        sprite.position.set(0, 11.6, clubZ() + 1);
+        level.add(sprite);
+        return;
+      }
       // Ahead of the parked car so it is in view, not beside the camera.
       const z = -i * params.stopSpacing - STOP_AHEAD;
       const box = new Mesh(new BoxGeometry(5, 5, 5), new MeshLambertMaterial({ color: COLORS.stop }));
@@ -177,7 +201,9 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
       const w = 3 + random() * 4;
       const d = 3 + random() * 4;
       const spread = compact ? ROAD_HALF + 4 + random() * 12 : ROAD_HALF + 14 + random() * 40;
-      const x = side * (spread + w / 2);
+      let x = side * (spread + w / 2);
+      // Keep clear of the club building.
+      if (z < clubZ() + 3 && z > clubZ() - CLUB_DEPTH && Math.abs(x) - w / 2 < CLUB_CLEAR) x = side * (CLUB_CLEAR + w / 2 + random() * 6);
       const n = 6 + Math.floor(random() * (MAX_SLABS - 6 + 1));
       placements.push({ x, z, w, d });
       slabs.push(n);
@@ -278,7 +304,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
   function resize(w: number, h: number) {
     width = Math.max(1, w);
     height = Math.max(1, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(adaptive.ratio);
     renderer.setSize(width, height, false);
   }
 
@@ -291,21 +317,79 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     return (2 * Math.atan(Math.tan((BASE_FOV * Math.PI) / 360) * k) * 180) / Math.PI;
   }
 
-  // The camera sits straight behind the car. The picture is then shifted so the
-  // car lands on carScreen, whatever the camera height, distance or field of view.
-  function frameCamera(z: number) {
-    camera.position.set(0, params.camHeight, z + params.camDistance);
-    camera.lookAt(0, 0.6, z - params.lookAhead);
-    camera.fov = fov;
+  // Aims the camera and returns how far the picture must shift (px) so that
+  // `point` lands on carScreen.
+  const offset = { x: 0, y: 0 };
+  function aim(from: Vector3, at: Vector3, point: Vector3, fovDeg: number) {
+    camera.position.copy(from);
+    camera.lookAt(at);
+    camera.fov = fovDeg;
     camera.aspect = width / height;
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    anchor.set(0, 0.6, z).project(camera);
-    const sx = ((anchor.x + 1) / 2) * width;
-    const sy = ((1 - anchor.y) / 2) * height;
-    camera.setViewOffset(width, height, sx - carScreen.x * width, sy - carScreen.y * height, width, height);
+    anchor.copy(point).project(camera);
+    offset.x = ((anchor.x + 1) / 2) * width - carScreen.x * width;
+    offset.y = ((1 - anchor.y) / 2) * height - carScreen.y * height;
+  }
+
+  const chasePos = new Vector3();
+  const chaseAt = new Vector3();
+  const carPoint = new Vector3();
+  const doorPos = new Vector3();
+  const doorAt = new Vector3();
+  const insidePos = new Vector3();
+  const insideAt = new Vector3();
+  const pathPos = new Vector3();
+  const pathAt = new Vector3();
+  let muffle = 0;
+
+  // The camera sits straight behind the car, and the picture is shifted so the
+  // car lands on carScreen. Arriving at the last stop, the car parks outside the
+  // club and the camera goes on through the doorway to a spot in the crowd.
+  function frameCamera(z: number) {
+    chasePos.set(0, params.camHeight, z + params.camDistance);
+    chaseAt.set(0, 0.6, z - params.lookAhead);
+    carPoint.set(0, 0.6, z);
+    const arrive = ease(last - ARRIVE, last, position);
+    // Heard through the club's walls as the car pulls up; open once inside.
+    const approach = ease(last - 0.8, last - 0.5, position);
+    if (arrive <= 0) {
+      aim(chasePos, chaseAt, carPoint, fov);
+      camera.setViewOffset(width, height, offset.x, offset.y, width, height);
+      camera.updateProjectionMatrix();
+      muffle = approach;
+      return;
+    }
+    const door = clubZ();
+    doorPos.set(0, 2.4, door + 6);
+    doorAt.set(0, 2.6, door - 20);
+    const view = club.views[club.views.length - 1];
+    insidePos.copy(view.position).add(club.group.position);
+    insideAt.copy(view.focus).add(club.group.position);
+    const insideFov = baseFov() + 4;
+
+    aim(chasePos, chaseAt, carPoint, fov);
+    const ox = offset.x;
+    const oy = offset.y;
+    aim(insidePos, insideAt, insideAt, insideFov);
+    const ix = offset.x;
+    const iy = offset.y;
+
+    if (arrive < 0.5) {
+      const u = ease(0, 0.5, arrive);
+      pathPos.lerpVectors(chasePos, doorPos, u);
+      pathAt.lerpVectors(chaseAt, doorAt, u);
+    } else {
+      const u = ease(0.5, 1, arrive);
+      pathPos.lerpVectors(doorPos, insidePos, u);
+      pathAt.lerpVectors(doorAt, insideAt, u);
+    }
+    aim(pathPos, pathAt, pathAt, fov + (insideFov - fov) * arrive);
+    camera.setViewOffset(width, height, ox + (ix - ox) * arrive, oy + (iy - oy) * arrive, width, height);
     camera.updateProjectionMatrix();
+    const inside = ease(-0.5, 2.5, door - pathPos.z);
+    muffle = approach * (1 - inside);
   }
 
   function updateTowers(pulse: Pulse, dt: number) {
@@ -334,6 +418,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
 
   function render(pulse: Pulse, dt: number) {
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
+    adaptive.frame(dt);
 
     const before = position;
     if (instant || reducedMotion || params.smoothing <= 0) position = target;
@@ -355,6 +440,9 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
 
     frameCamera(z);
     updateTowers(pulse, dt);
+    // The club only draws and animates when it is close.
+    club.group.visible = position > last - 1.6;
+    if (club.group.visible) club.update(pulse, dt);
     renderer.render(scene, camera);
   }
 
@@ -366,7 +454,8 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
       pixelRatio: renderer.getPixelRatio(),
       position,
       speed,
-      fov,
+      fov: camera.fov,
+      muffle,
     };
   }
 
@@ -374,6 +463,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     disposeGroup(level);
     car.traverse((object) => (object as Mesh).geometry?.dispose());
     carMaterial.dispose();
+    club.dispose();
     renderer.dispose();
   }
 
@@ -382,7 +472,8 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     setTarget, setParams, setCarScreen, setCompact, setReducedMotion, resize, render, stats, dispose,
     /** For lab measurements only: read pixels right after render. */
     gl: () => renderer.getContext(),
+    setAdaptive: (on: boolean) => adaptive.setEnabled(on),
   };
 }
 
-export type Drive = ReturnType<typeof createDrive>;
+export type Drive = World;

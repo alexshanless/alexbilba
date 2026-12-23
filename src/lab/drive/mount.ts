@@ -2,7 +2,8 @@ import './lab.css';
 import { site } from '../../content/site';
 import { createBandNormalizer, createPulse, type PulseDriver } from '../../pulse/pulse';
 import { FakeClock } from '../../pulse/fakeClock';
-import { createDrive, type Drive } from '../../world/drive';
+import { createDrive } from '../../world/drive';
+import type { World, WorldFactory } from '../../world/types';
 import { ScrollMotion } from './motion';
 import { buildLayout, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
 import { renderSections } from './sections';
@@ -28,7 +29,9 @@ export interface MountOptions {
   /** Writes the shared beat state each frame. Defaults to a fake 118 BPM clock. */
   driver?: PulseDriver & { frozenBeat?: number | null };
   /** Extra per-frame work, such as tying the sound to the road. */
-  onFrame?: (state: { road: number; reduced: boolean; params: LabParams }) => void;
+  onFrame?: (state: { road: number; reduced: boolean; params: LabParams; muffle: number }) => void;
+  /** The 3D world to show. Defaults to the drive (road, then the club at stop 6). */
+  world?: WorldFactory;
   /** An extra line for the readout, such as the audio state. */
   hudExtra?: () => string;
   /** Extra controls for the bar beside the stops, such as volume and mute. */
@@ -72,9 +75,9 @@ export function mountDrive(options: MountOptions = {}) {
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
-  let drive: Drive | null = null;
+  let drive: World | null = null;
   try {
-    drive = createDrive(canvas, labels, params);
+    drive = (options.world ?? createDrive)(canvas, labels, params);
   } catch (error) {
     console.error(error);
     document.documentElement.classList.add('no-webgl');
@@ -283,7 +286,7 @@ export function mountDrive(options: MountOptions = {}) {
       drive.render(pulse, dt);
     }
     applyStage(y, road);
-    options.onFrame?.({ road, reduced: reduced.matches, params });
+    options.onFrame?.({ road, reduced: reduced.matches, params, muffle: drive?.stats().muffle ?? 0 });
   }
 
   function frame(now: number) {
@@ -327,20 +330,22 @@ export function mountDrive(options: MountOptions = {}) {
    * the mean relative luminance of each tile of the canvas for every frame.
    * Road position moves linearly from `from` to `to` over the run.
    */
-  function sampleLuminance(seconds: number, fps: number, cols: number, rows: number, from: number, to: number) {
+  function sampleLuminance(seconds: number, fps: number, cols: number, rows: number, from: number, to: number, startBeat = 0) {
     if (!drive) return [];
     manual = true;
+    drive.setAdaptive(false);
+    // A clock of its own, so a run can start at any beat (the LED wall changes every 8 bars).
+    const clock = new FakeClock();
+    clock.update(pulse, 0);
     const gl = drive.gl();
     const w = gl.drawingBufferWidth;
     const h = gl.drawingBufferHeight;
     const pixels = new Uint8Array(w * h * 4);
     const frames: number[][] = [];
-    const start = performance.now();
     const dt = 1 / fps;
     const count = Math.round(seconds * fps);
     for (let f = 0; f < count; f++) {
-      const now = start + f * dt * 1000;
-      fake.update(pulse, now / 1000);
+      clock.update(pulse, (startBeat * 60) / pulse.bpm + f * dt);
       normalizeBands(pulse, dt);
       drive.setTarget(from + (to - from) * (f / Math.max(1, count - 1)));
       drive.render(pulse, dt);
@@ -360,6 +365,7 @@ export function mountDrive(options: MountOptions = {}) {
       frames.push(Array.from(sums, (sum, i) => sum / counts[i]));
     }
     manual = false;
+    drive.setAdaptive(true);
     last = performance.now();
     requestAnimationFrame(frame);
     return frames;
@@ -384,6 +390,7 @@ export function mountDrive(options: MountOptions = {}) {
     }),
     goTo: (stop: number) => motion.goTo(stop),
     sampleLuminance,
+    world: drive,
     pulse,
   };
   Object.assign(window, { __lab: { ...((window as unknown as { __lab?: object }).__lab ?? {}), ...lab } });
