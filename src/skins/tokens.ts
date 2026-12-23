@@ -25,8 +25,8 @@ export const SKINS: Record<SkinId, SkinTokens> = {
     id: 'tangerine',
     name: 'Tangerine',
     visualizer: 'ribbon',
-    world: { name: 'Tangerine', background: '#d0350e', lit: '#ffb08a', peak: '#fff0dc', accent: '#ffe14d', deep: '#8f2006', ink: '#3a0c02', dim: '#a8300f' },
-    css: { bg: '#d0350e', surface: '#6e1a05', text: '#ffffff', textSoft: '#fff0dc', peak: '#fff0dc', accent: '#ffe14d', line: '#ffb08a', focus: '#fff0dc' },
+    world: { name: 'Tangerine', background: '#bd310d', lit: '#ffb08a', peak: '#fff0dc', accent: '#ffe14d', deep: '#8f2006', ink: '#3a0c02', dim: '#a8300f' },
+    css: { bg: '#bd310d', surface: '#6e1a05', text: '#ffffff', textSoft: '#fff0dc', peak: '#fff0dc', accent: '#ffe14d', line: '#ffb08a', focus: '#fff0dc' },
   },
   jade: {
     id: 'jade',
