@@ -10,16 +10,16 @@
   <body>
     <!-- Dev-only page. Vite builds only the root index.html, so this never ships. -->
     <div id="hall">
-      <!-- First in tab order: the switch, then the doors. Drawn above the doors by CSS. -->
-      <div id="switchBox">
-        <button id="switch" type="button" aria-label="Flip the light switch, turns sound on"></button>
-        <span id="hint" role="status">Flip the switch. Sound comes on.</span>
-      </div>
       <div id="scene">
         <header id="paint">
           <h1>Alex Bilba</h1>
           <p>Technical product manager who designs and builds</p>
         </header>
+        <!-- Page order: name, then the switch, then the doors. -->
+        <div id="switchBox">
+          <button id="switch" type="button" aria-label="Flip the light switch, turns sound on"></button>
+          <span id="hint" role="status">Flip the switch. Sound comes on.</span>
+        </div>
         <div id="doors">
           <button class="door" id="dSimple" type="button"><span class="leaf"><span class="note">Keep it simple</span><span class="lever"></span></span></button>
           <button class="door" id="dParty" type="button"><span class="leaf"><span class="port" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="sign">Full on party</span><span class="push"></span></span></button>

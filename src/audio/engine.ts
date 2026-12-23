@@ -26,6 +26,8 @@ const ROAD_CLOSED_HZ = 2600;
 const LOOKAHEAD = 0.13;
 /** Room gain added at the party door, over the 0.09 floor. Prototype: 0.42. */
 const HALL_DOOR = 0.24;
+/** Room gain in the half beat before the drop lands: about -35 dB, almost silent. */
+const DROP_FLOOR = 0.02;
 
 export class AudioEngine {
   readonly ctx: BaseAudioContext;
@@ -150,23 +152,46 @@ export class AudioEngine {
 
   /**
    * Open the wall so the full mix lands on a beat at least `wait` seconds away.
-   * Returns the landing time. Prototype drop().
+   * Returns the landing time. Based on the prototype's drop(), made to hit:
+   * the riser runs until half a beat before the landing, the music then drops
+   * almost to silence, and on the beat every stem comes in at its full level
+   * at once. Stems and filter change while the music is silent, so nothing
+   * clicks; the room comes back up over 4 ms with the kick.
    */
   drop(wait: number, mix: StemMix) {
     const t = this.ctx.currentTime;
     const beat = this.beatLength;
     const hit = this.t0 + Math.ceil((t + wait - this.t0) / beat) * beat;
-    const f = this.wall.frequency;
+    const cut = Math.max(t + 0.03, hit - beat / 2);
+    const silent = Math.min(hit - 0.01, cut + 0.03);
+    const swap = hit - 0.006;
     this.place = 'room';
+
+    const f = this.wall.frequency;
     f.cancelScheduledValues(t);
     f.setValueAtTime(Math.max(f.value, 200), t);
-    f.exponentialRampToValueAtTime(1500, hit - 0.02);
-    f.exponentialRampToValueAtTime(OPEN_HZ, hit + 0.04);
-    this.wall.Q.setTargetAtTime(0.5, hit, 0.02);
-    this.room.gain.cancelScheduledValues(t);
-    this.room.gain.setTargetAtTime(0.28, t, 0.1);
-    this.room.gain.setTargetAtTime(1.15, hit - 0.02, 0.01);
-    this.setMix(mix, hit - 0.03);
+    f.exponentialRampToValueAtTime(1500, silent);
+    f.setValueAtTime(OPEN_HZ, swap);
+    const q = this.wall.Q;
+    q.cancelScheduledValues(t);
+    q.setValueAtTime(q.value, t);
+    q.setValueAtTime(0.5, swap);
+
+    const g = this.room.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0.28, cut);
+    g.linearRampToValueAtTime(DROP_FLOOR, silent);
+    g.setValueAtTime(DROP_FLOOR, hit);
+    g.linearRampToValueAtTime(1.15, hit + 0.004);
+
+    for (const stem of STEMS) {
+      const p = this.buses[stem].gain;
+      p.cancelScheduledValues(t);
+      p.setValueAtTime(p.value, t);
+      p.setValueAtTime(mix[stem], swap);
+      this.targets[stem] = mix[stem];
+    }
     this.filterTarget = OPEN_HZ;
     // Leave the drop's automation alone until it has landed.
     this.quietUntil = hit + 0.3;

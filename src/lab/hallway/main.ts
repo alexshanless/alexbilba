@@ -14,6 +14,7 @@ const scene = $('scene');
 const dark = $('dark');
 const leak = $('leak');
 const hint = $('hint');
+const paint = $('paint');
 const readout = $('readout');
 const switchButton = $<HTMLButtonElement>('switch');
 const partyDoor = $<HTMLButtonElement>('dParty');
@@ -39,6 +40,11 @@ function torch(x: number, y: number) {
   const r = partyDoor.getBoundingClientRect();
   const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
   near = clamp(1 - d / (innerWidth * 0.4), 0, 1);
+  if (hall.classList.contains('lit')) {
+    const p = paint.getBoundingClientRect();
+    const dp = Math.hypot(Math.max(p.left - x, 0, x - p.right), Math.max(p.top - y, 0, y - p.bottom));
+    paint.style.setProperty('--glow', String(0.62 + 0.38 * clamp(1 - dp / 200, 0, 1)));
+  }
   if (!leaving) party.engine?.setHallway(near);
 }
 

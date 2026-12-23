@@ -208,9 +208,11 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     c.width = 512;
     c.height = 128;
     const g = c.getContext('2d')!;
-    g.fillStyle = '#d6f4ff';
+    // Dim signs: a mid cobalt panel close to the sky, so they read but do not
+    // flash past. Text in the peak color.
+    g.fillStyle = '#2a3be4';
     g.fillRect(0, 0, 512, 128);
-    g.fillStyle = '#1222d6';
+    g.fillStyle = '#d6f4ff';
     g.font = '600 56px system-ui, sans-serif';
     g.textBaseline = 'middle';
     g.fillText(text, 28, 66);

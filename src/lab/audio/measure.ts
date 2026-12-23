@@ -141,10 +141,39 @@ export async function measureAudio() {
   }
   // And the full-band level: the room gain jumps at the hit.
   const levelAt = (t: number) => rmsDb(party.x, t - 0.0025, t + 0.0025);
-  const before = rmsDb(party.x, party.hit - 0.5, party.hit - 0.1);
+  const half = party.beat / 2;
+  const before = rmsDb(party.x, party.hit - half - 0.4, party.hit - half - 0.02);
+  const gap = rmsDb(party.x, party.hit - half + 0.04, party.hit - 0.012);
+  // Clicks: the biggest sample-to-sample step around the cut and the landing,
+  // against the biggest step in steady music (kick onsets) after it.
+  const maxStep = (x: Float32Array, from: number, to: number) => {
+    let m = 0;
+    for (let i = Math.floor(from * RATE) + 1; i < Math.floor(to * RATE); i++) m = Math.max(m, Math.abs(x[i] - x[i - 1]));
+    return m;
+  };
+  const stepCut = maxStep(party.x, party.hit - half - 0.05, party.hit - 0.012);
+  const stepLand = maxStep(party.x, party.hit - 0.012, party.hit + 0.1);
+  const stepMusic = maxStep(party.x, party.hit + 1, party.hit + 9);
+  // High band (>3 kHz) at the cut, against the hats in steady music: a click would spike it.
+  const cutMs = Math.round((party.hit - half) * 1000);
+  const hfCut = Math.max(...env.slice(cutMs - 10, cutMs + 60));
+  const hfMusic = Math.max(...env.slice(hitMs + 1000, hitMs + 9000));
+  // Onset on a downbeat: first ms the (full-band) envelope reaches half its peak
+  // in the 60 ms after the beat. The drop's downbeat against the same downbeat
+  // one, two and three bars later, when the music is steady.
+  const full = highEnvelope(party.x, 20);
+  const onset = (beatMs: number) => {
+    const sm = (i: number) => (full[i - 1] + full[i] + full[i + 1]) / 3;
+    let peak = 0;
+    for (let i = beatMs; i < beatMs + 60; i++) peak = Math.max(peak, sm(i));
+    for (let i = beatMs - 20; i < beatMs + 60; i++) if (sm(i) >= peak / 2) return i - beatMs;
+    return NaN;
+  };
+  const barMs = party.beat * 4000;
+  const steadyOnsets = [1, 2, 3].map((k) => onset(Math.round(hitMs + k * barMs)));
   const steady = rmsDb(party.x, party.hit + 0.5, party.hit + 2.5);
   let levelMs = -1;
-  for (let t = party.hit - 0.3; t < party.hit + 0.3; t += 0.001) {
+  for (let t = party.hit - 0.1; t < party.hit + 0.3; t += 0.001) {
     if (levelAt(t) >= (before + steady) / 2) {
       levelMs = Math.round(t * 1000);
       break;
@@ -167,9 +196,17 @@ export async function measureAudio() {
     },
     drop: {
       hitOffBeatGridMs: +((((party.hit - party.t0) / party.beat) - Math.round((party.hit - party.t0) / party.beat)) * party.beat * 1000).toFixed(3),
+      onsetAtDropMs: onset(hitMs),
+      onsetSameDownbeatSteadyMs: steadyOnsets,
       highBandHalfwayVsHitMs: landMs - hitMs,
       fullBandHalfwayVsHitMs: levelMs - hitMs,
-      levelBeforeDb: +before.toFixed(1),
+      riserLevelDb: +before.toFixed(1),
+      gapLevelDb: +gap.toFixed(1),
+      maxStepAtCut: +stepCut.toFixed(4),
+      maxStepAtLanding: +stepLand.toFixed(4),
+      maxStepInMusic: +stepMusic.toFixed(4),
+      highBandPeakAtCut: +hfCut.toFixed(4),
+      highBandPeakInMusic: +hfMusic.toFixed(4),
       levelAfterDb: +steady.toFixed(1),
     },
   };

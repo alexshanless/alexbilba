@@ -97,6 +97,7 @@ export function mountDrive(options: MountOptions = {}) {
   let layout: RoadLayout = buildLayout(sections.map(() => 0), 1);
   let measured = false;
   let padTop = 0;
+  let padBottom = 0;
   let available = 1;
   let heights: number[] = sections.map(() => 0);
 
@@ -106,6 +107,7 @@ export function mountDrive(options: MountOptions = {}) {
     const large = probeLarge.getBoundingClientRect().height;
     const style = getComputedStyle(stage);
     padTop = parseFloat(style.paddingTop);
+    padBottom = parseFloat(style.paddingBottom);
     available = Math.max(1, stage.clientHeight - padTop - parseFloat(style.paddingBottom));
     heights = sections.map((section) => section.offsetHeight);
     layout = buildLayout(heights.map((h) => Math.max(0, Math.ceil(h - available))), (params.roadLength / 100) * small);
@@ -213,10 +215,14 @@ export function mountDrive(options: MountOptions = {}) {
 
   // ---- text: one section shows at a time; the rest are hidden and inert ----
   let shownStop = -1;
+  let washHeight = 0;
+  /** Soft bottom edge of the phone wash, px. */
+  const WASH_EDGE = 56;
   function applyStage(y: number, road: number) {
     const jumping = motion.jumpTarget;
     const phone = narrow.matches;
     let shown = 0;
+    let textBottom = 0;
     sections.forEach((section, i) => {
       const view = sectionView(layout, i, y);
       // On a stop jump, the stops passed on the way keep their text hidden.
@@ -228,12 +234,28 @@ export function mountDrive(options: MountOptions = {}) {
       const opacity = phone ? Math.min(1, Math.max(0, (level - 0.5) * 2)) : level;
       const centre = !phone && heights[i] < available ? (available - heights[i]) / 2 : 0;
       const drift = reduced.matches ? 0 : view.drift * DRIFT_PX;
-      section.style.transform = `translate3d(0, ${padTop + centre - view.inner + drift}px, 0)`;
+      const top = padTop + centre - view.inner + drift;
+      if (level > 0) textBottom = Math.max(textBottom, top + heights[i] + padBottom);
+      section.style.transform = `translate3d(0, ${top}px, 0)`;
       section.style.opacity = String(opacity);
       section.style.visibility = opacity > 0 ? 'visible' : 'hidden';
       if (section.inert === view.active) section.inert = !view.active;
     });
     wash.style.opacity = phone ? String(Math.min(1, shown * 2)) : '1';
+    // Phone: the wash is only as tall as the text plus a soft edge, so short
+    // sections still show the scene below them. Text that reaches the bottom of
+    // the stage gets the whole screen.
+    if (phone) {
+      const full = textBottom >= stage.clientHeight - 1;
+      const h = Math.ceil((full ? canvasH : textBottom) + WASH_EDGE);
+      if (h !== washHeight) {
+        washHeight = h;
+        wash.style.height = `${h}px`;
+      }
+    } else if (washHeight !== 0) {
+      washHeight = 0;
+      wash.style.height = '';
+    }
     applyNext(road, shown);
     const stop = Math.round(road);
     if (stop !== shownStop) {
@@ -355,6 +377,7 @@ export function mountDrive(options: MountOptions = {}) {
       opacity: sections.map((section) => Number(section.style.opacity)),
       inert: sections.map((section) => section.inert),
       wash: Number(wash.style.opacity),
+      washHeight,
       next: { text: next.textContent, opacity: Number(next.style.opacity), inert: next.inert },
       canvas: [canvas.width, canvas.height],
       beat: pulse.beat,
