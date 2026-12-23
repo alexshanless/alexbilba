@@ -4,7 +4,16 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { getCanonicalUrl, getPageHead, PAGES, serializeJsonLd, SITE_ORIGIN } from '../src/siteMetadata.js';
 
-await build();
+await build({
+  build: {
+    rollupOptions: {
+      input: { index: 'index.html', copy: 'src/pages/simple/copy.ts' },
+      output: {
+        entryFileNames: chunk => chunk.name === 'copy' ? 'simple/copy.js' : 'assets/[name]-[hash].js',
+      },
+    },
+  },
+});
 
 const cacheDirectory = 'node_modules/.cache';
 await mkdir(cacheDirectory, { recursive: true });
@@ -21,9 +30,12 @@ function escapeHtml(value) {
 try {
   await build({
     build: {
-      ssr: 'src/entry-server.jsx',
+      ssr: true,
       outDir: serverDirectory,
-      rollupOptions: { output: { entryFileNames: 'render.mjs' } },
+      rollupOptions: {
+        input: { render: 'src/entry-server.jsx', static: 'src/pages/static-entry.ts' },
+        output: { entryFileNames: '[name].mjs' },
+      },
     },
   });
 
@@ -57,6 +69,14 @@ try {
 
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, html);
+  }
+
+  const { renderStaticPage, staticPages } = await import(pathToFileURL(join(serverDirectory, 'static.mjs')));
+  for (const route of Object.keys(staticPages)) {
+    const destination = join(outputDirectory, route.slice(1), 'index.html');
+    await mkdir(dirname(destination), { recursive: true });
+    await writeFile(destination, renderStaticPage(route));
+    routes.push(route);
   }
 
   const urls = routes.map((path) => `  <url><loc>${escapeHtml(getCanonicalUrl(path))}</loc></url>`);

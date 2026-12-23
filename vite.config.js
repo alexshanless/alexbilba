@@ -2,21 +2,22 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { PAGES } from './src/siteMetadata.js';
+import { PAGES, STATIC_ROUTES } from './src/siteMetadata.js';
 
 function staticPreview() {
   return {
     name: 'portfolio-static-preview',
     configurePreviewServer(server) {
       const knownFiles = new Set(['/404.html']);
-      for (const path of Object.keys(PAGES)) {
+      const routes = [...Object.keys(PAGES), ...STATIC_ROUTES];
+      for (const path of routes) {
         knownFiles.add(path === '/' ? '/index.html' : path + '/index.html');
       }
 
       server.middlewares.use((request, _response, next) => {
         const url = new URL(request.url, 'http://localhost');
         const path = url.pathname.replace(/\/+$/, '') || '/';
-        if (Object.hasOwn(PAGES, path)) {
+        if (routes.includes(path)) {
           request.url = (path === '/' ? '/index.html' : path + '/index.html') + url.search;
         }
         next();
@@ -68,7 +69,28 @@ function devLabs() {
   };
 }
 
+function devStaticPages() {
+  return {
+    name: 'portfolio-dev-static-pages',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        const route = new URL(request.url, 'http://localhost').pathname.replace(/\/+$/, '');
+        if (route === '/simple/copy.js') request.url = '/src/pages/simple/copy.ts';
+        if (!['GET', 'HEAD'].includes(request.method) || !STATIC_ROUTES.includes(route)) return next();
+        try {
+          const { renderStaticPage } = await server.ssrLoadModule('/src/pages/static-entry.ts');
+          response.setHeader('Content-Type', 'text/html; charset=utf-8');
+          response.end(request.method === 'HEAD' ? undefined : renderStaticPage(route));
+        } catch (error) {
+          next(error);
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig(({ isPreview }) => ({
   appType: isPreview ? 'mpa' : 'spa',
-  plugins: [react(), staticPreview(), devLabs()],
+  plugins: [react(), staticPreview(), devLabs(), devStaticPages()],
 }));

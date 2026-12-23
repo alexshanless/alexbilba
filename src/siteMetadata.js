@@ -165,3 +165,13 @@ export function getPageHead(pathname, preview = false) {
     ],
   };
 }
+
+/** Static pages rendered outside React: /simple and /clean. */
+export const STATIC_ROUTES = ['/simple', '/clean'];
+
+export function getStaticPages({ person, sections }) {
+  return {
+    '/simple': { title: person.name + ' — Just the text', description: person.tagline },
+    '/clean': { title: person.name + ' — Designed version', description: sections[0].lede },
+  };
+}
