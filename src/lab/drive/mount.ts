@@ -108,6 +108,10 @@ export function mountDrive(options: MountOptions = {}) {
     const road = measured ? scrollToRoad(layout, scrollY) : 0;
     const small = probeSmall.getBoundingClientRect().height;
     const large = probeLarge.getBoundingClientRect().height;
+    // Phone: a world can keep the text to a band at the top of the screen.
+    const band = narrow.matches ? (drive?.phoneTextBand ?? 1) : 1;
+    stage.style.bottom = band < 1 ? 'auto' : '';
+    stage.style.height = band < 1 ? `${Math.round(band * small)}px` : '';
     const style = getComputedStyle(stage);
     padTop = parseFloat(style.paddingTop);
     padBottom = parseFloat(style.paddingBottom);
@@ -122,7 +126,8 @@ export function mountDrive(options: MountOptions = {}) {
     drive?.setCompact(narrow.matches);
     if (narrow.matches) {
       const bottom = stops.getBoundingClientRect().top;
-      drive?.setCarScreen(0.5, (bottom * 0.62) / Math.max(1, canvas.clientHeight));
+      const y = band < 1 ? (stage.getBoundingClientRect().bottom + bottom) / 2 : bottom * 0.62;
+      drive?.setCarScreen(0.5, y / Math.max(1, canvas.clientHeight));
     } else {
       drive?.setCarScreen(0.7, 0.64);
     }
@@ -249,8 +254,10 @@ export function mountDrive(options: MountOptions = {}) {
     // sections still show the scene below them. Text that reaches the bottom of
     // the stage gets the whole screen.
     if (phone) {
+      // A banded stage never takes the whole screen: the wash stops at its edge.
+      const banded = stage.style.height !== '';
       const full = textBottom >= stage.clientHeight - 1;
-      const h = Math.ceil((full ? canvasH : textBottom) + WASH_EDGE);
+      const h = Math.ceil((full ? (banded ? stage.clientHeight : canvasH) : textBottom) + WASH_EDGE);
       if (h !== washHeight) {
         washHeight = h;
         wash.style.height = `${h}px`;

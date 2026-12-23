@@ -11,6 +11,8 @@ import type { World, WorldStats } from './types';
 
 const BASE_FOV = 52;
 /** How high the camera lifts at the middle of a move, world units. */
+/** Phones: top camera speed, stops per second. Keeps small areas at 3 flashes a second or fewer. */
+const PHONE_SPEED = 0.6;
 const LIFT = 0.7;
 
 export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams): World {
@@ -38,6 +40,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   let speed = 0;
   let instant = true;
   let reduced = false;
+  let compact = false;
   let fps = 60;
   const p = new Vector3();
   const look = new Vector3();
@@ -55,7 +58,13 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     adaptive.frame(dt);
     const before = position;
     if (instant || reduced || params.smoothing <= 0) position = target;
-    else position += (target - position) * (1 - Math.exp(-dt / params.smoothing));
+    else {
+      let step = (target - position) * (1 - Math.exp(-dt / params.smoothing));
+      // Phones: a small screen turns a fast pan into whole-screen flicker, so
+      // the camera moves at most PHONE_SPEED stops a second.
+      if (compact) step = Math.max(-PHONE_SPEED * dt, Math.min(PHONE_SPEED * dt, step));
+      position += step;
+    }
     instant = false;
     position = Math.min(last, Math.max(0, position));
     const raw = dt > 0 ? Math.abs(position - before) / dt : 0;
@@ -101,6 +110,8 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   }
 
   return {
+    // Text in the top half, the LED wall below it.
+    phoneTextBand: 0.5,
     setTarget(road, jump = false) {
       target = road;
       if (jump) instant = true;
@@ -112,7 +123,9 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       subject.x = x;
       subject.y = y;
     },
-    setCompact() {},
+    setCompact(on) {
+      compact = on;
+    },
     setReducedMotion(on) {
       reduced = on;
       instant = true;

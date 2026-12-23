@@ -18,6 +18,11 @@ export interface WorldStats {
 }
 
 export interface World {
+  /**
+   * Phones: the share of the screen height the text may use, from the top.
+   * Tall sections scroll inside it so the rest of the scene stays clear. 1 = all of it.
+   */
+  readonly phoneTextBand?: number;
   setTarget(road: number, jump?: boolean): void;
   setParams(params: DriveParams): void;
   /** Where the subject (car, or the room's focus) should sit, as canvas fractions. */

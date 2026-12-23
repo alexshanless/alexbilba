@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, DataTexture,
+  AdditiveBlending, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture,
   DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Quaternion, RGFormat, ShaderMaterial, Shape,
   ShapeGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3,
@@ -7,6 +7,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Pulse } from '../../pulse/pulse';
 import type { Skin } from '../skin';
+import { buildCrowd } from './crowd';
 import { COLS, LedScreen, ROWS } from './led';
 
 // The club: a room with an LED wall, speaker stacks, a crowd in silhouette, a
@@ -15,7 +16,7 @@ import { COLS, LedScreen, ROWS } from './led';
 // color with soft light baked into vertex colors; no textures, no shadows.
 //
 // Group space: the doorway is at the origin, the room runs toward -Z, the
-// floor is y = 0. Draw calls: static shell 1, LED 1, cones 1, crowd 2,
+// floor is y = 0. Draw calls: static shell 1, LED 1, cones 1, crowd 7,
 // beams 1, haze 1.
 
 export interface ClubView {
@@ -317,45 +318,14 @@ export function createClub(initialSkin: Skin) {
       out.lerp(lit, toward * 0.55);
       if (n.y > 0.6 && p.y > 1.5) out.lerp(dim, 0.4);
     };
-    const body = () => [
-      new CapsuleGeometry(0.26, 0.72, 4, 12).applyMatrix4(at(0, 0.72, 0)),
-      new CapsuleGeometry(0.15, 0.4, 3, 8).applyMatrix4(turn(0, 1.27, 0, 0, 0, Math.PI / 2)),
-      new SphereGeometry(0.17, 14, 10).applyMatrix4(at(0, 1.6, 0)),
-    ];
-    const person = (armsUp: boolean) => {
-      const geos = body();
-      if (armsUp) {
-        for (const side of [-1, 1]) {
-          // Upper arm and forearm in one slim piece from the shoulder, a small hand on top.
-          geos.push(new CapsuleGeometry(0.055, 0.6, 3, 6).applyMatrix4(turn(side * 0.43, 1.64, 0, 0, 0, -side * 0.32)));
-          geos.push(new SphereGeometry(0.075, 8, 6).applyMatrix4(at(side * 0.55, 2.0, 0)));
-        }
-      }
-      const merged = mergeGeometries(geos.map((g) => g.toNonIndexed()));
-      geos.forEach((g) => g.dispose());
-      return piece(merged, new Matrix4(), rim);
-    };
-
-    const random = seeded(606);
-    const spots: { x: number; z: number; s: number; yaw: number; off: number; base: number }[][] = [[], []];
-    const clearOf = (x: number, z: number) => VIEWS.every((v) => Math.hypot(v.position.x - x, v.position.z - z) > 2.6);
-    for (let z = -6.2; z > STAGE.front + 0.6; z -= 1.35) {
-      for (let x = -ROOM.halfWidth + 3.4; x < ROOM.halfWidth - 3.4; x += 1.3) {
-        const px = x + (random() - 0.5) * 0.8;
-        const pz = z + (random() - 0.5) * 0.7;
-        // Thinner toward the door; leave the camera spots clear.
-        if (random() < 0.32 * smooth(-12, -6, pz) || !clearOf(px, pz)) continue;
-        const up = random() < 0.2 ? 1 : 0;
-        spots[up].push({ x: px, z: pz, s: 0.88 + random() * 0.22, yaw: (random() - 0.5) * 0.6, off: (random() - 0.5) * 0.12, base: 0 });
-      }
-    }
-    // The DJ, on the stage behind the booth.
-    spots[0].push({ x: 0, z: BOOTH.z - 0.95, s: 1.05, yaw: 0, off: 0.02, base: STAGE.height });
-    const crowd = [person(false), person(true)].map((geometry, i) => {
-      const mesh = new InstancedMesh(geometry, new MeshBasicMaterial({ vertexColors: true }), spots[i].length);
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      return mesh;
-    });
+    const crowdParts = buildCrowd(
+      { xMin: -ROOM.halfWidth + 2.6, xMax: ROOM.halfWidth - 2.6, zMin: STAGE.front + 0.7, zMax: -5.4 },
+      VIEWS,
+      seeded(606),
+      (geometry) => piece(geometry, new Matrix4(), rim),
+      { x: 0, z: BOOTH.z - 0.95, base: STAGE.height },
+    );
+    const crowd = crowdParts.meshes;
 
     // ---- light beams from the truss ----
     const beamGeometry = new CylinderGeometry(0.05, 1.05, BEAM_LENGTH, 24, 1, true).applyMatrix4(at(0, -BEAM_LENGTH / 2, 0));
@@ -400,7 +370,7 @@ export function createClub(initialSkin: Skin) {
     beams.renderOrder = 3;
 
     group.add(staticMesh, ledMesh, cones, ...crowd, haze, beams);
-    return { staticMesh, ledMesh, ledMaterial, cones, coneSpots, crowd, spots, beams, beamMaterial, haze, hazeMaterial };
+    return { staticMesh, ledMesh, ledMaterial, cones, coneSpots, crowd, crowdParts, beams, beamMaterial, haze, hazeMaterial };
   }
 
   const m = new Matrix4();
@@ -428,19 +398,7 @@ export function createClub(initialSkin: Skin) {
     });
     parts.cones.instanceMatrix.needsUpdate = true;
 
-    // Crowd: a knee dip on each beat, each person a little early or late, and a slow sway.
-    parts.crowd.forEach((mesh, k) => {
-      parts!.spots[k].forEach((p, i) => {
-        const b = beat + p.off;
-        const f = b - Math.floor(b);
-        // Shallow, so dark figures against the lit floor do not pulse like a strobe.
-        const dip = -0.06 * Math.exp(-f * 4.2) * p.s;
-        e.set(0, p.yaw, 0.045 * Math.sin((b / 2) * Math.PI));
-        m.compose(v.set(p.x, p.base + dip, p.z), q.setFromEuler(e), s.setScalar(p.s));
-        mesh.setMatrixAt(i, m);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    });
+    parts.crowdParts.update(beat);
 
     // Beams: a slow sweep over four bars, steady brightness. No strobes.
     BEAMS.forEach((x, i) => {
