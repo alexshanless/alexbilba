@@ -96,7 +96,9 @@ for (const route of routes) {
 
 async function verifyStaticPayload(route, html, limit) {
   const visited = new Set();
-  let bytes = Buffer.byteLength(html);
+  const sizes = { html: Buffer.byteLength(html), css: 0, js: 0, fonts: 0, other: 0 };
+  const faces = [];
+  const fontDeclarations = [];
   // Library markers, not words: page copy may say "three years".
   const forbidden = /three\.module|three\.core|from\s*["']three["']|WebGLRenderer|AudioContext|react-dom|react[./-](?:production|development|jsx|min)|\/assets\/index-[^"']+\.js/i;
 
@@ -107,7 +109,9 @@ async function verifyStaticPayload(route, html, limit) {
     if (visited.has(url.pathname)) return;
     visited.add(url.pathname);
     const data = await readFile('dist' + url.pathname);
-    bytes += data.length;
+    const category = /\.(?:woff2?|ttf|otf)$/i.test(url.pathname) ? 'fonts'
+      : url.pathname.endsWith('.css') ? 'css' : url.pathname.endsWith('.js') ? 'js' : 'other';
+    sizes[category] += data.length;
     const source = data.toString();
     assert.doesNotMatch(url.pathname + '\n' + source, forbidden);
     if (url.pathname.endsWith('.css')) await cssAssets(source, url);
@@ -118,7 +122,15 @@ async function verifyStaticPayload(route, html, limit) {
   }
 
   async function cssAssets(css, base) {
-    for (const [, ref] of css.matchAll(/(?:url\(\s*|@import\s+(?=["']))["']?([^"'\s)]+)/gi)) {
+    // A font-face declaration alone does not trigger a download.
+    const rules = css.replace(/@font-face\s*\{([^}]+)\}/gi, (_, face) => {
+      faces.push({ face, base });
+      return '';
+    });
+    for (const [, value] of rules.matchAll(/(?:^|[;{])\s*font(?:-family)?\s*:\s*([^;}]+)/gi)) {
+      fontDeclarations.push(value);
+    }
+    for (const [, ref] of rules.matchAll(/(?:url\(\s*|@import\s+(?=["']))["']?([^"'\s)]+)/gi)) {
       await asset(ref, base);
     }
   }
@@ -133,9 +145,35 @@ async function verifyStaticPayload(route, html, limit) {
       for (const candidate of list.split(',')) await asset(candidate.trim().split(/\s+/)[0], base);
     }
   }
-  await cssAssets(html, base);
+  for (const [, css] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) await cssAssets(css, base);
+  for (const { face, base: faceBase } of faces) {
+    const family = face.match(/font-family\s*:\s*['"]?([^;'"}]+)['"]?/i)?.[1].trim();
+    assert(family, 'Missing font-face family');
+    if (fontDeclarations.some(value => value.split(/[,"'\s]+/).includes(family))) {
+      for (const [, ref] of face.matchAll(/url\(\s*["']?([^"'\s)]+)/gi)) await asset(ref, faceBase);
+    }
+  }
+  if (route === '/simple') {
+    assert.equal(faces.length, 0, '/simple must use system fonts');
+    assert.equal(sizes.fonts, 0, '/simple must not request fonts');
+  } else {
+    const switches = [...html.matchAll(/<a\b([^>]*)>\s*Full on party\s*<\/a>/gi)];
+    assert.equal(switches.length, 1, 'Expected one Full on party link');
+    assert.match(switches[0][1], /\bhref=["']\/party["']/);
+  }
+  const bytes = Object.values(sizes).reduce((sum, size) => sum + size, 0);
   assert(bytes < limit, route + ' exceeded its byte limit: ' + bytes);
-  console.log(route + ' loads ' + bytes + ' bytes.');
+  console.log(route + ' loads ' + bytes + ' bytes.', sizes);
+}
+
+for (const name of ['michroma-400.woff2', 'saira-400.woff2', 'saira-600.woff2', 'doto-900.woff2',
+  'OFL-michroma.txt', 'OFL-saira.txt', 'OFL-doto.txt']) {
+  const file = await readFile('dist/fonts/' + name);
+  assert(file.length > 0, 'Empty font asset: ' + name);
+  if (name.endsWith('.woff2')) {
+    assert.equal(file.toString('ascii', 0, 4), 'wOF2', name);
+    console.log(name + ' weighs ' + file.length + ' bytes.');
+  }
 }
 
 const server = await createServer({

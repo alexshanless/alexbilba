@@ -17,12 +17,13 @@ export const renderCleanPage: RenderStaticPage = ({ origin }) => {
     const heading = id === 'intro' ? 'h1' : 'h2';
     return `<section id="${id}"><div class="inner">
 <${heading}>${escapeHtml(title)}</${heading}>${sectionBody(section)}
-${mode ? still(mode) : ''}
-<a class="switch" href="/party#${id}">Full on party</a></div></section>`;
+${mode ? still(mode) : ''}</div></section>`;
   });
   return documentHtml('/clean', origin, `:root{${variables}}\n${styles}`,
-    `<header><a href="/">${escapeHtml(site.person.name)}</a><a href="/simple">Just the text</a></header>
+    `<header><a href="/">${escapeHtml(site.person.name)}</a><a href="/simple">Just the text</a><a class="switch" href="/party">Full on party</a></header>
 <main>${sections.join('\n')}</main>`,
     // The skin chosen in party mode, before first paint. Not a module, so it blocks.
-    '<script src="/clean/skin.js"></script>');
+    ['michroma-400', 'saira-400', 'saira-600'].map(face =>
+      `<link rel="preload" as="font" type="font/woff2" href="/fonts/${face}.woff2" crossorigin>`
+    ).join('') + '<script src="/clean/skin.js"></script>');
 };
