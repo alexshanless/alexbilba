@@ -1,24 +1,21 @@
-import { mountStereoBar } from '../../bar';
-import { site } from '../../content/site';
-import type { Party } from '../../audio/party';
-import { createPulse } from '../../pulse/pulse';
-import { applySkinCss, getSkin, loadSkinId, saveSkinId, SKIN_IDS, type SkinId } from '../../skins';
-import { createPadKit, createScratchDeck, mountJogWheel, mountPadPanel } from '../../toys';
-import type { PadKit, ScratchDeck } from '../../toys/types';
-import { createClubWorld } from '../../world/clubWorld';
-import { mountDrive } from './mount';
-
-export type PartyMode = 'drive' | 'club';
+import { mountStereoBar } from '../bar';
+import { site } from '../content/site';
+import type { Party } from '../audio/party';
+import { createPulse } from '../pulse/pulse';
+import { applySkinCss, getSkin, loadSkinId, saveSkinId, SKIN_IDS, type SkinId } from '../skins';
+import { createPadKit, createScratchDeck, mountJogWheel, mountPadPanel } from '../toys';
+import type { PadKit, ScratchDeck } from '../toys/types';
+import { mountClub } from './mount';
 
 /** How hard each pad shakes the scene: kick, snare, clap, hat, tom, zap, horn, cowbell. */
 const PAD_SHOCK = [1, 0.7, 0.7, 0.45, 0.85, 0.8, 0.9, 0.55];
 
-// The drive with sound: the audio clock drives the visuals once sound runs,
-// and the mix follows the road. The stereo bar carries the stops, volume,
+// The party with sound: the audio clock drives the visuals once sound runs,
+// and the mix follows the scroll. The stereo bar carries the stops, volume,
 // sound button and skins; the jog wheel and pads join it once sound is on.
-// Shared by /lab/drive, /lab/club and the hallway hand-over.
+// Used by /party (after the hallway) and /lab/club.
 
-export function mountPartyDrive(party: Party, mode: PartyMode = 'drive') {
+export function mountParty(party: Party) {
   const mixes = site.sections.map((section) => section.mix);
   const root = document.documentElement;
   const pulse = createPulse(118);
@@ -28,7 +25,7 @@ export function mountPartyDrive(party: Party, mode: PartyMode = 'drive') {
 
   let deck: ScratchDeck | null = null;
   let kit: PadKit | null = null;
-  let lab: ReturnType<typeof mountDrive> | null = null;
+  let lab: ReturnType<typeof mountClub> | null = null;
 
   const bar = mountStereoBar(document.body, {
     stops: site.sections.map((section) => section.track),
@@ -71,16 +68,14 @@ export function mountPartyDrive(party: Party, mode: PartyMode = 'drive') {
     void buildToys();
   });
 
-  lab = mountDrive({
-    world: mode === 'club' ? createClubWorld : undefined,
+  lab = mountClub({
     driver: party.driver,
     pulse,
     bar,
     scratch: () => deck?.offsetBeats ?? 0,
     onFrame: (state) => {
       road = state.road;
-      // Depth 0 turns every road effect off, the club wall included.
-      party.engine?.setRoad(state.road, state.params.soundDepth, mixes, state.params.soundDepth > 0 ? state.muffle : 0);
+      party.engine?.setRoad(state.road, state.params.soundDepth, mixes);
       bar.frame();
     },
     onVisibility: (visible) => party.onVisibility(visible),

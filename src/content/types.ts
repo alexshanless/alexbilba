@@ -18,12 +18,22 @@ export interface Jump {
   to: SectionId;
 }
 
+/** How the track changes while a project's disc is loaded. */
+export interface TrackVariant {
+  /** Semitones to move every pitched stem. */
+  transpose: number;
+  /** Which chord tone the arp plays on each sixteenth, cycling. Tones 0 to 3, low to high. */
+  arp: readonly number[];
+}
+
 export interface Project {
   id: string;
   year: number;
   name: string;
   summary: string;
   href: string;
+  /** The key and arp its disc plays. */
+  sound: TrackVariant;
 }
 
 export interface StackGroup {

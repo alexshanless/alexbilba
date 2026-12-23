@@ -1,4 +1,4 @@
-import type { Section, SiteContent } from '../../content/types';
+import type { Section, SiteContent } from '../content/types';
 
 // Plain DOM rendering of the content for the lab. The real party UI comes later.
 

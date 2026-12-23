@@ -5,6 +5,13 @@ import type { SkinId, SkinTokens } from '../skins/types';
 //
 // The stereo bar (SPEC 6): fixed at the bottom in party mode. Plain DOM, no
 // framework. The page owns the state; the bar shows it and reports input.
+//
+// Layout contract with the page (src/party/mount.ts):
+// - The page lays out text and scene above `element`'s top edge and reads
+//   --bar-height on <html>. Both must describe the bar at rest: on phones,
+//   the collapsed row. Opening the phone panel must not move `element`'s top
+//   or change --bar-height; the panel overlays the scene above the row.
+// - The bar never scrolls the page. Opening and closing it leaves scrollY alone.
 
 /** What the sound button shows. 'locked': sound not started yet ("Sound on"). */
 export type SoundState = 'locked' | 'on' | 'muted' | 'failed';
@@ -32,9 +39,16 @@ export interface StereoBar {
    * Empty, labeled containers the bar lays out for the toys. The jog wheel
    * and pad panel mount into these; the bar never fills them itself.
    */
-  readonly slots: { jog: HTMLElement; pads: HTMLElement };
+  readonly slots: { jog: HTMLElement; pads: HTMLElement; disc: HTMLElement };
   /** The current stop: highlights its preset and shows its name in the display. */
   setStop(index: number): void;
+  /**
+   * A disc is loaded (its name) or ejected (null). While one is loaded the
+   * display shows its name in place of the section name. `slots.disc` is
+   * where a loading disc flies to and where its eject control lives; it is
+   * visible whenever the display is, on phones too.
+   */
+  setDisc(name: string | null): void;
   setVolume(volume: number): void;
   setSound(state: SoundState): void;
   setSkin(id: SkinId): void;

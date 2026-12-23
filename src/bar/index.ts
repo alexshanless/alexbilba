@@ -36,7 +36,11 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
   mini.width = 48;
   mini.height = 16;
   mini.setAttribute('aria-hidden', 'true');
-  display.append(title, mini);
+  const disc = document.createElement('div');
+  disc.className = 'stereo-disc';
+  disc.setAttribute('role', 'group');
+  disc.setAttribute('aria-label', 'Disc slot');
+  display.append(disc, title, mini);
 
   const sound = button('', options.onSoundButton);
   const playback = group('Playback', 'stereo-playback');
@@ -58,10 +62,19 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
   prev.setAttribute('aria-label', 'Previous section');
   next.setAttribute('aria-label', 'Next section');
   steps.append(prev, next);
+  let discName: string | null = null;
+  function showTitle() {
+    title.textContent = discName ?? options.stops[stop] ?? '';
+    title.title = title.textContent;
+  }
+  function setDisc(name: string | null) {
+    discName = name;
+    display.classList.toggle('has-disc', name !== null);
+    showTitle();
+  }
   function setStop(index: number) {
     stop = Math.min(keys.length - 1, Math.max(0, Math.trunc(index)));
-    title.textContent = options.stops[stop] ?? '';
-    title.title = title.textContent;
+    showTitle();
     keys.forEach((key, i) => {
       if (i === stop) key.setAttribute('aria-current', 'true');
       else key.removeAttribute('aria-current');
@@ -151,7 +164,7 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
   setSkin(options.skin);
   setSound(options.sound);
   return {
-    element, slots: { jog, pads }, setStop, setSound, setSkin, setVolume: knob.setVolume, frame,
+    element, slots: { jog, pads, disc }, setStop, setDisc, setSound, setSkin, setVolume: knob.setVolume, frame,
     destroy() {
       listeners.abort();
       observer.disconnect();

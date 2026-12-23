@@ -1,12 +1,12 @@
-import { STEMS, type Stem, type StemMix } from '../content/types';
+import { STEMS, type Stem, type StemMix, type TrackVariant } from '../content/types';
 import { BAND_COUNT, WAVE_SIZE, setClock, type Pulse } from '../pulse/pulse';
 import type { ToyAudioHost } from '../toys/types';
 import type { TrackSource } from './types';
 
 // The mix graph and every number in it come from reference/prototype.html:
 //
-//   stems ─┬─ kick, hat, clap, lead ───────────────┐
-//          └─ bass, pad, arp ─ duck (kick pump) ───┴─ wall (lowpass) ─ room ─ compressor ─┬─ analyser
+//   stems ─ trim (faders) ─┬─ kick, hat, clap, lead ─────────────┐
+//                          └─ bass, pad, arp ─ duck (kick pump) ─┴─ wall (lowpass) ─ room ─ compressor ─┬─ analyser
 //                                                                                          └─ volume ─ limiter ─ out
 //
 // The limiter is the one addition: at full volume the prototype's chain peaks
@@ -52,6 +52,9 @@ export class AudioEngine implements ToyAudioHost {
   lastHit = 0;
 
   private readonly buses = {} as Record<Stem, GainNode>;
+  /** The Stack faders: a level per stem on top of the section mix. */
+  private readonly trims = {} as Record<Stem, GainNode>;
+  private readonly trimLevels = Object.fromEntries(STEMS.map((stem) => [stem, 1])) as Record<Stem, number>;
   private readonly duck: GainNode;
   private readonly wall: BiquadFilterNode;
   private readonly room: GainNode;
@@ -121,8 +124,10 @@ export class AudioEngine implements ToyAudioHost {
     for (const stem of STEMS) {
       const bus = ctx.createGain();
       bus.gain.value = HALL_MIX[stem];
-      bus.connect(DUCKED.has(stem) ? this.duck : this.wall);
+      const trim = ctx.createGain();
+      bus.connect(trim).connect(DUCKED.has(stem) ? this.duck : this.wall);
       this.buses[stem] = bus;
+      this.trims[stem] = trim;
     }
 
     source.attach(ctx, {
@@ -147,6 +152,23 @@ export class AudioEngine implements ToyAudioHost {
     return { ...this.targets };
   }
 
+  /** A loaded disc's key and arp, or null for the default. Lands on the next bar line. */
+  setVariant(variant: TrackVariant | null) {
+    this.source.setVariant(variant);
+  }
+
+  /**
+   * A Stack fader: the level of these stems on top of the section mix, 0 to 1.
+   * Squared, so the fader's travel sounds even. Follows the hand within ~30 ms.
+   */
+  setTrim(stems: readonly Stem[], level: number) {
+    const v = Math.min(1, Math.max(0, level));
+    for (const stem of stems) {
+      this.trimLevels[stem] = v;
+      this.trims[stem].gain.setTargetAtTime(v * v, this.ctx.currentTime, 0.01);
+    }
+  }
+
   /** Silence the live track (on) or bring it back (off), over 8 ms so it never clicks. */
   setMainDuck(on: boolean) {
     const g = this.mainGate.gain;
@@ -157,8 +179,8 @@ export class AudioEngine implements ToyAudioHost {
   }
 
   /**
-   * Render one full loop of the track, as heard in the room with this mix:
-   * sample 0 is beat 0 of the loop. Raw (before compressor and volume), so it
+   * Render one full loop of the track, as heard in the room with this mix,
+   * the loaded disc and the fader levels: sample 0 is beat 0 of the loop. Raw (before compressor and volume), so it
    * plays through this engine's chain via fxBus like the live track does.
    */
   async renderLoop(mix: StemMix): Promise<AudioBuffer> {
@@ -168,7 +190,11 @@ export class AudioEngine implements ToyAudioHost {
     const rate = this.ctx.sampleRate;
     const offline = new OfflineAudioContext(1, Math.ceil((seconds + LEAD) * rate), rate);
     const SourceType = this.source.constructor as new () => TrackSource;
-    const engine = new AudioEngine(offline, new SourceType(), { raw: true });
+    const source = new SourceType();
+    // The copy plays what is about to be heard: the same disc and faders.
+    source.setVariant(this.source.variant);
+    const engine = new AudioEngine(offline, source, { raw: true });
+    for (const stem of STEMS) engine.setTrim([stem], this.trimLevels[stem]);
     engine.place = 'room';
     engine.wall.frequency.value = OPEN_HZ;
     engine.wall.Q.value = 0.5;

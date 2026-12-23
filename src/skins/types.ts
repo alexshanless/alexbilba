@@ -1,4 +1,4 @@
-import type { LedMode } from '../world/club/led';
+import type { ShowMode } from '../world/club/led';
 import type { Skin } from '../world/skin';
 
 // INTERFACE. Jobs may read this file but not change it.
@@ -32,7 +32,7 @@ export interface SkinTokens {
   id: SkinId;
   name: string;
   /** The skin's own visualizer style (SPEC 6 table). */
-  visualizer: LedMode;
+  visualizer: ShowMode;
   /** Colors for the 3D worlds. */
   world: Skin;
   css: SkinCss;

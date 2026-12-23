@@ -1,15 +1,19 @@
 import { createPulse, setClock } from '../../pulse/pulse';
-import { COLS, LedScreen, MODES, ROWS, type LedMode } from '../../world/club/led';
+import { COLS, LedScreen, ROWS, SCENES, SHOW, type LedScene, type ShowMode } from '../../world/club/led';
 
-// Each eight-bar interval selects a different display on the club wall.
-export function still(mode: LedMode): string {
+/** A frozen frame of one of the club wall's scenes, or of one display in the Contact show. */
+export function still(scene: LedScene | ShowMode): string {
   const pulse = createPulse(120);
-  setClock(pulse, (MODES.indexOf(mode) * 32 + 17.6) * 60 / pulse.bpm);
+  const section = (SCENES as readonly string[]).indexOf(scene);
+  // The show changes display every 4 bars (16 beats).
+  const beat = section >= 0 ? 17.6 : SHOW.indexOf(scene as ShowMode) * 16 + 1.6;
+  setClock(pulse, beat * 60 / pulse.bpm);
   for (let i = 0; i < pulse.levels.length; i++) {
     pulse.bands[i] = .15 + .8 * Math.cos(i * .21) ** 2 * Math.abs(Math.sin(i + .9));
   }
   pulse.levels.set(pulse.bands);
   const screen = new LedScreen();
+  screen.setSection(section >= 0 ? section : SCENES.indexOf('show'));
   screen.update(pulse, 0, true);
 
   // One stroked path per brightness keeps the frozen round LEDs compact.

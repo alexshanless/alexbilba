@@ -189,17 +189,23 @@ export function buildCrowd(
   const v = new Vector3();
   const s = new Vector3();
 
-  /** A knee dip on each beat, each person a little early or late, and a slow sway. */
-  /** `lift(x, z)` adds height on top of the dance, for the pad shockwave. */
-  function update(beat: number, lift?: (x: number, z: number) => number) {
+  /**
+   * A knee dip on each beat, each person a little early or late, and a slow sway.
+   * `lift(x, z)` adds height on top of the dance, for the pad shockwave.
+   * `energy` above 1 (the Contact stop) dances harder: deeper dips, wider sway,
+   * and every third person hops on alternate beats.
+   */
+  function update(beat: number, lift?: (x: number, z: number) => number, energy = 1) {
+    const extra = Math.max(0, energy - 1);
     meshes.forEach((mesh, k) => {
       dancers[k].forEach((d, i) => {
         const b = beat + d.off;
         const f = b - Math.floor(b);
         // Shallow, so dark figures against the lit floor do not pulse like a strobe.
-        const dip = -d.bob * Math.exp(-f * 4.2) * d.sy;
-        e.set(d.lean, d.yaw, d.sway * Math.sin((b / 2) * Math.PI));
-        const up = lift && d.base === 0 ? lift(d.x, d.z) : 0;
+        const dip = -d.bob * energy * Math.exp(-f * 4.2) * d.sy;
+        e.set(d.lean, d.yaw, d.sway * energy * Math.sin((b / 2) * Math.PI));
+        let up = lift && d.base === 0 ? lift(d.x, d.z) : 0;
+        if (extra > 0 && d.base === 0 && i % 3 === 0 && (Math.floor(b) + i) % 2 === 0) up += extra * 0.16 * Math.sin(Math.PI * f);
         m.compose(v.set(d.x, d.base + dip + up, d.z), q.setFromEuler(e), s.set(d.sx, d.sy, d.sx));
         mesh.setMatrixAt(i, m);
       });

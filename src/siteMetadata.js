@@ -169,6 +169,16 @@ export function getPageHead(pathname, preview = false) {
 /** Static pages rendered outside React: /simple and /clean. */
 export const STATIC_ROUTES = ['/simple', '/clean'];
 
+/**
+ * The old React homepage. false: / is the hallway (hallway.html) and the old
+ * homepage is not built. Set true to bring it back at / (the hallway then
+ * stays at /party only). Its code is kept in src/redesign.
+ */
+export const CLASSIC_HOME = false;
+
+/** Routes served by hallway.html: the hallway, and the club behind its party door. */
+export const PARTY_ROUTES = CLASSIC_HOME ? ['/party'] : ['/', '/party'];
+
 export function getStaticPages({ person, sections }) {
   return {
     '/simple': { title: person.name + ' — Just the text', description: person.tagline },

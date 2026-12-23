@@ -7,6 +7,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Pulse } from '../../pulse/pulse';
 import type { Skin } from '../skin';
+import type { ShowState } from '../types';
 import { buildCrowd } from './crowd';
 import { COLS, LedScreen, ROWS } from './led';
 
@@ -39,6 +40,8 @@ const BEAM_LENGTH = 21;
 const BEAMS = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5];
 /** Metres a second the pad shockwave rolls through the crowd. */
 const SHOCK_SPEED = 14;
+/** How much harder the crowd dances at the Contact stop. */
+const CONTACT_ENERGY = 1.6;
 
 /** Camera positions for the six sections in the club-only mode. The last is also where the drive ends. */
 const VIEWS: ClubView[] = [
@@ -381,10 +384,17 @@ export function createClub(initialSkin: Skin) {
   const v = new Vector3();
   const s = new Vector3();
 
+  /** Crowd energy: 1 normally, more at the Contact stop. Eased so it builds and fades. */
+  let energy = 1;
+  let section = 0;
+
   function update(pulse: Pulse, dt: number) {
     if (!parts) return;
     const still = dt <= 0;
+    led.setSection(section);
     led.update(pulse, dt, still);
+    const wantEnergy = led.scene === 'show' ? CONTACT_ENERGY : 1;
+    energy = still ? wantEnergy : energy + (wantEnergy - energy) * (1 - Math.exp(-dt / 1.5));
     gridTexture.needsUpdate = true;
 
     const target = 0.3 + 0.7 * pulse.level;
@@ -407,7 +417,7 @@ export function createClub(initialSkin: Skin) {
     parts.crowdParts.update(beat, wave ? (_x, z) => {
       const t = shockAge - (STAGE.front - z) / SHOCK_SPEED;
       return t > 0 && t < 0.45 ? wave * 0.32 * Math.sin((t / 0.45) * Math.PI) : 0;
-    } : undefined);
+    } : undefined, energy);
 
     // Beams: a slow sweep over four bars, steady brightness. No strobes.
     BEAMS.forEach((x, i) => {
@@ -417,7 +427,8 @@ export function createClub(initialSkin: Skin) {
       parts!.beams.setMatrixAt(i, m);
     });
     parts.beams.instanceMatrix.needsUpdate = true;
-    parts.beamMaterial.uniforms.uStrength.value = 0.07 + 0.03 * glow;
+    // Contact: the beams sweep the same, a little brighter. Steady, never strobing.
+    parts.beamMaterial.uniforms.uStrength.value = (0.07 + 0.03 * glow) * (1 + 0.5 * (energy - 1));
     parts.hazeMaterial.uniforms.uStrength.value = 0.8 + 0.3 * glow;
   }
 
@@ -453,8 +464,17 @@ export function createClub(initialSkin: Skin) {
     update,
     setSkin,
     shockwave,
-    /** The current LED display, for the readout. */
-    mode: () => led.mode,
+    /** The current LED scene, for the readout. */
+    scene: () => (led.scene === 'show' ? `show:${led.showing}` : led.scene),
+    /** The section the camera is at; the LED scene follows on a beat. */
+    setSection(index: number) {
+      section = index;
+    },
+    setShow(show: ShowState) {
+      led.setShow(show);
+    },
+    /** The LED grid, for the 2D fallback. */
+    led,
     views: VIEWS,
     /** Centre of the doorway at floor level, group space. */
     door: new Vector3(0, 0, 0),

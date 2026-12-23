@@ -1,4 +1,4 @@
-import type { Stem } from '../content/types';
+import type { Stem, TrackVariant } from '../content/types';
 
 /** Where a track sends its sound. The engine owns everything after these buses. */
 export interface StemOutputs {
@@ -22,4 +22,11 @@ export interface TrackSource {
   /** Schedule everything that starts before `until`. A stem-file source only reports kicks here. */
   pump(until: number): void;
   stop(): void;
+  /**
+   * Change key and arp (a loaded disc), or go back to the default (null).
+   * Takes effect on the next bar line, so the change lands on the beat.
+   */
+  setVariant(variant: TrackVariant | null): void;
+  /** The variant playing or about to play, so a rendered copy can match it. */
+  readonly variant: TrackVariant | null;
 }

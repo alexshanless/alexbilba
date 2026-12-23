@@ -1,6 +1,6 @@
-import type { DriveParams } from '../../world/drive';
+import type { WorldParams } from '../world/types';
 
-export interface LabParams extends DriveParams {
+export interface LabParams extends WorldParams {
   /** Scroll for one stretch of road between stops, in % of the small viewport height. */
   roadLength: number;
   /** Idle this close to a stop (% of small viewport height) and the page settles into it. */
@@ -12,15 +12,7 @@ export interface LabParams extends DriveParams {
 }
 
 export const DEFAULTS: LabParams = {
-  camHeight: 5.2,
-  camDistance: 13.5,
-  lookAhead: 45,
   smoothing: 0.15,
-  stopSpacing: 70,
-  towerCount: 240,
-  fogNear: 50,
-  fogFar: 320,
-  speedWiden: 8,
   roadLength: 80,
   settleDistance: 25,
   settleTime: 0.5,
@@ -32,19 +24,11 @@ const RANGES: { key: keyof LabParams; label: string; min: number; max: number; s
   { key: 'settleDistance', label: 'Settle distance (vh)', min: 0, max: 60, step: 1 },
   { key: 'settleTime', label: 'Settle time (s)', min: 0.1, max: 1.5, step: 0.05 },
   { key: 'soundDepth', label: 'Sound depth on road (0 off)', min: 0, max: 1, step: 0.05 },
-  { key: 'smoothing', label: 'Car smoothing (s)', min: 0, max: 1, step: 0.01 },
-  { key: 'speedWiden', label: 'Speed widening (deg)', min: 0, max: 25, step: 0.5 },
-  { key: 'camHeight', label: 'Camera height', min: 0.8, max: 20, step: 0.1 },
-  { key: 'camDistance', label: 'Camera distance', min: 3, max: 40, step: 0.1 },
-  { key: 'lookAhead', label: 'Look ahead', min: 5, max: 150, step: 1 },
-  { key: 'stopSpacing', label: 'Stop spacing (world)', min: 20, max: 200, step: 1 },
-  { key: 'towerCount', label: 'Tower count', min: 20, max: 800, step: 10 },
-  { key: 'fogNear', label: 'Fog near', min: 0, max: 300, step: 1 },
-  { key: 'fogFar', label: 'Fog far', min: 20, max: 800, step: 1 },
+  { key: 'smoothing', label: 'Camera smoothing (s)', min: 0, max: 1, step: 0.01 },
 ];
 
 // Bump the key when defaults change so old saved values do not hide them.
-const STORAGE_KEY = 'lab-drive-params-v3';
+const STORAGE_KEY = 'lab-drive-params-v4';
 try {
   for (const key of Object.keys(localStorage)) {
     if (key.startsWith('lab-drive-params') && key !== STORAGE_KEY) localStorage.removeItem(key);

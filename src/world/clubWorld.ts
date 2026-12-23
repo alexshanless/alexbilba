@@ -1,10 +1,9 @@
 import { Fog, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer, Color } from 'three';
 import type { Pulse } from '../pulse/pulse';
 import { createClub } from './club';
-import type { DriveParams } from './drive';
 import { createAdaptiveDpr } from './quality';
 import { COBALT } from './skin';
-import { SHOCK_PER_SECOND, type World, type WorldStats } from './types';
+import { SHOCK_PER_SECOND, type World, type WorldParams, type WorldStats } from './types';
 
 // Club-only mode: every section is a camera position inside the club, and a
 // short camera move takes the place of the road between them.
@@ -15,7 +14,7 @@ const BASE_FOV = 52;
 const PHONE_SPEED = 0.6;
 const LIFT = 0.7;
 
-export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams): World {
+export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[], initial: WorldParams): World {
   let skin = COBALT;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -96,6 +95,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     camera.setViewOffset(width, height, sx - subject.x * width, sy - subject.y * height, width, height);
     camera.updateProjectionMatrix();
 
+    club.setSection(Math.round(position));
     club.update(pulse, dt);
     renderer.render(scene, camera);
   }
@@ -109,7 +109,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       position,
       speed,
       fov: camera.fov,
-      muffle: 0,
+      scene: club.scene(),
     };
   }
 
@@ -133,6 +133,9 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       renderer.setClearColor(new Color(skin.ink));
       (scene.fog as Fog).color.set(skin.ink);
       club.setSkin(skin);
+    },
+    setShow(show) {
+      club.setShow(show);
     },
     shockwave(strength) {
       if (clock - lastShock < 1 / SHOCK_PER_SECOND) return;

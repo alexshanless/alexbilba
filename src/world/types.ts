@@ -1,9 +1,21 @@
 import type { Pulse } from '../pulse/pulse';
-import type { DriveParams } from './drive';
 import type { Skin } from './skin';
 
-// What a page needs from a 3D world: the drive (road plus club at stop 6) and
-// the club-only world both provide it, so the scroll, text and sound code is shared.
+// What the party page needs from its 3D world. The club (clubWorld.ts) is the
+// one world at launch; the drive lives on the drive-archive tag.
+
+export interface WorldParams {
+  /** Seconds for the camera to close most of the gap to its target. 0 is instant. */
+  smoothing: number;
+}
+
+/** What the page has loaded or set, for the section scenes. */
+export interface ShowState {
+  /** The loaded disc: its place in the projects list and the label the LED wall spells out. */
+  disc: { index: number; label: string } | null;
+  /** Stack fader levels, 0 to 1, one per stack group in content order. */
+  faders: readonly number[];
+}
 
 export interface WorldStats {
   fps: number;
@@ -14,8 +26,8 @@ export interface WorldStats {
   position: number;
   speed: number;
   fov: number;
-  /** 0 to 1: how much the music is heard through the club wall. */
-  muffle: number;
+  /** The LED wall's current scene, for the readout. */
+  scene: string;
 }
 
 export interface World {
@@ -25,8 +37,8 @@ export interface World {
    */
   readonly phoneTextBand?: number;
   setTarget(road: number, jump?: boolean): void;
-  setParams(params: DriveParams): void;
-  /** Where the subject (car, or the room's focus) should sit, as canvas fractions. */
+  setParams(params: WorldParams): void;
+  /** Where the room's focus point should sit, as canvas fractions. */
   setCarScreen(x: number, y: number): void;
   setCompact(on: boolean): void;
   setReducedMotion(on: boolean): void;
@@ -40,6 +52,8 @@ export interface World {
    * most SHOCK_PER_SECOND waves a second, so mashing pads cannot flash.
    */
   shockwave(strength: number): void;
+  /** The loaded disc and the fader levels. Scenes change on the next beat. */
+  setShow(show: ShowState): void;
   dispose(): void;
   /** For lab measurements only. */
   gl(): WebGLRenderingContext | WebGL2RenderingContext;
@@ -47,7 +61,7 @@ export interface World {
   setAdaptive(on: boolean): void;
 }
 
-export type WorldFactory = (canvas: HTMLCanvasElement, stopLabels: string[], params: DriveParams) => World;
+export type WorldFactory = (canvas: HTMLCanvasElement, stopLabels: string[], params: WorldParams) => World;
 
 /** Most shockwaves a world starts per second: keeps pad mashing at 3 flashes a second or fewer. */
 export const SHOCK_PER_SECOND = 3;

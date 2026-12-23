@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { PAGES, STATIC_ROUTES } from './src/siteMetadata.js';
+import { PAGES, PARTY_ROUTES, STATIC_ROUTES } from './src/siteMetadata.js';
 
 function staticPreview() {
   return {
@@ -48,8 +48,9 @@ function staticPreview() {
   };
 }
 
-// Dev-only lab pages live in lab/<name>/index.html. The build only reads the root
-// index.html, so they never ship. This sends /lab/drive to /lab/drive/ in dev.
+// Dev-only lab pages live in lab/<name>/index.html. The build never reads them,
+// so they never ship. This sends /lab/club to /lab/club/ in dev, and serves the
+// hallway page at / and /party as the build does.
 function devLabs() {
   return {
     name: 'portfolio-dev-labs',
@@ -57,6 +58,11 @@ function devLabs() {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url, 'http://localhost');
+        const route = url.pathname.replace(/\/+$/, '') || '/';
+        if (PARTY_ROUTES.includes(route) && request.headers.accept?.includes('text/html')) {
+          request.url = '/hallway.html' + url.search;
+          return next();
+        }
         if (/^\/lab\/[\w-]+$/.test(url.pathname)) {
           response.statusCode = 302;
           response.setHeader('Location', url.pathname + '/' + url.search);

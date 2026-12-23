@@ -1,12 +1,14 @@
 import './hallway.css';
-import { createParty } from '../../audio/party';
-import { site } from '../../content/site';
-import { createPulse } from '../../pulse/pulse';
+import { createParty } from '../audio/party';
+import { site } from '../content/site';
+import { createPulse } from '../pulse/pulse';
 
-// The prototype's hallway: flip the switch (sound starts, muffled), sweep the
-// flashlight, and the bass gets louder and clearer near the party door. The
-// party door drops the full mix on a beat and hands over to the drive in the
-// same page, so the music never stops.
+// The hallway at / and /party (SPEC 3): flip the switch (sound starts,
+// muffled), sweep the flashlight, and the bass gets louder and clearer near
+// the party door. The party door drops the full mix on a beat and opens the
+// club in the same page, so the music never stops; the address becomes
+// /party. The simple door fades the sound and opens /clean.
+// ?debug shows the audio readout.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hall = $('hall');
@@ -30,35 +32,13 @@ let near = 0;
 let armed = false;
 let leaving = false;
 let touch = false;
-let driveModule: Promise<typeof import('../drive/withSound')> | null = null;
-
-const loadDrive = () => (driveModule ??= import('../drive/withSound'));
-
-// Dev switch: what the party door leads to. ?mode=club or ?mode=drive also sets it.
-type Mode = 'drive' | 'club';
-const MODE_KEY = 'lab-hallway-mode';
-const fromQuery = new URLSearchParams(location.search).get('mode');
-let leadsTo: Mode = fromQuery === 'club' || fromQuery === 'drive'
-  ? fromQuery
-  : (() => {
-      try {
-        return localStorage.getItem(MODE_KEY) === 'club' ? 'club' : 'drive';
-      } catch {
-        return 'drive';
-      }
-    })();
-const modeSelect = $<HTMLSelectElement>('mode');
-modeSelect.value = leadsTo;
-modeSelect.addEventListener('change', () => {
-  leadsTo = modeSelect.value === 'club' ? 'club' : 'drive';
-  try {
-    localStorage.setItem(MODE_KEY, leadsTo);
-  } catch {
-    // Storage blocked: the choice lasts for this visit.
-  }
-});
-// Keep pointer moves on the switch from steering the flashlight.
-modeSelect.parentElement!.addEventListener('pointerdown', (e) => e.stopPropagation());
+const debug = new URLSearchParams(location.search).has('debug');
+readout.hidden = !debug;
+// The club and its 3D code load when the switch is flipped, not before.
+let clubModule: Promise<typeof import('./index')> | null = null;
+const loadClub = () => (clubModule ??= import('./index'));
+/** /party#stack and the like: the section to open on. */
+const startSection = Math.max(0, site.sections.findIndex((section) => `#${section.id}` === location.hash));
 
 function torch(x: number, y: number) {
   dark.style.setProperty('--x', `${x}px`);
@@ -82,7 +62,7 @@ function fitLeak() {
 function lights() {
   if (hall.classList.contains('lit')) return;
   party.unlock();
-  void loadDrive();
+  void loadClub();
   const box = switchButton.getBoundingClientRect();
   hall.classList.add('flick');
   setTimeout(() => {
@@ -131,8 +111,8 @@ function enter(mode: 'party' | 'simple') {
   if (mode === 'party') {
     // Sound may not be on yet if the door was reached by keyboard before the switch.
     const engine = party.engine ?? party.unlock();
-    engine?.drop(0.95, firstMix);
-    void loadDrive();
+    engine?.drop(0.95, site.sections[startSection]?.mix ?? firstMix);
+    void loadClub();
   } else {
     party.engine?.hush();
   }
@@ -146,16 +126,16 @@ function enter(mode: 'party' | 'simple') {
 
 async function show(mode: 'party' | 'simple') {
   if (mode === 'simple') {
-    hall.remove();
-    setTimeout(() => void party.engine?.suspend(), 900);
-    document.body.insertAdjacentHTML('beforeend', '<main id="later" tabindex="-1"><p>The clean version comes in a later step.</p><p><a href="/lab/hallway">Back to the hallway</a></p></main>');
-    $('later').focus();
+    // Let the fade finish, then open the clean version.
+    setTimeout(() => location.assign(`/clean${location.hash}`), calm.matches ? 0 : 300);
     return;
   }
-  const { mountPartyDrive } = await loadDrive();
+  const { mountParty } = await loadClub();
   hall.remove();
   stopped = true;
-  mountPartyDrive(party, leadsTo);
+  if (location.pathname !== '/party') history.pushState(null, '', `/party${location.hash}`);
+  const lab = mountParty(party);
+  if (startSection > 0) lab.jumpTo(startSection);
   const stage = document.getElementById('stage');
   if (stage) {
     stage.tabIndex = -1;
@@ -187,11 +167,16 @@ function frame(now: number) {
   } else {
     partyDoor.style.transform = 'none';
   }
-  if (now - readoutAt > 250) {
+  if (debug && now - readoutAt > 250) {
     readoutAt = now;
     readout.textContent = `${party.status()}\nnear ${near.toFixed(2)} · beat ${pulse.beat.toFixed(1)}`;
   }
 }
+
+// Back from /party to /: the hallway again, from the start.
+addEventListener('popstate', () => {
+  if (stopped) location.reload();
+});
 
 addEventListener('resize', fitLeak);
 fitLeak();

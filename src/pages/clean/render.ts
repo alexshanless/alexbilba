@@ -12,7 +12,8 @@ export const renderCleanPage: RenderStaticPage = ({ origin }) => {
     `${SKIN_CSS_VARS[key]}:${colors[key]}`).join(';');
   const sections = site.sections.map(section => {
     const { id, title } = section;
-    const mode = id === 'intro' ? 'radial' : id === 'stack' ? 'rings' : id === 'contact' ? 'spectrum' : null;
+    // The same scenes the club wall shows at these stops, frozen.
+    const mode = id === 'intro' ? 'spectrum' : id === 'buildcore' ? 'crane' : id === 'contact' ? 'radial' : null;
     const heading = id === 'intro' ? 'h1' : 'h2';
     return `<section id="${id}"><div class="inner">
 <${heading}>${escapeHtml(title)}</${heading}>${sectionBody(section)}

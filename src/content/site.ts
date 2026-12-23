@@ -49,10 +49,10 @@ export const site: SiteContent = {
       track: 'Client work',
       title: 'Selected client projects',
       projects: [
-        { id: 'jna', year: 2024, name: 'JNA Group', summary: 'Site for a structural engineering firm: commercial, residential and community work', href: '/work#project-jna' },
-        { id: 'csmedia', year: 2024, name: 'C.S. Media', summary: 'Digital marketing agency site organized around client goals', href: '/work#project-csmedia' },
-        { id: 'embr', year: 2023, name: 'EMBR Solar', summary: 'Residential solar marketing site with a custom 3D hero', href: '/work#project-embr' },
-        { id: 'bees', year: 2021, name: 'Muscle Bees', summary: 'Mobile-first Shopify storefront for sports nutrition', href: '/work#project-bees' },
+        { id: 'jna', year: 2024, name: 'JNA Group', summary: 'Site for a structural engineering firm: commercial, residential and community work', href: '/work#project-jna', sound: { transpose: 0, arp: [0, 1, 2, 3] } },
+        { id: 'csmedia', year: 2024, name: 'C.S. Media', summary: 'Digital marketing agency site organized around client goals', href: '/work#project-csmedia', sound: { transpose: 2, arp: [3, 2, 1, 0] } },
+        { id: 'embr', year: 2023, name: 'EMBR Solar', summary: 'Residential solar marketing site with a custom 3D hero', href: '/work#project-embr', sound: { transpose: -3, arp: [0, 2, 3, 2, 1, 2] } },
+        { id: 'bees', year: 2021, name: 'Muscle Bees', summary: 'Mobile-first Shopify storefront for sports nutrition', href: '/work#project-bees', sound: { transpose: 5, arp: [0, 0, 3, 1, 2, 1, 3, 2] } },
       ],
       mix: mix(1, 1, 1, 1, 0.6, 1, 0),
     },
@@ -66,7 +66,8 @@ export const site: SiteContent = {
         { name: 'Backend', stems: ['bass'], tools: ['AWS Lambda', 'DynamoDB', 'Cognito', 'S3', 'API Gateway', 'CDK', 'Supabase', 'Neon'] },
         { name: 'Glue', stems: ['pad'], tools: ['Make.com', 'Zapier', 'webhooks', 'Postmark', 'SES'] },
       ],
-      mix: mix(1, 1, 1, 0, 0, 0.7, 0),
+      // Every fader's group is in the mix here, so each one is heard.
+      mix: mix(1, 1, 1, 0.6, 0.7, 0.8, 0.5),
     },
     {
       id: 'approach',

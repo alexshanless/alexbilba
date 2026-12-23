@@ -1,6 +1,6 @@
 import { createParty } from '../../audio/party';
-import { mountPartyDrive } from '../drive/withSound';
+import { mountParty } from '../../party';
 
-// /lab/club: the club-only mode. All six sections, each a camera position in
-// the room, with the same scroll, text and stem mixes as the drive.
-mountPartyDrive(createParty(), 'club');
+// /lab/club: the party opened straight, without the hallway. The fake clock
+// drives the visuals until "Sound on" is pressed. Add ?debug for the readout.
+mountParty(createParty());

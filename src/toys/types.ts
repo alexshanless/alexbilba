@@ -17,7 +17,7 @@ export interface ToyAudioHost {
   readonly barsPerLoop: number;
   /** Silence the live track while scratching (true) and bring it back (false). Ramps over 8 ms. */
   setMainDuck(on: boolean): void;
-  /** One full loop rendered with this mix, raw: sample 0 is beat 0 of the loop. */
+  /** One full loop rendered with this mix and the current disc and faders, raw: sample 0 is beat 0 of the loop. */
   renderLoop(mix: StemMix): Promise<AudioBuffer>;
   /** The stem levels playing now. */
   currentMix(): StemMix;
@@ -40,6 +40,12 @@ export interface ScratchDeck {
   release(): void;
   /** A short scripted scratch, for the arrow keys. */
   nudge(direction: 1 | -1): void;
+  /**
+   * Record the loop again from what plays now (call after a stop, disc or
+   * fader change). Never while scratching: a call during a scratch waits for
+   * release, and a new copy is only swapped in between scratches.
+   */
+  rerecord(): void;
   /** Beats the deck is ahead (+) or behind (-) the live track. 0 when idle. Visuals add this to pulse.scratch. */
   readonly offsetBeats: number;
   readonly active: boolean;

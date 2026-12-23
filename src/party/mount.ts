@@ -1,16 +1,17 @@
-import './lab.css';
-import { site } from '../../content/site';
-import { createBandNormalizer, createPulse, type Pulse, type PulseDriver } from '../../pulse/pulse';
-import { FakeClock } from '../../pulse/fakeClock';
-import { createDrive } from '../../world/drive';
-import type { World, WorldFactory } from '../../world/types';
+import './party.css';
+import { site } from '../content/site';
+import { createBandNormalizer, createPulse, type Pulse, type PulseDriver } from '../pulse/pulse';
+import { FakeClock } from '../pulse/fakeClock';
+import { createClubWorld } from '../world/clubWorld';
+import type { World, WorldFactory } from '../world/types';
 import { ScrollMotion } from './motion';
 import { buildLayout, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
 import { renderSections } from './sections';
 import { loadParams, mountTuning, type LabParams } from './tuning';
 
-// The grey-box drive, mounted into the current page so the hallway can hand
-// over to it without a page load.
+// The party page: the club behind the text, scroll moving the camera between
+// six stops. Mounted into the current page so the hallway can hand over to it
+// without a page load. The readout and tuning panel show only with ?debug.
 
 const TEMPLATE = `
   <canvas id="world" aria-hidden="true"></canvas>
@@ -29,8 +30,8 @@ export interface MountOptions {
   /** Writes the shared beat state each frame. Defaults to a fake 118 BPM clock. */
   driver?: PulseDriver & { frozenBeat?: number | null };
   /** Extra per-frame work, such as tying the sound to the road. */
-  onFrame?: (state: { road: number; reduced: boolean; params: LabParams; muffle: number }) => void;
-  /** The 3D world to show. Defaults to the drive (road, then the club at stop 6). */
+  onFrame?: (state: { road: number; reduced: boolean; params: LabParams }) => void;
+  /** The 3D world to show. Defaults to the club. */
   world?: WorldFactory;
   /** An extra line for the readout, such as the audio state. */
   hudExtra?: () => string;
@@ -46,7 +47,7 @@ export interface MountOptions {
   scratch?: () => number;
 }
 
-export function mountDrive(options: MountOptions = {}) {
+export function mountClub(options: MountOptions = {}) {
   document.body.insertAdjacentHTML('beforeend', TEMPLATE);
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -83,7 +84,7 @@ export function mountDrive(options: MountOptions = {}) {
 
   let drive: World | null = null;
   try {
-    drive = (options.world ?? createDrive)(canvas, labels, params);
+    drive = (options.world ?? createClubWorld)(canvas, labels, params);
   } catch (error) {
     console.error(error);
     document.documentElement.classList.add('no-webgl');
@@ -193,7 +194,11 @@ export function mountDrive(options: MountOptions = {}) {
     drive?.setReducedMotion(reduced.matches);
   }
 
-  mountTuning(tunePanel, params, applyParams);
+  // The lab readout and tuning panel: off unless the address has ?debug.
+  const debug = new URLSearchParams(location.search).has('debug');
+  hud.hidden = !debug;
+  tuneToggle.hidden = !debug;
+  if (debug) mountTuning(tunePanel, params, applyParams);
   tuneToggle.addEventListener('click', () => {
     const open = tunePanel.hidden;
     tunePanel.hidden = !open;
@@ -305,7 +310,7 @@ export function mountDrive(options: MountOptions = {}) {
       drive.render(pulse, dt);
     }
     applyStage(y, road);
-    options.onFrame?.({ road, reduced: reduced.matches, params, muffle: drive?.stats().muffle ?? 0 });
+    options.onFrame?.({ road, reduced: reduced.matches, params });
   }
 
   function frame(now: number) {
@@ -315,12 +320,12 @@ export function mountDrive(options: MountOptions = {}) {
     last = now;
     tick(now, dt);
 
-    if (now - hudAt > 250) {
+    if (debug && now - hudAt > 250) {
       hudAt = now;
       const s = drive?.stats();
       hud.textContent = s
         ? `${s.fps.toFixed(0)} fps · ${s.calls} calls · ${(s.triangles / 1000).toFixed(1)}k tris · DPR ${s.pixelRatio}\n` +
-          `stop ${shownStop + 1} · road ${road.toFixed(2)} · car ${s.position.toFixed(2)} · ${s.speed.toFixed(2)}/s · fov ${s.fov.toFixed(1)} · ${motion.mode} · beat ${pulse.beat.toFixed(1)}${reduced.matches ? ' · reduced' : ''}` +
+          `stop ${shownStop + 1} · road ${road.toFixed(2)} · camera ${s.position.toFixed(2)} · ${s.speed.toFixed(2)}/s · fov ${s.fov.toFixed(1)} · ${s.scene} · ${motion.mode} · beat ${pulse.beat.toFixed(1)}${reduced.matches ? ' · reduced' : ''}` +
           (options.hudExtra ? `\n${options.hudExtra()}` : '')
         : 'WebGL unavailable';
     }
@@ -410,6 +415,11 @@ export function mountDrive(options: MountOptions = {}) {
       beat: pulse.beat,
     }),
     goTo: (stop: number) => motion.goTo(stop),
+    /** Open on a stop without travel, as a deep link does. */
+    jumpTo: (stop: number) => {
+      window.scrollTo(0, roadToScroll(layout, stop));
+      drive?.setTarget(stop, true);
+    },
     sampleLuminance,
     world: drive,
     pulse,

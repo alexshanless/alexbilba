@@ -1,4 +1,4 @@
-import { STEMS, type StemMix } from '../content/types';
+import type { StemMix } from '../content/types';
 import type { CreateScratchDeck, ToyAudioHost } from './types';
 
 const FADE = 0.008;
@@ -16,11 +16,12 @@ async function render(host: ToyAudioHost, mix: StemMix) {
 
 export const createScratchDeck: CreateScratchDeck = async (host) => {
   const { ctx, beatLength } = host;
-  const key = (mix: StemMix) => STEMS.map(stem => mix[stem]).join(',');
-  const mix = host.currentMix();
-  let readyKey = key(mix);
-  let buffers: Awaited<ReturnType<typeof render>> | null = await render(host, mix);
-  let pendingKey = '';
+  type Copy = Awaited<ReturnType<typeof render>>;
+  let buffers: Copy | null = await render(host, host.currentMix());
+  /** A new copy that finished during a scratch: swapped in on release. */
+  let waiting: Copy | null = null;
+  let wanted = false;
+  let renders = 0;
   let disposed = false;
   let active = false;
   let position = 0;
@@ -31,19 +32,21 @@ export const createScratchDeck: CreateScratchDeck = async (host) => {
   const voices = new Set<ReturnType<typeof startVoice>>();
   let voice: ReturnType<typeof startVoice> | undefined;
 
-  function refresh() {
-    const mix = host.currentMix();
-    const wanted = key(mix);
-    if (wanted === pendingKey) return;
-    pendingKey = wanted;
-    if (wanted === readyKey) return;
-    void render(host, mix).then(next => {
-      if (disposed || wanted !== pendingKey) return;
-      buffers = next;
-      readyKey = wanted;
+  /** Record again from what plays now. Never starts during a scratch; the newest request wins. */
+  function rerecord() {
+    if (disposed) return;
+    if (active) {
+      wanted = true;
+      return;
+    }
+    wanted = false;
+    const id = ++renders;
+    void render(host, host.currentMix()).then(next => {
+      if (disposed || id !== renders) return;
+      if (active) waiting = next;
+      else buffers = next;
     }).catch(() => {
-      // Keep the playable copy and retry on another grab.
-      if (wanted === pendingKey) pendingKey = '';
+      // Keep the playable copy.
     });
   }
 
@@ -88,7 +91,6 @@ export const createScratchDeck: CreateScratchDeck = async (host) => {
     if (disposed) return;
     clearTimeout(timer);
     if (active) release();
-    refresh();
     anchor = ctx.currentTime;
     position = live(anchor);
     velocity = 0;
@@ -119,10 +121,15 @@ export const createScratchDeck: CreateScratchDeck = async (host) => {
     fade(t);
     active = false;
     host.setMainDuck(false);
+    if (waiting) {
+      buffers = waiting;
+      waiting = null;
+    }
+    if (wanted) rerecord();
   }
 
   return {
-    grab, release, setVelocity,
+    grab, release, setVelocity, rerecord,
     get active() { return active; },
     get offsetBeats() {
       const t = ctx.currentTime;
@@ -144,6 +151,7 @@ export const createScratchDeck: CreateScratchDeck = async (host) => {
       release();
       disposed = true;
       buffers = null;
+      waiting = null;
       releasedOffset = 0;
       if (ctx.state !== 'running') {
         for (const { source, gain } of voices) {
