@@ -6,7 +6,7 @@ import { createDrive, type Drive } from '../../world/drive';
 import { ScrollMotion } from './motion';
 import { buildLayout, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
 import { renderSections } from './sections';
-import { loadParams, mountTuning } from './tuning';
+import { loadParams, mountTuning, type LabParams } from './tuning';
 
 // The grey-box drive, mounted into the current page so the hallway can hand
 // over to it without a page load.
@@ -28,7 +28,9 @@ export interface MountOptions {
   /** Writes the shared beat state each frame. Defaults to a fake 118 BPM clock. */
   driver?: PulseDriver & { frozenBeat?: number | null };
   /** Extra per-frame work, such as tying the sound to the road. */
-  onFrame?: (state: { road: number; reduced: boolean }) => void;
+  onFrame?: (state: { road: number; reduced: boolean; params: LabParams }) => void;
+  /** An extra line for the readout, such as the audio state. */
+  hudExtra?: () => string;
   /** Extra controls for the bar beside the stops, such as volume and mute. */
   controls?: HTMLElement[];
   /** Called when the tab hides or shows, after rendering stops or starts. */
@@ -259,7 +261,7 @@ export function mountDrive(options: MountOptions = {}) {
       drive.render(pulse, dt);
     }
     applyStage(y, road);
-    options.onFrame?.({ road, reduced: reduced.matches });
+    options.onFrame?.({ road, reduced: reduced.matches, params });
   }
 
   function frame(now: number) {
@@ -274,7 +276,8 @@ export function mountDrive(options: MountOptions = {}) {
       const s = drive?.stats();
       hud.textContent = s
         ? `${s.fps.toFixed(0)} fps · ${s.calls} calls · ${(s.triangles / 1000).toFixed(1)}k tris · DPR ${s.pixelRatio}\n` +
-          `stop ${shownStop + 1} · road ${road.toFixed(2)} · car ${s.position.toFixed(2)} · ${s.speed.toFixed(2)}/s · fov ${s.fov.toFixed(1)} · ${motion.mode} · beat ${pulse.beat.toFixed(1)}${reduced.matches ? ' · reduced' : ''}`
+          `stop ${shownStop + 1} · road ${road.toFixed(2)} · car ${s.position.toFixed(2)} · ${s.speed.toFixed(2)}/s · fov ${s.fov.toFixed(1)} · ${motion.mode} · beat ${pulse.beat.toFixed(1)}${reduced.matches ? ' · reduced' : ''}` +
+          (options.hudExtra ? `\n${options.hudExtra()}` : '')
         : 'WebGL unavailable';
     }
   }

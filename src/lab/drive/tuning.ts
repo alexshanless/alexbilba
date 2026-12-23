@@ -7,6 +7,8 @@ export interface LabParams extends DriveParams {
   settleDistance: number;
   /** Seconds a full-distance settle takes. Shorter ones are quicker. */
   settleTime: number;
+  /** How much the sound thins and closes between stops. 0 is off. */
+  soundDepth: number;
 }
 
 export const DEFAULTS: LabParams = {
@@ -22,12 +24,14 @@ export const DEFAULTS: LabParams = {
   roadLength: 80,
   settleDistance: 25,
   settleTime: 0.5,
+  soundDepth: 0.6,
 };
 
 const RANGES: { key: keyof LabParams; label: string; min: number; max: number; step: number }[] = [
   { key: 'roadLength', label: 'Road length (vh)', min: 40, max: 300, step: 5 },
   { key: 'settleDistance', label: 'Settle distance (vh)', min: 0, max: 60, step: 1 },
   { key: 'settleTime', label: 'Settle time (s)', min: 0.1, max: 1.5, step: 0.05 },
+  { key: 'soundDepth', label: 'Sound depth on road (0 off)', min: 0, max: 1, step: 0.05 },
   { key: 'smoothing', label: 'Car smoothing (s)', min: 0, max: 1, step: 0.01 },
   { key: 'speedWiden', label: 'Speed widening (deg)', min: 0, max: 25, step: 0.5 },
   { key: 'camHeight', label: 'Camera height', min: 0.8, max: 20, step: 0.1 },

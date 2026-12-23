@@ -54,8 +54,9 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
 #stops { position: fixed; z-index: 2; display: flex; gap: 6px; align-items: center; }
 #stops button { min-width: 44px; min-height: 44px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); font-weight: 600; cursor: pointer; }
 #stops button[aria-current="true"] { background: var(--ink); color: var(--bg); }
-#stops .volume { display: flex; align-items: center; gap: 6px; margin-left: 10px; }
-#stops input[type=range] { width: 96px; accent-color: var(--peak); }
+#stops .sound { margin-left: 10px; padding: 0 12px; }
+#stops .sound[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+#stops input.volume { width: 96px; accent-color: var(--peak); }
 
 /* ---- desktop: text column on the left over a wash, car on the right ---- */
 @media (min-width: 900px) {
@@ -74,15 +75,15 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
   .grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   #stops { left: 0; right: 0; bottom: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); justify-content: space-between; background: var(--panel); }
   #stops > button { flex: 1; }
-  #stops .volume input { display: none; }
-  #stops .volume { margin-left: 0; }
+  #stops > .sound { flex: 0 0 auto; margin-left: 0; padding: 0 8px; }
+  #stops input.volume { display: none; }
   .next { left: 20px; top: 24px; }
 }
 
 /* ---- lab readout and tuning panel ---- */
 #hud { position: fixed; z-index: 3; top: 10px; right: 10px; margin: 0; padding: 6px 10px; max-width: calc(100vw - 20px); background: var(--panel); color: #fff; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
-#tune-toggle { position: fixed; z-index: 3; top: 62px; right: 10px; min-height: 40px; padding: 0 14px; border: 0; background: var(--ink); color: var(--bg); font: 600 14px system-ui, sans-serif; cursor: pointer; }
-#tune { position: fixed; z-index: 3; top: 110px; right: 10px; width: 300px; max-height: calc(100svh - 130px); overflow-y: auto; padding: 14px; background: var(--panel); font: 13px/1.4 system-ui, sans-serif; display: grid; gap: 10px; }
+#tune-toggle { position: fixed; z-index: 3; top: 86px; right: 10px; min-height: 40px; padding: 0 14px; border: 0; background: var(--ink); color: var(--bg); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#tune { position: fixed; z-index: 3; top: 134px; right: 10px; width: 300px; max-height: calc(100svh - 154px); overflow-y: auto; padding: 14px; background: var(--panel); font: 13px/1.4 system-ui, sans-serif; display: grid; gap: 10px; }
 #tune .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
 #tune input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--peak); }
 #tune output { font-family: ui-monospace, monospace; }

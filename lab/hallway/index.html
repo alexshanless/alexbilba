@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Lab: hallway</title>
+  </head>
+  <body>
+    <!-- Dev-only page. Vite builds only the root index.html, so this never ships. -->
+    <div id="hall">
+      <!-- First in tab order: the switch, then the doors. Drawn above the doors by CSS. -->
+      <div id="switchBox">
+        <button id="switch" type="button" aria-label="Flip the light switch, turns sound on"></button>
+        <span id="hint" role="status">Flip the switch. Sound comes on.</span>
+      </div>
+      <div id="scene">
+        <header id="paint">
+          <h1>Alex Bilba</h1>
+          <p>Technical product manager who designs and builds</p>
+        </header>
+        <div id="doors">
+          <button class="door" id="dSimple" type="button"><span class="leaf"><span class="note">Keep it simple</span><span class="lever"></span></span></button>
+          <button class="door" id="dParty" type="button"><span class="leaf"><span class="port" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="sign">Full on party</span><span class="push"></span></span></button>
+        </div>
+      </div>
+      <div id="dark"></div>
+      <div id="leak"></div>
+      <nav id="skip" aria-label="Quiet versions">
+        <a href="/clean">Clean version</a>
+        <a href="/simple">Just the text</a>
+      </nav>
+      <p id="readout" aria-live="off"></p>
+    </div>
+    <script type="module" src="/src/lab/hallway/main.ts"></script>
+  </body>
+</html>

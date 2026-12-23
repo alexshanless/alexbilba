@@ -1,5 +1,6 @@
-import { mountDrive } from './mount';
+import { createParty } from '../../audio/party';
+import { mountPartyDrive } from './withSound';
 
-// /lab/drive opened directly: no sound, so the fake clock drives the visuals.
-// /lab/hallway mounts the same drive with the audio clock after the drop.
-mountDrive();
+// /lab/drive opened directly: the fake clock drives the visuals until
+// "Sound on" is pressed. /lab/hallway mounts the same drive after the drop.
+mountPartyDrive(createParty());

@@ -1,0 +1,62 @@
+/* The prototype's hallway, simple art: oxblood walls, two doors, a dead bulb and a flashlight. */
+:root { --wall: #7c1d22; --wall2: #4f0f15; --cobalt: #1222d6; --ice: #bff0ff; --red: #ff4a1f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0b0406; }
+body { font: 400 17px/1.55 Saira, "Segoe UI", system-ui, sans-serif; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+h1, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--ice); outline-offset: 4px; }
+
+#hall { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #0b0406; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+#hall.lit, #hall.lit button { cursor: none; }
+#scene { position: absolute; inset: 0; background: linear-gradient(#8d252a, var(--wall) 60%); --dh: min(56vh, 76vw, 620px); --floor: 15vh; }
+#scene::before { content: ""; position: absolute; inset: auto 0 var(--floor); height: calc(var(--dh) * .42); background: linear-gradient(var(--wall2), #3d0a10); border-top: 7px solid #a5393d; }
+#scene::after { content: ""; position: absolute; inset: auto 0 0; height: var(--floor); border-top: 12px solid #2b070b; background: repeating-linear-gradient(100deg, #c9b9a6 0 9vmax, #5e2a25 9vmax 18vmax); }
+#paint { position: absolute; inset: 0 0 calc(var(--floor) + var(--dh)); display: grid; place-content: center; justify-items: center; padding: 12px 16px 96px; text-align: center; }
+#paint h1 { font: 400 clamp(26px, 5.6vw, 70px)/1.05 Michroma, "Arial Black", sans-serif; color: #f6d9b8; }
+#paint p { color: #f6d9b8; font-size: clamp(15px, 1.6vw, 20px); margin-top: 10px; }
+#doors { position: absolute; z-index: 1; inset: auto 0 var(--floor); display: flex; justify-content: center; align-items: flex-end; gap: min(13vw, 190px); }
+.door { position: relative; height: var(--dh); aspect-ratio: 1/2.06; perspective: 1400px; outline: 10px solid #2b070b; flex: none; }
+.door:focus-visible { outline: 10px solid var(--ice); outline-offset: 0; }
+.leaf { position: absolute; inset: 0; transform-origin: left; transition: transform .55s cubic-bezier(.5, 0, .3, 1); }
+#dSimple { background: #fff; }
+#dParty { background: var(--cobalt); }
+#dSimple .leaf { background: linear-gradient(90deg, #d9d6cd, #efece4 12%, #e6e3da); }
+#dSimple .leaf::before, #dSimple .leaf::after { content: ""; position: absolute; inset: 53% 14% 6%; border: 3px solid; border-color: #b5b1a6 #fbfaf5 #fbfaf5 #b5b1a6; }
+#dSimple .leaf::after { inset: 6% 14% 54%; }
+.note { position: absolute; z-index: 1; inset: 13% 21% auto; background: #fff; color: #16171c; padding: 14% 6%; font: 600 clamp(15px, 2vw, 24px)/1.15 Saira, sans-serif; box-shadow: 3px 5px 0 #0003; rotate: -2deg; }
+.note::before { content: ""; position: absolute; left: 36%; right: 36%; top: -9px; height: 18px; background: #e6cf8dcc; }
+.lever { position: absolute; z-index: 1; right: 7%; top: 50%; width: 19%; height: 2.4%; border-radius: 9px; background: linear-gradient(#f7f8fa, #868b94); }
+#dParty .leaf { background: #17151a; background-image: linear-gradient(45deg, #0000 47%, #000 48% 52%, #0000 53%), linear-gradient(-45deg, #0000 47%, #000 48% 52%, #0000 53%), radial-gradient(circle at 50% 38%, #3d3943, #1b191f 70%); background-size: 25% 12.2%; }
+.port { position: absolute; left: 25%; right: 25%; top: 9%; aspect-ratio: 1; border-radius: 50%; border: clamp(6px, .9vw, 12px) solid #a9afb8; border-color: #e9edf1 #a3a9b2 #6f757e #b9bfc8; background: linear-gradient(#4c66ff, var(--cobalt)); overflow: hidden; display: flex; align-items: flex-end; gap: 5%; padding: 0 12%; }
+.port i { flex: 1; height: 70%; background: var(--ice); transform-origin: bottom; transform: scaleY(.3); }
+.sign { position: absolute; left: 8%; right: 8%; top: 43%; padding: 7% 2%; background: #f4f6f8; color: var(--cobalt); font: 400 clamp(13px, 1.75vw, 22px)/1.3 Michroma, "Arial Black", sans-serif; border: 3px solid #9aa0a9; }
+.push { position: absolute; right: 9%; top: 64%; width: 9%; height: 23%; border-radius: 20px; background: linear-gradient(90deg, #7d838d, #f7f9fb 45%, #858b95); }
+
+#dark { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: #0b0406; transition: opacity .35s; }
+.lit #dark { --r: clamp(120px, 17vmax, 270px); background: radial-gradient(circle at var(--x, 50%) var(--y, 40%), #0b040600 0 calc(var(--r) * .62), #0b040699 var(--r), #0b0406e2 calc(var(--r) * 1.45)); }
+#leak { position: absolute; z-index: 3; pointer-events: none; border-bottom: 5px solid var(--ice); border-right: 3px solid #5f7bff; box-shadow: 0 6px 34px 5px #4a63ff, 8px 0 26px -6px #4a63ff; opacity: .35; }
+#leak::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 13vh; background: linear-gradient(#5b74ffb0, #5b74ff00); clip-path: polygon(0 0, 100% 0, 125% 100%, -25% 100%); }
+#switchBox { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(15vh + min(56vh, 76vw, 620px) + 20px); display: flex; gap: 16px; align-items: center; justify-content: center; font-size: 17px; }
+#switch { width: 46px; height: 64px; border-radius: 5px; background: #efe9dc; display: grid; place-items: center; position: relative; }
+#switch::before { content: ""; width: 18px; height: 34px; border-radius: 3px; border: 1px solid #a89f8c; background: linear-gradient(#fff 48%, #c8bfac 52%); }
+#switch::after { content: ""; position: absolute; bottom: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--red); }
+.lit #switchBox { pointer-events: none; }
+.lit #switch { display: none; }
+#hint { background: #0b0406; padding: 4px 12px; }
+#skip { position: absolute; z-index: 4; right: 16px; top: 10px; display: flex; gap: 14px; }
+#skip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; }
+#readout { position: absolute; z-index: 5; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 3px 8px; background: #000c; color: #fff; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
+
+#hall.go #dark, #hall.flick #dark { opacity: 0; }
+#hall.go #leak, #hall.go #switchBox, #hall.go #skip { display: none; }
+#hall.go .open .leaf { transform: rotateY(-104deg); }
+#hall.go #scene { transition: transform .95s cubic-bezier(.7, 0, .6, 1); transform: scale(9); }
+
+/* After the simple door, until /clean exists. */
+#later { position: fixed; inset: 0; display: grid; place-content: center; gap: 16px; padding: 24px; background: #fff; color: #14151a; text-align: center; font: 18px/1.5 system-ui, sans-serif; }
+#later a { color: #1426d9; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
