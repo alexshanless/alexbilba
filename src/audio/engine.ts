@@ -1,5 +1,6 @@
 import { STEMS, type Stem, type StemMix } from '../content/types';
 import { BAND_COUNT, WAVE_SIZE, setClock, type Pulse } from '../pulse/pulse';
+import type { ToyAudioHost } from '../toys/types';
 import type { TrackSource } from './types';
 
 // The mix graph and every number in it come from reference/prototype.html:
@@ -33,12 +34,18 @@ const ROOM_GAIN = 1.15;
 /** Low-pass while heard through the club's walls from outside. */
 const CLUB_WALL_HZ = 700;
 
-export class AudioEngine {
+export class AudioEngine implements ToyAudioHost {
   readonly ctx: BaseAudioContext;
   readonly source: TrackSource;
   readonly analyser: AnalyserNode;
   /** Final node before the destination; measurement taps hang off it. */
   readonly output: GainNode;
+  /**
+   * Input for sounds outside the track: drum pads and the scratch deck. It
+   * joins after the wall filter and the main gate, before the compressor, so
+   * these sounds are never muffled and still reach the analyser and volume.
+   */
+  readonly fxBus: GainNode;
   place: 'hall' | 'room' = 'hall';
   t0 = 0;
   /** Audio time of the last drop's landing, for measurement. */
@@ -49,6 +56,8 @@ export class AudioEngine {
   private readonly wall: BiquadFilterNode;
   private readonly room: GainNode;
   private readonly volumeNode: GainNode;
+  /** Mutes the live track while the scratch deck plays its rendered copy. */
+  private readonly mainGate: GainNode;
   private readonly freq: Uint8Array<ArrayBuffer>;
   private readonly wave: Float32Array<ArrayBuffer>;
   private readonly targets: StemMix = { ...HALL_MIX };
@@ -60,7 +69,12 @@ export class AudioEngine {
   private quietUntil = 0;
   private started = false;
 
-  constructor(ctx: BaseAudioContext, source: TrackSource) {
+  /**
+   * options.raw: send the track straight out after the room gain, with no
+   * compressor, volume or limiter. Used to render the loop for the scratch
+   * deck, which then goes through this engine's own chain.
+   */
+  constructor(ctx: BaseAudioContext, source: TrackSource, options: { raw?: boolean } = {}) {
     this.ctx = ctx;
     this.source = source;
 
@@ -90,9 +104,17 @@ export class AudioEngine {
     // Undo the limiter's built-in makeup gain and leave headroom under full scale.
     this.output.gain.value = 0.8;
 
-    this.wall.connect(this.room).connect(comp);
-    comp.connect(this.analyser);
-    comp.connect(this.volumeNode).connect(limiter).connect(this.output).connect(ctx.destination);
+    this.mainGate = ctx.createGain();
+    this.fxBus = ctx.createGain();
+    this.wall.connect(this.room).connect(this.mainGate);
+    if (options.raw) {
+      this.mainGate.connect(ctx.destination);
+    } else {
+      this.mainGate.connect(comp);
+      this.fxBus.connect(comp);
+      comp.connect(this.analyser);
+      comp.connect(this.volumeNode).connect(limiter).connect(this.output).connect(ctx.destination);
+    }
 
     this.duck = ctx.createGain();
     this.duck.connect(this.wall);
@@ -114,6 +136,50 @@ export class AudioEngine {
         g.linearRampToValueAtTime(1, t + 0.26);
       },
     });
+  }
+
+  get barsPerLoop() {
+    return this.source.barsPerLoop;
+  }
+
+  /** The stem levels the track is heading to now. */
+  currentMix(): StemMix {
+    return { ...this.targets };
+  }
+
+  /** Silence the live track (on) or bring it back (off), over 8 ms so it never clicks. */
+  setMainDuck(on: boolean) {
+    const g = this.mainGate.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(on ? 0 : 1, t + 0.008);
+  }
+
+  /**
+   * Render one full loop of the track, as heard in the room with this mix:
+   * sample 0 is beat 0 of the loop. Raw (before compressor and volume), so it
+   * plays through this engine's chain via fxBus like the live track does.
+   */
+  async renderLoop(mix: StemMix): Promise<AudioBuffer> {
+    const LEAD = 0.08;
+    const beats = this.source.barsPerLoop * 4;
+    const seconds = beats * this.beatLength;
+    const rate = this.ctx.sampleRate;
+    const offline = new OfflineAudioContext(1, Math.ceil((seconds + LEAD) * rate), rate);
+    const SourceType = this.source.constructor as new () => TrackSource;
+    const engine = new AudioEngine(offline, new SourceType(), { raw: true });
+    engine.place = 'room';
+    engine.wall.frequency.value = OPEN_HZ;
+    engine.wall.Q.value = 0.5;
+    engine.room.gain.value = ROOM_GAIN;
+    for (const stem of STEMS) engine.buses[stem].gain.value = mix[stem];
+    engine.start();
+    engine.pump(seconds + LEAD);
+    const rendered = await offline.startRendering();
+    const out = new AudioBuffer({ length: Math.round(seconds * rate), sampleRate: rate, numberOfChannels: 1 });
+    out.copyToChannel(rendered.getChannelData(0).subarray(Math.round(engine.t0 * rate), Math.round(engine.t0 * rate) + out.length), 0);
+    return out;
   }
 
   get beatLength() {
