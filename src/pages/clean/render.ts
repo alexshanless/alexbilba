@@ -21,5 +21,7 @@ ${mode ? still(mode) : ''}
   });
   return documentHtml('/clean', origin, `:root{${variables}}\n${styles}`,
     `<header><a href="/">${escapeHtml(site.person.name)}</a><a href="/simple">Just the text</a></header>
-<main>${sections.join('\n')}</main>`);
+<main>${sections.join('\n')}</main>`,
+    // The skin chosen in party mode, before first paint. Not a module, so it blocks.
+    '<script src="/clean/skin.js"></script>');
 };

@@ -190,7 +190,8 @@ export function buildCrowd(
   const s = new Vector3();
 
   /** A knee dip on each beat, each person a little early or late, and a slow sway. */
-  function update(beat: number) {
+  /** `lift(x, z)` adds height on top of the dance, for the pad shockwave. */
+  function update(beat: number, lift?: (x: number, z: number) => number) {
     meshes.forEach((mesh, k) => {
       dancers[k].forEach((d, i) => {
         const b = beat + d.off;
@@ -198,7 +199,8 @@ export function buildCrowd(
         // Shallow, so dark figures against the lit floor do not pulse like a strobe.
         const dip = -d.bob * Math.exp(-f * 4.2) * d.sy;
         e.set(d.lean, d.yaw, d.sway * Math.sin((b / 2) * Math.PI));
-        m.compose(v.set(d.x, d.base + dip, d.z), q.setFromEuler(e), s.set(d.sx, d.sy, d.sx));
+        const up = lift && d.base === 0 ? lift(d.x, d.z) : 0;
+        m.compose(v.set(d.x, d.base + dip + up, d.z), q.setFromEuler(e), s.set(d.sx, d.sy, d.sx));
         mesh.setMatrixAt(i, m);
       });
       mesh.instanceMatrix.needsUpdate = true;

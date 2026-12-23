@@ -6,7 +6,7 @@ export function escapeHtml(text: string): string {
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
-export function documentHtml(route: '/simple' | '/clean', origin: string, css: string, body: string): string {
+export function documentHtml(route: '/simple' | '/clean', origin: string, css: string, body: string, head = ''): string {
   const { title, description } = getStaticPages(site)[route];
   return `<!doctype html>
 <html lang="en"><head>
@@ -16,6 +16,6 @@ export function documentHtml(route: '/simple' | '/clean', origin: string, css: s
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${escapeHtml(new URL(route + '/', origin).href)}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>${css}</style>
+<style>${css}</style>${head}
 </head><body>${body}</body></html>`;
 }

@@ -1,3 +1,4 @@
+import type { SoundState } from '../bar/types';
 import type { StemMix } from '../content/types';
 import { AudioEngine } from './engine';
 import { AudioPulseDriver } from './pulseDriver';
@@ -21,6 +22,14 @@ export interface Party {
   unlock(): AudioEngine | null;
   /** Mute toggle (doubles as "Sound on" before unlock) and volume range. */
   controls(firstMix: () => StemMix): HTMLElement[];
+  /** For a stereo bar: what its sound button shows. */
+  soundState(): SoundState;
+  /** The sound button: unlocks and lands `firstMix` on the beat, then toggles mute. Call inside a click. */
+  pressSound(firstMix: () => StemMix): void;
+  readonly volume: number;
+  setVolume(volume: number): void;
+  /** Called after sound state or volume changes. Returns an unsubscribe. */
+  onChange(listener: () => void): () => void;
   onVisibility(visible: boolean): void;
   status(): string;
 }
@@ -43,7 +52,38 @@ export function createParty(): Party {
       // Storage blocked.
     }
   };
-  let refresh = () => {};
+  const listeners = new Set<() => void>();
+  let refreshControls = () => {};
+  const refresh = () => {
+    refreshControls();
+    for (const listener of listeners) listener();
+  };
+
+  function soundState(): SoundState {
+    if (error) return 'failed';
+    if (!engine) return 'locked';
+    return engine.isMuted ? 'muted' : 'on';
+  }
+
+  function pressSound(firstMix: () => StemMix) {
+    if (!engine) {
+      const e = unlock();
+      // Opened straight on the drive: land the current stop's mix on the next beat.
+      e?.drop(0.3, firstMix());
+      return;
+    }
+    engine.setMuted(!engine.isMuted);
+    save();
+    refresh();
+  }
+
+  function setVolume(volume: number) {
+    saved.volume = Math.min(1, Math.max(0, volume));
+    engine?.setVolume(saved.volume);
+    if (engine?.isMuted && saved.volume > 0) engine.setMuted(false);
+    save();
+    refresh();
+  }
 
   function unlock() {
     if (engine || error) return engine;
@@ -81,7 +121,8 @@ export function createParty(): Party {
     });
     volume.setAttribute('aria-label', 'Volume');
 
-    refresh = () => {
+    refreshControls = () => {
+      volume.value = String(saved.volume);
       if (!engine) {
         mute.textContent = error ? 'No sound' : 'Sound on';
         mute.setAttribute('aria-pressed', 'false');
@@ -92,24 +133,8 @@ export function createParty(): Party {
       mute.textContent = engine.isMuted ? 'Unmute' : 'Mute';
       mute.setAttribute('aria-pressed', String(engine.isMuted));
     };
-    mute.addEventListener('click', () => {
-      if (!engine) {
-        const e = unlock();
-        // Opened straight on the drive: land the current stop's mix on the next beat.
-        e?.drop(0.3, firstMix());
-        return;
-      }
-      engine.setMuted(!engine.isMuted);
-      save();
-      refresh();
-    });
-    volume.addEventListener('input', () => {
-      saved.volume = Number(volume.value);
-      engine?.setVolume(saved.volume);
-      if (engine?.isMuted && saved.volume > 0) engine.setMuted(false);
-      save();
-      refresh();
-    });
+    mute.addEventListener('click', () => pressSound(firstMix));
+    volume.addEventListener('input', () => setVolume(Number(volume.value)));
     refresh();
     return [mute, volume];
   }
@@ -142,6 +167,18 @@ export function createParty(): Party {
     },
     unlock,
     controls,
+    soundState,
+    pressSound,
+    get volume() {
+      return saved.volume;
+    },
+    setVolume,
+    onChange(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     onVisibility,
     status,
   };

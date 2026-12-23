@@ -3,13 +3,14 @@
    The page scrolls normally over a tall spacer. The canvas and the text stage
    are fixed; script places the text from the scroll position. */
 :root {
-  --bg: #1222d6;
-  --ink: #ffffff;
-  --peak: #d6f4ff;
-  --lit: #7f9bff;
-  --accent: #ff5a3c;
-  --rule: #d6f4ff80;
-  --panel: #07106ee6;
+  /* The skin sets --skin-*; without it the page is Cobalt. */
+  --bg: var(--skin-bg, #1222d6);
+  --ink: var(--skin-text, #ffffff);
+  --peak: var(--skin-peak, #d6f4ff);
+  --lit: var(--skin-line, #7f9bff);
+  --accent: var(--skin-accent, #ff5a3c);
+  --rule: color-mix(in srgb, var(--peak) 50%, transparent);
+  --panel: color-mix(in srgb, var(--skin-surface, #07106e) 90%, transparent);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -60,7 +61,7 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
 
 /* ---- desktop: text column on the left over a wash, car on the right ---- */
 @media (min-width: 900px) {
-  #wash { position: fixed; z-index: 1; top: 0; bottom: 0; left: 0; width: 62vw; pointer-events: none; background: linear-gradient(90deg, var(--bg) 0 70%, #1222d600); }
+  #wash { position: fixed; z-index: 1; top: 0; bottom: 0; left: 0; width: 62vw; pointer-events: none; background: linear-gradient(90deg, var(--bg) 0 70%, transparent); }
   #stage { --pad-x: 5vw; bottom: 0; width: calc(34rem + 10vw); max-width: 54vw; padding: 96px 0 104px; }
   #stops { left: 5vw; bottom: 28px; }
   .next { left: 5vw; top: 50%; }
@@ -70,7 +71,7 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
    road the text clears first, then the wash, so the car is seen only once no
    text is over it. ---- */
 @media (max-width: 899px) {
-  #wash { position: fixed; z-index: 1; top: 0; left: 0; right: 0; height: 100%; pointer-events: none; background: linear-gradient(var(--bg) calc(100% - 56px), #1222d600); }
+  #wash { position: fixed; z-index: 1; top: 0; left: 0; right: 0; height: 100%; pointer-events: none; background: linear-gradient(var(--bg) calc(100% - 56px), transparent); }
   #stage { --pad-x: 20px; right: 0; bottom: calc(104px + env(safe-area-inset-bottom)); padding: 20px 0 12px; }
   .grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   #stops { left: 0; right: 0; bottom: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); justify-content: space-between; background: var(--panel); }
@@ -98,4 +99,15 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
   #hud { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); left: 6px; right: 76px; padding: 3px 6px; font-size: 9px; line-height: 1.35; opacity: .85; }
   #tune-toggle { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); right: 6px; min-height: 34px; }
   #tune { top: auto; bottom: calc(108px + env(safe-area-inset-bottom)); right: 0; left: 0; width: auto; max-height: 50svh; }
+}
+
+/* ---- with the stereo bar: it replaces the stop row and reports its height ---- */
+.has-bar #stops { display: none; }
+@media (min-width: 900px) {
+  .has-bar #stage { padding-bottom: calc(var(--bar-height, 67px) + 32px); }
+}
+@media (max-width: 899px) {
+  .has-bar #stage { bottom: var(--bar-height, 116px); }
+  .has-bar #hud, .has-bar #tune-toggle { bottom: calc(var(--bar-height, 116px) + 6px); }
+  .has-bar #tune { bottom: calc(var(--bar-height, 116px) + 48px); }
 }

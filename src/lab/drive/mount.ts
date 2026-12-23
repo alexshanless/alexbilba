@@ -1,6 +1,6 @@
 import './lab.css';
 import { site } from '../../content/site';
-import { createBandNormalizer, createPulse, type PulseDriver } from '../../pulse/pulse';
+import { createBandNormalizer, createPulse, type Pulse, type PulseDriver } from '../../pulse/pulse';
 import { FakeClock } from '../../pulse/fakeClock';
 import { createDrive } from '../../world/drive';
 import type { World, WorldFactory } from '../../world/types';
@@ -38,6 +38,12 @@ export interface MountOptions {
   controls?: HTMLElement[];
   /** Called when the tab hides or shows, after rendering stops or starts. */
   onVisibility?: (visible: boolean) => void;
+  /** A stereo bar to use in place of the stop row: told the current stop, measured for layout. */
+  bar?: { element: HTMLElement; setStop(stop: number): void };
+  /** The beat state to write each frame, when something else (the stereo bar) reads it too. */
+  pulse?: Pulse;
+  /** Jog wheel offset in beats, read every frame: nudges every beat-driven visual. */
+  scratch?: () => number;
 }
 
 export function mountDrive(options: MountOptions = {}) {
@@ -64,7 +70,7 @@ export function mountDrive(options: MountOptions = {}) {
   const narrow = matchMedia('(max-width: 899px)');
   const coarse = matchMedia('(pointer: coarse)');
 
-  const pulse = createPulse(118);
+  const pulse = options.pulse ?? createPulse(118);
   const fake = new FakeClock();
   const driver = options.driver ?? fake;
   const normalizeBands = createBandNormalizer();
@@ -91,6 +97,9 @@ export function mountDrive(options: MountOptions = {}) {
     return button;
   });
   stops.append(...stopButtons, ...(options.controls ?? []));
+  document.documentElement.classList.toggle('has-bar', !!options.bar);
+  /** What the text and the scene must stay above: the stereo bar, or the stop row. */
+  const bottomControls = () => options.bar?.element ?? stops;
   stage.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-to]');
     if (button) motion.goTo(ids.indexOf(button.dataset.to as (typeof ids)[number]));
@@ -125,7 +134,7 @@ export function mountDrive(options: MountOptions = {}) {
     // it can sit in the middle of the screen above the stop control.
     drive?.setCompact(narrow.matches);
     if (narrow.matches) {
-      const bottom = stops.getBoundingClientRect().top;
+      const bottom = bottomControls().getBoundingClientRect().top;
       const y = band < 1 ? (stage.getBoundingClientRect().bottom + bottom) / 2 : bottom * 0.62;
       drive?.setCarScreen(0.5, y / Math.max(1, canvas.clientHeight));
     } else {
@@ -161,6 +170,7 @@ export function mountDrive(options: MountOptions = {}) {
     measure();
   });
   new ResizeObserver(() => measure()).observe(stage);
+  if (options.bar) new ResizeObserver(() => measure()).observe(options.bar.element);
   sections.forEach((section) => new ResizeObserver(() => measure()).observe(section));
   document.fonts?.ready.then(() => measure());
 
@@ -271,6 +281,7 @@ export function mountDrive(options: MountOptions = {}) {
     if (stop !== shownStop) {
       shownStop = stop;
       stopButtons.forEach((button, i) => button.setAttribute('aria-current', String(i === stop)));
+      options.bar?.setStop(stop);
     }
   }
 
@@ -285,6 +296,7 @@ export function mountDrive(options: MountOptions = {}) {
     motion.update(now);
     const y = scrollY;
     road = scrollToRoad(layout, y);
+    pulse.scratch = options.scratch?.() ?? 0;
     driver.update(pulse, now / 1000);
     normalizeBands(pulse, reduced.matches ? 0 : dt);
     if (drive) {
@@ -337,7 +349,7 @@ export function mountDrive(options: MountOptions = {}) {
    * the mean relative luminance of each tile of the canvas for every frame.
    * Road position moves linearly from `from` to `to` over the run.
    */
-  function sampleLuminance(seconds: number, fps: number, cols: number, rows: number, from: number, to: number, startBeat = 0) {
+  function sampleLuminance(seconds: number, fps: number, cols: number, rows: number, from: number, to: number, startBeat = 0, padsPerSecond = 0) {
     if (!drive) return [];
     manual = true;
     drive.setAdaptive(false);
@@ -355,6 +367,8 @@ export function mountDrive(options: MountOptions = {}) {
       clock.update(pulse, (startBeat * 60) / pulse.bpm + f * dt);
       normalizeBands(pulse, dt);
       drive.setTarget(from + (to - from) * (f / Math.max(1, count - 1)));
+      // Pad mashing: a full-strength hit this often; the world's limit decides what lands.
+      if (padsPerSecond > 0 && Math.floor(f * dt * padsPerSecond) !== Math.floor((f - 1) * dt * padsPerSecond)) drive.shockwave(1);
       drive.render(pulse, dt);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       const sums = new Float64Array(cols * rows);

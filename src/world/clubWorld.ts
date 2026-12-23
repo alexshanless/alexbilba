@@ -4,7 +4,7 @@ import { createClub } from './club';
 import type { DriveParams } from './drive';
 import { createAdaptiveDpr } from './quality';
 import { COBALT } from './skin';
-import type { World, WorldStats } from './types';
+import { SHOCK_PER_SECOND, type World, type WorldStats } from './types';
 
 // Club-only mode: every section is a camera position inside the club, and a
 // short camera move takes the place of the road between them.
@@ -16,7 +16,7 @@ const PHONE_SPEED = 0.6;
 const LIFT = 0.7;
 
 export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams): World {
-  const skin = COBALT;
+  let skin = COBALT;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(new Color(skin.ink));
@@ -29,6 +29,8 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   scene.fog = new Fog(new Color(skin.ink), 26, 70);
   const club = createClub(skin);
   scene.add(club.group);
+  let lastShock = -Infinity;
+  let clock = 0;
   const views = club.views;
   const last = Math.min(stopLabels.length, views.length) - 1;
 
@@ -54,6 +56,8 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   }
 
   function render(pulse: Pulse, dt: number) {
+    // The world's own clock: the shockwave limit holds in stepped lab runs too.
+    clock += Math.max(0, dt);
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
     adaptive.frame(dt);
     const before = position;
@@ -122,6 +126,18 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     setCarScreen(x, y) {
       subject.x = x;
       subject.y = y;
+    },
+    setSkin(next) {
+      if (next === skin) return;
+      skin = next;
+      renderer.setClearColor(new Color(skin.ink));
+      (scene.fog as Fog).color.set(skin.ink);
+      club.setSkin(skin);
+    },
+    shockwave(strength) {
+      if (clock - lastShock < 1 / SHOCK_PER_SECOND) return;
+      lastShock = clock;
+      club.shockwave(Math.min(1, Math.max(0, strength)));
     },
     setCompact(on) {
       compact = on;

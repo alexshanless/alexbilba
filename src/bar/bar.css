@@ -138,3 +138,27 @@
   .stereo-presets { display: none; }
   .stereo-steps { display: flex; }
 }
+
+/* ---- toys in the bar's slots: same height as the other controls ---- */
+.stereo-slot .toy-wheel { display: block; position: relative; }
+.stereo-slot .toy-wheel .toy-platter { width: 48px; min-width: 48px; padding: 0; font-size: 11px; border-width: 3px; }
+.stereo-slot .toy-platter::before { border-top-width: 6px; }
+/* The hint stays for screen readers; sighted users see the dashed, disabled platter. */
+.stereo-slot .toy-wheel > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stereo-slot .toy-panel { position: relative; }
+.stereo-slot .toy-panel > button { padding: 0 12px; }
+.stereo-slot .toy-pad-grid:not([hidden]) {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 1;
+  width: min(calc(100vw - 20px), 380px);
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--skin-line);
+  border-radius: 8px;
+  background: var(--skin-surface);
+}
+@media (max-width: 899.98px) {
+  .stereo-slot .toy-wheel .toy-platter { width: 52px; min-width: 52px; }
+}

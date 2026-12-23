@@ -6,8 +6,8 @@ import {
 import { BAND_COUNT, type Pulse } from '../pulse/pulse';
 import { createClub } from './club';
 import { createAdaptiveDpr } from './quality';
-import { COBALT } from './skin';
-import type { World, WorldStats } from './types';
+import { COBALT, type Skin } from './skin';
+import { SHOCK_PER_SECOND, type World, type WorldStats } from './types';
 
 // Grey-box drive: a straight road along -Z, a box car, slab towers lit by the
 // shared pulse, and one labeled box per stop. Flat greys plus one color.
@@ -29,25 +29,35 @@ export interface DriveParams {
 
 export type DriveStats = WorldStats;
 
-// Cobalt skin from SPEC.md: background #1222d6, lit slabs #7f9bff, peak #d6f4ff.
-// The other surfaces are shades of the background so the scene stays flat.
-const COLORS = {
-  sky: new Color('#1222d6'),
-  ground: new Color('#0f1dbd'),
-  road: new Color('#0a1590'),
-  dash: new Color('#7f9bff'),
-  unlit: new Color('#2335e2'),
-  lit: new Color('#7f9bff'),
-  peak: new Color('#d6f4ff'),
-  car: new Color('#eef3ff'),
-  stop: new Color('#3447ea'),
-};
+// Road colors from a skin: the sky is the background, lit slabs and the peak
+// cap come straight from it, and every other surface is a shade of the
+// background so the scene stays flat. Cobalt gives #1222d6 / #7f9bff / #d6f4ff.
+function roadColors(skin: Skin) {
+  const bg = new Color(skin.background);
+  const lit = new Color(skin.lit);
+  return {
+    sky: bg.clone(),
+    ground: bg.clone().lerp(new Color(skin.ink), 0.1),
+    road: new Color(skin.deep),
+    dash: lit.clone(),
+    unlit: bg.clone().lerp(lit, 0.09),
+    lit,
+    peak: new Color(skin.peak),
+    car: new Color(skin.peak).lerp(new Color('#ffffff'), 0.5),
+    stop: bg.clone().lerp(lit, 0.22),
+    /** Roadside sign panels: dim, close to the sky, so they read but do not flash past. */
+    sign: bg.clone().lerp(lit, 0.12),
+  };
+}
 
 const BASE_FOV = 50;
 /** Road speed (stops per second) that counts as full speed for widening. */
 const FULL_SPEED = 1.6;
 const SLAB_HEIGHT = 1.1;
 const SLAB_GAP = 0.25;
+/** Pad shockwave: ring speed through the city (units a second) and how long it runs. */
+const SHOCK_SPEED = 90;
+const SHOCK_LIFE = 2.2;
 const MAX_SLABS = 16;
 const ROAD_HALF = 4;
 const LEAD_IN = 60;
@@ -84,18 +94,22 @@ interface Towers {
   slabs: number[];
   firstSlab: number[];
   band: number[];
+  placements: { x: number; z: number; w: number; d: number }[];
   level: Float32Array;
   peak: Float32Array;
 }
 
 export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], initial: DriveParams): World {
+  let skin = COBALT;
+  let COLORS = roadColors(skin);
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(COLORS.sky);
 
   const scene = new Scene();
   scene.fog = new Fog(COLORS.sky, initial.fogNear, initial.fogFar);
-  scene.add(new HemisphereLight('#ffffff', '#1222d6', 1.4));
+  const hemisphere = new HemisphereLight('#ffffff', COLORS.sky, 1.4);
+  scene.add(hemisphere);
   scene.add(new AmbientLight('#ffffff', 0.4));
   const sun = new DirectionalLight('#ffffff', 1.4);
   sun.position.set(-30, 60, 20);
@@ -106,7 +120,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
 
   // The club at the end of the road: stop 6. Lifted a little so its floor
   // does not fight the road surface running under it.
-  const club = createClub(COBALT);
+  const club = createClub(skin);
   scene.add(club.group);
   const last = stopLabels.length - 1;
   const clubZ = () => -last * params.stopSpacing - CLUB_AHEAD;
@@ -226,7 +240,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
       }
     });
     mesh.frustumCulled = false;
-    return { mesh, slabs, firstSlab, band, level: new Float32Array(count), peak: new Float32Array(count) };
+    return { mesh, slabs, firstSlab, band, placements, level: new Float32Array(count), peak: new Float32Array(count) };
   }
 
   function labelSprite(text: string) {
@@ -236,9 +250,9 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     const g = c.getContext('2d')!;
     // Dim signs: a mid cobalt panel close to the sky, so they read but do not
     // flash past. Text in the peak color.
-    g.fillStyle = '#2a3be4';
+    g.fillStyle = `#${COLORS.sign.getHexString()}`;
     g.fillRect(0, 0, 512, 128);
-    g.fillStyle = '#d6f4ff';
+    g.fillStyle = skin.peak;
     g.font = '600 56px system-ui, sans-serif';
     g.textBaseline = 'middle';
     g.fillText(text, 28, 66);
@@ -394,14 +408,20 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
 
   function updateTowers(pulse: Pulse, dt: number) {
     if (!towers) return;
-    const { mesh, slabs, firstSlab, band, level: lv, peak } = towers;
+    const { mesh, slabs, firstSlab, band, level: lv, peak, placements } = towers;
     const still = reducedMotion || dt <= 0;
     const rise = still ? 1 : 1 - Math.exp(-dt / RISE_S);
     const fall = still ? 1 : 1 - Math.exp(-dt / FALL_S);
     const capFall = still ? Infinity : dt * CAP_FALL_PER_S;
     for (let t = 0; t < slabs.length; t++) {
       const n = slabs[t];
-      const goal = pulse.levels[band[t]] * n;
+      let goal = pulse.levels[band[t]] * n;
+      // Pad shockwave: a ring rolls out from the car and each tower jumps as it passes.
+      if (shockAge < SHOCK_LIFE && !reducedMotion) {
+        const ring = shockAge * SHOCK_SPEED;
+        const d = Math.hypot(placements[t].x, placements[t].z - carZ) - ring;
+        goal = Math.max(goal, n * shockStrength * Math.exp(-(d * d) / 40));
+      }
       lv[t] += (goal - lv[t]) * (goal > lv[t] ? rise : fall);
       peak[t] = Math.max(lv[t], peak[t] - capFall);
       const lit = Math.round(lv[t]);
@@ -417,6 +437,8 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
   }
 
   function render(pulse: Pulse, dt: number) {
+    // The world's own clock: the shockwave limit holds in stepped lab runs too.
+    clock += Math.max(0, dt);
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
     adaptive.frame(dt);
 
@@ -439,6 +461,8 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     fov = reducedMotion || dt <= 0 ? goalFov : fov + (goalFov - fov) * (1 - Math.exp(-dt / 0.25));
 
     frameCamera(z);
+    shockAge += Math.max(0, dt);
+    carZ = z;
     updateTowers(pulse, dt);
     // The club only draws and animates when it is close.
     club.group.visible = position > last - 1.6;
@@ -459,6 +483,31 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     };
   }
 
+  let shockAge = Infinity;
+  let shockStrength = 0;
+  let lastShock = -Infinity;
+  let clock = 0;
+  let carZ = 0;
+  function shockwave(strength: number) {
+    if (clock - lastShock < 1 / SHOCK_PER_SECOND) return;
+    lastShock = clock;
+    shockAge = 0;
+    shockStrength = Math.min(1, Math.max(0, strength));
+    if (club.group.visible) club.shockwave(shockStrength);
+  }
+
+  function setSkin(next: Skin) {
+    if (next === skin) return;
+    skin = next;
+    COLORS = roadColors(skin);
+    renderer.setClearColor(COLORS.sky);
+    (scene.fog as Fog).color.copy(COLORS.sky);
+    hemisphere.groundColor.copy(COLORS.sky);
+    carMaterial.color.copy(COLORS.car);
+    club.setSkin(skin);
+    buildLevel();
+  }
+
   function dispose() {
     disposeGroup(level);
     car.traverse((object) => (object as Mesh).geometry?.dispose());
@@ -469,7 +518,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
 
   buildLevel();
   return {
-    setTarget, setParams, setCarScreen, setCompact, setReducedMotion, resize, render, stats, dispose,
+    setTarget, setParams, setCarScreen, setCompact, setReducedMotion, resize, render, stats, setSkin, shockwave, dispose,
     /** For lab measurements only: read pixels right after render. */
     gl: () => renderer.getContext(),
     setAdaptive: (on: boolean) => adaptive.setEnabled(on),

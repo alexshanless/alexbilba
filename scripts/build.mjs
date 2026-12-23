@@ -7,9 +7,9 @@ import { getCanonicalUrl, getPageHead, PAGES, serializeJsonLd, SITE_ORIGIN } fro
 await build({
   build: {
     rollupOptions: {
-      input: { index: 'index.html', copy: 'src/pages/simple/copy.ts' },
+      input: { index: 'index.html', copy: 'src/pages/simple/copy.ts', skin: 'src/pages/clean/skin.ts' },
       output: {
-        entryFileNames: chunk => chunk.name === 'copy' ? 'simple/copy.js' : 'assets/[name]-[hash].js',
+        entryFileNames: chunk => ({ copy: 'simple/copy.js', skin: 'clean/skin.js' })[chunk.name] ?? 'assets/[name]-[hash].js',
       },
     },
   },

@@ -1,8 +1,6 @@
-import { Color } from 'three';
-
 // The active skin: every color the world draws with. SPEC.md gives the four
 // base colors per skin; the rest are shades derived by eye for the 3D scenes.
-// Only Cobalt exists so far.
+// No three.js here: /clean reads these tokens.
 
 export interface Skin {
   name: string;
@@ -33,4 +31,3 @@ export const COBALT: Skin = {
   dim: '#1b2bb0',
 };
 
-export const color = (hex: string) => new Color(hex);

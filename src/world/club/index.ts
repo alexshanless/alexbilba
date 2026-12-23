@@ -37,6 +37,8 @@ const BOOTH = { z: -24.1, halfWidth: 2.6, depth: 1.1, height: 1.1 };
 const STACK = { x: 11.4, z: -24.6, width: 2.4, depth: 1.6, cabinet: 2, count: 3 };
 const BEAM_LENGTH = 21;
 const BEAMS = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5];
+/** Metres a second the pad shockwave rolls through the crowd. */
+const SHOCK_SPEED = 14;
 
 /** Camera positions for the six sections in the club-only mode. The last is also where the drive ends. */
 const VIEWS: ClubView[] = [
@@ -392,13 +394,20 @@ export function createClub(initialSkin: Skin) {
     // Cones: the woofers push out on the kick, the tweeters follow the highs.
     const highs = pulse.levels[26];
     parts.coneSpots.forEach((spot, i) => {
-      const push = spot.woofer ? 0.11 * pulse.kick : 0.03 * highs;
+      const thump = shockAge < 0.3 ? shockStrength * Math.exp(-shockAge * 12) : 0;
+      const push = spot.woofer ? 0.11 * Math.max(pulse.kick, thump) : 0.03 * highs;
       m.compose(v.set(spot.x, spot.y, spot.z + push), q.identity(), s.setScalar(spot.r * (spot.woofer ? 1 + 0.03 * pulse.kick : 1)));
       parts!.cones.setMatrixAt(i, m);
     });
     parts.cones.instanceMatrix.needsUpdate = true;
 
-    parts.crowdParts.update(beat);
+    // Pad shockwave: a jump that rolls from the stage to the door.
+    shockAge += Math.max(0, dt);
+    const wave = shockAge < 2 ? shockStrength : 0;
+    parts.crowdParts.update(beat, wave ? (_x, z) => {
+      const t = shockAge - (STAGE.front - z) / SHOCK_SPEED;
+      return t > 0 && t < 0.45 ? wave * 0.32 * Math.sin((t / 0.45) * Math.PI) : 0;
+    } : undefined);
 
     // Beams: a slow sweep over four bars, steady brightness. No strobes.
     BEAMS.forEach((x, i) => {
@@ -423,6 +432,14 @@ export function createClub(initialSkin: Skin) {
     parts = null;
   }
 
+  let shockAge = Infinity;
+  let shockStrength = 0;
+  /** Starts a pad shockwave. The host rate-limits these. */
+  function shockwave(strength: number) {
+    shockAge = 0;
+    shockStrength = strength;
+  }
+
   function setSkin(next: Skin) {
     skin = next;
     disposeParts();
@@ -435,6 +452,7 @@ export function createClub(initialSkin: Skin) {
     group,
     update,
     setSkin,
+    shockwave,
     /** The current LED display, for the readout. */
     mode: () => led.mode,
     views: VIEWS,
