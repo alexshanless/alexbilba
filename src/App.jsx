@@ -7,7 +7,7 @@ import CaseStudyBuildCore from './redesign/CaseStudyBuildCore';
 import { BUILDCORE_PATH, MIGRATION_PATH } from './redesign/buildcoreContent';
 import RouteTransition from './redesign/RouteTransition';
 import styles from './redesign/RedesignHome.module.css';
-import { getPageHead, serializeJsonLd } from './siteMetadata';
+import { CLASSIC_HOME, getPageHead, serializeJsonLd } from './siteMetadata';
 
 function RouteEffects() {
   const { pathname, hash } = useLocation();
@@ -53,6 +53,14 @@ function RouteEffects() {
   return null;
 }
 
+/** / is the hallway page, outside React: links to it from here load it for real. */
+function Hallway() {
+  useEffect(() => {
+    window.location.replace('/');
+  }, []);
+  return null;
+}
+
 function NotFound() {
   return (
     <div className={styles.page}>
@@ -72,7 +80,7 @@ export default function App() {
       <RouteEffects />
       <RouteTransition>
         <Routes>
-          <Route path="/" element={<RedesignHome />} />
+          <Route path="/" element={CLASSIC_HOME ? <RedesignHome /> : <Hallway />} />
           <Route path="/work" element={<WorkPage />} />
           <Route path={BUILDCORE_PATH} element={<CaseStudyBuildCore />} />
           <Route path={MIGRATION_PATH} element={<CaseStudyMigration />} />

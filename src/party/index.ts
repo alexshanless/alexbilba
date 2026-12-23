@@ -83,6 +83,7 @@ export function mountParty(party: Party) {
   });
   lab.world?.setSkin(getSkin(skin).world);
   void buildToys();
-  Object.assign((window as unknown as { __lab: object }).__lab, { party, bar, toys: () => ({ deck, kit }) });
+  const hooks = (window as unknown as { __lab?: object }).__lab;
+  if (hooks) Object.assign(hooks, { party, bar, toys: () => ({ deck, kit }) });
   return lab;
 }

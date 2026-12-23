@@ -182,4 +182,5 @@ addEventListener('resize', fitLeak);
 fitLeak();
 requestAnimationFrame(frame);
 
-Object.assign(window, { __lab: { party, pulse, near: () => near, torch, lights, enter } });
+// Hooks for automated checks: in dev, or with ?debug.
+if (import.meta.env.DEV || debug) Object.assign(window, { __lab: { party, pulse, near: () => near, torch, lights, enter } });

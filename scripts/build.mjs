@@ -1,18 +1,31 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { build as esbuild } from 'esbuild';
 import { build } from 'vite';
-import { getCanonicalUrl, getPageHead, PAGES, serializeJsonLd, SITE_ORIGIN } from '../src/siteMetadata.js';
+import { CLASSIC_HOME, getCanonicalUrl, getPageHead, PAGES, PARTY_ROUTES, serializeJsonLd, SITE_ORIGIN } from '../src/siteMetadata.js';
 
 await build({
   build: {
     rollupOptions: {
-      input: { index: 'index.html', copy: 'src/pages/simple/copy.ts', skin: 'src/pages/clean/skin.ts' },
+      input: { index: 'index.html', hallway: 'hallway.html', copy: 'src/pages/simple/copy.ts' },
       output: {
-        entryFileNames: chunk => ({ copy: 'simple/copy.js', skin: 'clean/skin.js' })[chunk.name] ?? 'assets/[name]-[hash].js',
+        entryFileNames: chunk => ({ copy: 'simple/copy.js' })[chunk.name] ?? 'assets/[name]-[hash].js',
       },
     },
   },
+});
+
+// /clean's skin script is a classic script that runs before first paint, so it
+// must be one file with no imports. Rollup would share the skin code with the
+// party as a chunk; esbuild bundles it on its own, as the dev server does.
+await esbuild({
+  entryPoints: ['src/pages/clean/skin.ts'],
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  outfile: 'dist/clean/skin.js',
+  logLevel: 'warning',
 });
 
 const cacheDirectory = 'node_modules/.cache';
@@ -47,10 +60,9 @@ try {
     throw new Error('The Vite HTML output is missing a prerender marker.');
   }
 
-  const routes = Object.keys(PAGES);
-  for (const path of [...routes, '/404']) {
+  function routeHead(path) {
     const { title, tags, structuredData } = getPageHead(path, isPreview);
-    const head = [
+    return [
       `<title>${escapeHtml(title)}</title>`,
       ...tags.map(([tag, values]) => {
         const attributes = Object.entries(values).map(([key, value]) => `${key}="${escapeHtml(value)}"`);
@@ -58,6 +70,13 @@ try {
       }),
       ...(structuredData ? [`<script type="application/ld+json" data-route-head>${serializeJsonLd(structuredData)}</script>`] : []),
     ].join('\n    ');
+  }
+
+  // React renders /work and the case studies (and the old homepage, if CLASSIC_HOME).
+  const reactRoutes = Object.keys(PAGES).filter((path) => !PARTY_ROUTES.includes(path));
+  const routes = [...reactRoutes];
+  for (const path of [...reactRoutes, '/404']) {
+    const head = routeHead(path);
 
     const html = template
       .replace('<html lang="en">', isPreview ? '<html lang="en" data-preview>' : '<html lang="en">')
@@ -70,6 +89,21 @@ try {
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, html);
   }
+
+  // The hallway page serves / and /party. /party shows the hallway first (the
+  // browser needs a click before sound) and points search engines at /.
+  const hallway = await readFile(join(outputDirectory, 'hallway.html'), 'utf8');
+  if (!headMarker.test(hallway)) throw new Error('hallway.html is missing the route-head marker.');
+  for (const path of PARTY_ROUTES) {
+    const html = hallway
+      .replace('<html lang="en">', isPreview ? '<html lang="en" data-preview>' : '<html lang="en">')
+      .replace(headMarker, () => routeHead(CLASSIC_HOME ? path : '/'));
+    const destination = join(outputDirectory, path === '/' ? '' : path.slice(1), 'index.html');
+    await mkdir(dirname(destination), { recursive: true });
+    await writeFile(destination, html);
+  }
+  await rm(join(outputDirectory, 'hallway.html'));
+  if (!CLASSIC_HOME) routes.unshift('/');
 
   const { renderStaticPage, staticPages } = await import(pathToFileURL(join(serverDirectory, 'static.mjs')));
   for (const route of Object.keys(staticPages)) {
@@ -88,6 +122,8 @@ try {
     '',
   ].join('\n'));
   await writeFile(join(outputDirectory, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`);
+  // Deploy previews: keep every page and file out of search results.
+  if (isPreview) await writeFile(join(outputDirectory, '_headers'), '/*\n  X-Robots-Tag: noindex\n');
   console.log(`Prerendered ${routes.length} public pages, a 404 page, sitemap.xml, and robots.txt.`);
 } finally {
   await rm(serverDirectory, { recursive: true, force: true });

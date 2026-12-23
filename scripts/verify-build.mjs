@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
-import { getCanonicalUrl, getPageHead, PAGES, SITE_ORIGIN } from '../src/siteMetadata.js';
+import { CLASSIC_HOME, getCanonicalUrl, getPageHead, PAGES, PARTY_ROUTES, SITE_ORIGIN } from '../src/siteMetadata.js';
 
-const routes = Object.keys(PAGES);
+// React pages. / is the hallway page unless CLASSIC_HOME brings the old homepage back.
+const routes = Object.keys(PAGES).filter((route) => !PARTY_ROUTES.includes(route));
 const headings = {
   '/': 'From business problems to',
   '/work': 'Selected work.',
@@ -94,6 +95,60 @@ for (const route of routes) {
   assert(hostConfig.includes("'sha256-" + digest + "'"), 'Theme script must be permitted by the hosting CSP hash');
 }
 
+// ---- the hallway and party: / and /party ----
+const partyLimit = 1_000_000;
+const hallwayHtml = {};
+for (const route of PARTY_ROUTES) {
+  const html = await readFile('dist' + (route === '/' ? '' : route) + '/index.html', 'utf8');
+  hallwayHtml[route] = html;
+  const head = getPageHead(CLASSIC_HOME ? route : '/', isPreview);
+  assert(html.includes('<title>' + head.title + '</title>'), 'Missing title on ' + route);
+  assert(html.includes('rel="canonical" href="' + getCanonicalUrl(CLASSIC_HOME ? route : '/') + '"'), 'Missing canonical on ' + route);
+  assert.equal(readMeta(html, 'name', 'robots'), isPreview ? 'noindex' : 'index, follow');
+  assert(html.includes('<h1>Alex Bilba</h1>') && html.includes('href="/simple"') && html.includes('href="/clean"'), 'Hallway content missing on ' + route);
+  assert(html.includes('viewport-fit=cover'), 'Hallway needs viewport-fit=cover for the bar safe area');
+  // No React, no inline script (the CSP allows only the theme script's hash).
+  assert.doesNotMatch(html, /\/assets\/index-[^"']+\.js|<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/);
+}
+if (!CLASSIC_HOME) assert.equal(hallwayHtml['/'], hallwayHtml['/party'], '/ and /party should be the same page');
+
+// The party's weight: the hallway's files plus every chunk it can load (the club), before real music.
+{
+  const html = hallwayHtml['/party'];
+  const files = new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1]));
+  const queue = [...files];
+  while (queue.length) {
+    const file = queue.pop();
+    if (!file.endsWith('.js')) continue;
+    const source = await readFile('dist' + file, 'utf8');
+    for (const [, name] of source.matchAll(/["'(]\.?\/?(?:assets\/)?([\w.-]+\.(?:js|css))["')]/g)) {
+      const path = '/assets/' + name;
+      if (!files.has(path) && (await readdir('dist/assets')).includes(name)) {
+        files.add(path);
+        queue.push(path);
+      }
+    }
+  }
+  let bytes = Buffer.byteLength(html);
+  for (const file of files) {
+    const data = await readFile('dist' + file);
+    bytes += data.length;
+    assert.doesNotMatch(data.toString(), /react\.dev\/errors|Symbol\.for\(["']react\.element/, 'The party must not load React: ' + file);
+  }
+  assert(bytes < partyLimit, 'The party exceeds ' + partyLimit + ' bytes: ' + bytes);
+  console.log('/party loads at most ' + bytes + ' bytes in ' + files.size + ' files (hallway, then the club).');
+}
+
+// Labs stay out of the build.
+{
+  const all = await readdir('dist', { recursive: true });
+  assert(!all.some((file) => /(^|\/)lab(\/|$)/.test(file)), 'A lab page reached dist');
+  for (const file of all.filter((name) => name.endsWith('.js'))) {
+    const source = await readFile('dist/' + file, 'utf8');
+    assert.doesNotMatch(source, /\/src\/lab\/|sampleLuminance\(/, 'Lab code in ' + file);
+  }
+}
+
 async function verifyStaticPayload(route, html, limit) {
   const visited = new Set();
   let bytes = Buffer.byteLength(html);
@@ -171,7 +226,10 @@ const missing = await readFile('dist/404.html', 'utf8');
 assert(missing.includes('Page unavailable.') && missing.includes('content="noindex"') && missing.includes('href="/"'));
 assert(!missing.includes('rel="canonical"') && !missing.includes('application/ld+json'));
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
-assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), routes.map(getCanonicalUrl));
+const sitemapRoutes = [...(CLASSIC_HOME ? [] : ['/']), ...routes];
+assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), sitemapRoutes.map(getCanonicalUrl));
 const robots = await readFile('dist/robots.txt', 'utf8');
 assert(robots.includes('Allow: /') && robots.includes('Sitemap: ' + SITE_ORIGIN + '/sitemap.xml'));
+const previewHeaders = await readFile('dist/_headers', 'utf8').catch(() => '');
+assert.equal(previewHeaders.includes('X-Robots-Tag: noindex'), isPreview, 'Previews, and only previews, send X-Robots-Tag: noindex');
 console.log('Verified prerendered pages, unique metadata, JSON-LD, sharing images, CSP hash, 404 and indexing directives (' + (isPreview ? 'preview' : 'production') + ').');

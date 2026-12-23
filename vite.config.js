@@ -9,7 +9,7 @@ function staticPreview() {
     name: 'portfolio-static-preview',
     configurePreviewServer(server) {
       const knownFiles = new Set(['/404.html']);
-      const routes = [...Object.keys(PAGES), ...STATIC_ROUTES];
+      const routes = [...new Set([...Object.keys(PAGES), ...STATIC_ROUTES, ...PARTY_ROUTES])];
       for (const path of routes) {
         knownFiles.add(path === '/' ? '/index.html' : path + '/index.html');
       }

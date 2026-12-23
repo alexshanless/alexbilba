@@ -3,6 +3,7 @@ import { site } from '../content/site';
 import { createBandNormalizer, createPulse, type Pulse, type PulseDriver } from '../pulse/pulse';
 import { FakeClock } from '../pulse/fakeClock';
 import { createClubWorld } from '../world/clubWorld';
+import { createLedWorld } from '../world/ledFallback';
 import type { World, WorldFactory } from '../world/types';
 import { ScrollMotion } from './motion';
 import { buildLayout, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
@@ -51,7 +52,7 @@ export function mountClub(options: MountOptions = {}) {
   document.body.insertAdjacentHTML('beforeend', TEMPLATE);
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-  const canvas = $<HTMLCanvasElement>('world');
+  let canvas = $<HTMLCanvasElement>('world');
   const wash = $<HTMLElement>('wash');
   const stage = $<HTMLElement>('stage');
   const next = $<HTMLButtonElement>('next');
@@ -83,11 +84,25 @@ export function mountClub(options: MountOptions = {}) {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   let drive: World | null = null;
+  // ?nowebgl tries the fallback on a machine that has WebGL.
+  const forceFlat = new URLSearchParams(location.search).has('nowebgl');
   try {
+    if (forceFlat) throw new Error('WebGL skipped (?nowebgl)');
     drive = (options.world ?? createClubWorld)(canvas, labels, params);
   } catch (error) {
-    console.error(error);
+    console.warn(error);
     document.documentElement.classList.add('no-webgl');
+    // No WebGL: the LED wall's dot-matrix scenes on a 2D canvas. A fresh
+    // canvas, since a failed WebGL attempt can leave the old one unusable.
+    const flat = canvas.cloneNode() as HTMLCanvasElement;
+    canvas.replaceWith(flat);
+    canvas = flat;
+    try {
+      drive = createLedWorld(canvas, labels, params);
+    } catch (fallbackError) {
+      console.error(fallbackError);
+      document.documentElement.classList.add('no-canvas');
+    }
   }
 
   // ---- the stop 1 to 6 control, plus any extra controls ----
@@ -424,6 +439,7 @@ export function mountClub(options: MountOptions = {}) {
     world: drive,
     pulse,
   };
-  Object.assign(window, { __lab: { ...((window as unknown as { __lab?: object }).__lab ?? {}), ...lab } });
+  // Hooks for automated checks: in dev, or with ?debug.
+  if (import.meta.env.DEV || debug) Object.assign(window, { __lab: { ...((window as unknown as { __lab?: object }).__lab ?? {}), ...lab } });
   return lab;
 }
