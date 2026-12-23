@@ -1,0 +1,26 @@
+.discs-lab {
+  margin: 0;
+  background: var(--skin-bg, #1222d6);
+  color: var(--skin-text, #fff);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+.discs-lab main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 16px 12px calc(var(--bar-height, 120px) + 24px);
+}
+
+.discs-lab h1, .discs-lab h2 { line-height: 1.12; }
+.discs-lab section { margin: 32px 0; }
+.discs-lab main ul, .discs-lab main ol { padding-left: 1.5em; }
+.discs-lab main a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--skin-peak, #d6f4ff);
+}
+.discs-lab main a:focus-visible {
+  outline: 3px solid var(--skin-focus, #d6f4ff);
+}
