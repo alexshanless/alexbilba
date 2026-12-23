@@ -33,16 +33,18 @@ export interface DriveStats {
   fov: number;
 }
 
+// Cobalt skin from SPEC.md: background #1222d6, lit slabs #7f9bff, peak #d6f4ff.
+// The other surfaces are shades of the background so the scene stays flat.
 const COLORS = {
-  sky: new Color('#2a2c31'),
-  ground: new Color('#33363c'),
-  road: new Color('#43464d'),
-  dash: new Color('#8a8e97'),
-  unlit: new Color('#3d4048'),
-  lit: new Color('#1f4dff'),
-  peak: new Color('#e4e7ec'),
-  car: new Color('#c9ccd2'),
-  stop: new Color('#5a5e67'),
+  sky: new Color('#1222d6'),
+  ground: new Color('#0f1dbd'),
+  road: new Color('#0a1590'),
+  dash: new Color('#7f9bff'),
+  unlit: new Color('#2335e2'),
+  lit: new Color('#7f9bff'),
+  peak: new Color('#d6f4ff'),
+  car: new Color('#eef3ff'),
+  stop: new Color('#3447ea'),
 };
 
 const BASE_FOV = 50;
@@ -85,7 +87,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
 
   const scene = new Scene();
   scene.fog = new Fog(COLORS.sky, initial.fogNear, initial.fogFar);
-  scene.add(new HemisphereLight('#ffffff', '#3a3d44', 1.6));
+  scene.add(new HemisphereLight('#ffffff', '#1222d6', 1.4));
   scene.add(new AmbientLight('#ffffff', 0.4));
   const sun = new DirectionalLight('#ffffff', 1.4);
   sun.position.set(-30, 60, 20);
@@ -94,6 +96,8 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
   const camera = new PerspectiveCamera(BASE_FOV, 1, 0.5, 1200);
 
   let params = { ...initial };
+  /** Portrait screens see a narrow slice beside the road: pull the city in. */
+  let compact = false;
   let width = 1;
   let height = 1;
   /** Where the car should sit on screen, as fractions of the canvas. */
@@ -144,10 +148,11 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
       // Ahead of the parked car so it is in view, not beside the camera.
       const z = -i * params.stopSpacing - STOP_AHEAD;
       const box = new Mesh(new BoxGeometry(5, 5, 5), new MeshLambertMaterial({ color: COLORS.stop }));
-      box.position.set(ROAD_HALF + 6, 2.5, z);
+      const x = compact ? ROAD_HALF + 3 : ROAD_HALF + 6;
+      box.position.set(x, 2.5, z);
       level.add(box);
       const sprite = labelSprite(`${i + 1}  ${label}`);
-      sprite.position.set(ROAD_HALF + 6, 7.4, z);
+      sprite.position.set(x, 7.4, z);
       level.add(sprite);
     });
 
@@ -171,7 +176,8 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
       const z = LEAD_IN - along * length - random() * 6;
       const w = 3 + random() * 4;
       const d = 3 + random() * 4;
-      const x = side * (ROAD_HALF + 14 + random() * 40 + w / 2);
+      const spread = compact ? ROAD_HALF + 4 + random() * 12 : ROAD_HALF + 14 + random() * 40;
+      const x = side * (spread + w / 2);
       const n = 6 + Math.floor(random() * (MAX_SLABS - 6 + 1));
       placements.push({ x, z, w, d });
       slabs.push(n);
@@ -202,9 +208,9 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
     c.width = 512;
     c.height = 128;
     const g = c.getContext('2d')!;
-    g.fillStyle = '#e4e7ec';
+    g.fillStyle = '#d6f4ff';
     g.fillRect(0, 0, 512, 128);
-    g.fillStyle = '#16181d';
+    g.fillStyle = '#1222d6';
     g.font = '600 56px system-ui, sans-serif';
     g.textBaseline = 'middle';
     g.fillText(text, 28, 66);
@@ -254,6 +260,12 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
   function setCarScreen(x: number, y: number) {
     carScreen.x = x;
     carScreen.y = y;
+  }
+
+  function setCompact(on: boolean) {
+    if (on === compact) return;
+    compact = on;
+    buildLevel();
   }
 
   function setReducedMotion(on: boolean) {
@@ -365,7 +377,7 @@ export function createDrive(canvas: HTMLCanvasElement, stopLabels: string[], ini
 
   buildLevel();
   return {
-    setTarget, setParams, setCarScreen, setReducedMotion, resize, render, stats, dispose,
+    setTarget, setParams, setCarScreen, setCompact, setReducedMotion, resize, render, stats, dispose,
     /** For lab measurements only: read pixels right after render. */
     gl: () => renderer.getContext(),
   };

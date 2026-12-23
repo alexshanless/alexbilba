@@ -1,0 +1,365 @@
+import './lab.css';
+import { site } from '../../content/site';
+import { createBandNormalizer, createPulse, type PulseDriver } from '../../pulse/pulse';
+import { FakeClock } from '../../pulse/fakeClock';
+import { createDrive, type Drive } from '../../world/drive';
+import { ScrollMotion } from './motion';
+import { buildLayout, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
+import { renderSections } from './sections';
+import { loadParams, mountTuning } from './tuning';
+
+// The grey-box drive, mounted into the current page so the hallway can hand
+// over to it without a page load.
+
+const TEMPLATE = `
+  <canvas id="world" aria-hidden="true"></canvas>
+  <div id="wash" aria-hidden="true"></div>
+  <main id="stage"></main>
+  <button id="next" type="button" class="next" inert></button>
+  <div id="spacer" aria-hidden="true"></div>
+  <nav id="stops" aria-label="Stops"></nav>
+  <p id="hud" aria-live="off"></p>
+  <button id="tune-toggle" type="button" aria-expanded="false" aria-controls="tune">Tune</button>
+  <form id="tune" hidden aria-label="Tuning"></form>
+  <div id="probe-svh" class="probe" aria-hidden="true"></div>
+  <div id="probe-lvh" class="probe" aria-hidden="true"></div>`;
+
+export interface MountOptions {
+  /** Writes the shared beat state each frame. Defaults to a fake 118 BPM clock. */
+  driver?: PulseDriver & { frozenBeat?: number | null };
+  /** Extra per-frame work, such as tying the sound to the road. */
+  onFrame?: (state: { road: number; reduced: boolean }) => void;
+  /** Extra controls for the bar beside the stops, such as volume and mute. */
+  controls?: HTMLElement[];
+  /** Called when the tab hides or shows, after rendering stops or starts. */
+  onVisibility?: (visible: boolean) => void;
+}
+
+export function mountDrive(options: MountOptions = {}) {
+  document.body.insertAdjacentHTML('beforeend', TEMPLATE);
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  const canvas = $<HTMLCanvasElement>('world');
+  const wash = $<HTMLElement>('wash');
+  const stage = $<HTMLElement>('stage');
+  const next = $<HTMLButtonElement>('next');
+  const spacer = $<HTMLElement>('spacer');
+  const stops = $<HTMLElement>('stops');
+  const hud = $<HTMLElement>('hud');
+  const tuneToggle = $<HTMLButtonElement>('tune-toggle');
+  const tunePanel = $<HTMLFormElement>('tune');
+  const probeSmall = $<HTMLElement>('probe-svh');
+  const probeLarge = $<HTMLElement>('probe-lvh');
+
+  const sections = renderSections(stage, site);
+  const ids = site.sections.map((section) => section.id);
+  const labels = site.sections.map((section) => section.track);
+  const params = loadParams();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const narrow = matchMedia('(max-width: 899px)');
+  const coarse = matchMedia('(pointer: coarse)');
+
+  const pulse = createPulse(118);
+  const fake = new FakeClock();
+  const driver = options.driver ?? fake;
+  const normalizeBands = createBandNormalizer();
+  // A still frame for reduced motion: the same beat the prototype freezes on.
+  const STILL_BEAT = 17.4;
+  /** How far text drifts while it fades, px. None with reduced motion. */
+  const DRIFT_PX = 36;
+
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+  let drive: Drive | null = null;
+  try {
+    drive = createDrive(canvas, labels, params);
+  } catch (error) {
+    console.error(error);
+    document.documentElement.classList.add('no-webgl');
+  }
+
+  // ---- the stop 1 to 6 control, plus any extra controls ----
+  const stopButtons = labels.map((label, i) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: String(i + 1) });
+    button.setAttribute('aria-label', `Stop ${i + 1}: ${label}`);
+    button.addEventListener('click', () => motion.goTo(i));
+    return button;
+  });
+  stops.append(...stopButtons, ...(options.controls ?? []));
+  stage.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-to]');
+    if (button) motion.goTo(ids.indexOf(button.dataset.to as (typeof ids)[number]));
+  });
+
+  // ---- layout: text stage, scroll length, car position on screen ----
+  let layout: RoadLayout = buildLayout(sections.map(() => 0), 1);
+  let measured = false;
+  let padTop = 0;
+  let available = 1;
+  let heights: number[] = sections.map(() => 0);
+
+  function measure() {
+    const road = measured ? scrollToRoad(layout, scrollY) : 0;
+    const small = probeSmall.getBoundingClientRect().height;
+    const large = probeLarge.getBoundingClientRect().height;
+    const style = getComputedStyle(stage);
+    padTop = parseFloat(style.paddingTop);
+    available = Math.max(1, stage.clientHeight - padTop - parseFloat(style.paddingBottom));
+    heights = sections.map((section) => section.offsetHeight);
+    layout = buildLayout(heights.map((h) => Math.max(0, Math.ceil(h - available))), (params.roadLength / 100) * small);
+    // Enough page to reach the last stop whether or not the address bar is showing.
+    spacer.style.height = `${Math.ceil(layout.ends[layout.ends.length - 1] + large + 1)}px`;
+
+    // Phone: the car shows only between stops, when the text has cleared, so
+    // it can sit in the middle of the screen above the stop control.
+    drive?.setCompact(narrow.matches);
+    if (narrow.matches) {
+      const bottom = stops.getBoundingClientRect().top;
+      drive?.setCarScreen(0.5, (bottom * 0.62) / Math.max(1, canvas.clientHeight));
+    } else {
+      drive?.setCarScreen(0.7, 0.64);
+    }
+
+    if (measured) window.scrollTo(0, roadToScroll(layout, road));
+    measured = true;
+  }
+
+  let canvasW = 0;
+  let canvasH = 0;
+  function syncCanvas() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (w === canvasW && h === canvasH) return;
+    canvasW = w;
+    canvasH = h;
+    drive?.resize(w, h);
+  }
+
+  // On touch devices a height-only resize is the address bar showing or hiding.
+  // The canvas is 100lvh and the layout uses svh, so neither needs to change:
+  // ignoring it keeps the scene from jumping.
+  let lastW = innerWidth;
+  let lastH = innerHeight;
+  addEventListener('resize', () => {
+    const addressBar = coarse.matches && innerWidth === lastW && Math.abs(innerHeight - lastH) < lastH * 0.3;
+    syncCanvas();
+    if (addressBar) return;
+    lastW = innerWidth;
+    lastH = innerHeight;
+    measure();
+  });
+  new ResizeObserver(() => measure()).observe(stage);
+  sections.forEach((section) => new ResizeObserver(() => measure()).observe(section));
+  document.fonts?.ready.then(() => measure());
+
+  const motion = new ScrollMotion({
+    layout: () => layout,
+    settleDistancePx: () => (params.settleDistance / 100) * probeSmall.getBoundingClientRect().height,
+    settleTime: () => params.settleTime,
+    reduced: () => reduced.matches,
+  });
+
+  // ---- settings ----
+  function applyParams() {
+    drive?.setParams(params);
+    measure();
+  }
+
+  function applyMotion() {
+    fake.frozenBeat = reduced.matches ? STILL_BEAT : null;
+    if ('frozenBeat' in driver) driver.frozenBeat = reduced.matches ? STILL_BEAT : null;
+    drive?.setReducedMotion(reduced.matches);
+  }
+
+  mountTuning(tunePanel, params, applyParams);
+  tuneToggle.addEventListener('click', () => {
+    const open = tunePanel.hidden;
+    tunePanel.hidden = !open;
+    tuneToggle.setAttribute('aria-expanded', String(open));
+  });
+  reduced.addEventListener('change', applyMotion);
+  narrow.addEventListener('change', () => measure());
+
+  syncCanvas();
+  applyParams();
+  applyMotion();
+  window.scrollTo(0, 0);
+
+  // ---- "Next" label: mid-road is never blank ----
+  let direction = 1;
+  let lastRoad = 0;
+  let nextStop = -1;
+  next.addEventListener('click', () => {
+    if (nextStop >= 0) motion.goTo(nextStop);
+  });
+
+  function applyNext(road: number, textShown: number) {
+    if (Math.abs(road - lastRoad) > 1e-4) direction = Math.sign(road - lastRoad);
+    lastRoad = road;
+    const last = labels.length - 1;
+    const target = motion.jumpTarget ?? Math.min(last, Math.max(0, direction > 0 ? Math.ceil(road - 1e-3) : Math.floor(road + 1e-3)));
+    if (target !== nextStop) {
+      nextStop = target;
+      next.textContent = `Next: ${labels[target]}`;
+    }
+    const opacity = Math.max(0, 1 - textShown * 2);
+    next.style.opacity = String(opacity);
+    next.style.visibility = opacity > 0 ? 'visible' : 'hidden';
+    const usable = opacity > 0.5;
+    if (next.inert === usable) next.inert = !usable;
+  }
+
+  // ---- text: one section shows at a time; the rest are hidden and inert ----
+  let shownStop = -1;
+  function applyStage(y: number, road: number) {
+    const jumping = motion.jumpTarget;
+    const phone = narrow.matches;
+    let shown = 0;
+    sections.forEach((section, i) => {
+      const view = sectionView(layout, i, y);
+      // On a stop jump, the stops passed on the way keep their text hidden.
+      const passing = jumping !== null && i !== jumping && i !== motion.jumpFrom && !view.active;
+      const level = passing ? 0 : view.opacity;
+      shown = Math.max(shown, level);
+      // Phone: the text clears before the wash behind it does, and comes back
+      // only once the wash is solid again, so text never sits over a visible car.
+      const opacity = phone ? Math.min(1, Math.max(0, (level - 0.5) * 2)) : level;
+      const centre = !phone && heights[i] < available ? (available - heights[i]) / 2 : 0;
+      const drift = reduced.matches ? 0 : view.drift * DRIFT_PX;
+      section.style.transform = `translate3d(0, ${padTop + centre - view.inner + drift}px, 0)`;
+      section.style.opacity = String(opacity);
+      section.style.visibility = opacity > 0 ? 'visible' : 'hidden';
+      if (section.inert === view.active) section.inert = !view.active;
+    });
+    wash.style.opacity = phone ? String(Math.min(1, shown * 2)) : '1';
+    applyNext(road, shown);
+    const stop = Math.round(road);
+    if (stop !== shownStop) {
+      shownStop = stop;
+      stopButtons.forEach((button, i) => button.setAttribute('aria-current', String(i === stop)));
+    }
+  }
+
+  // ---- one loop: motion, clock, world, text, HUD ----
+  let last = performance.now();
+  let hudAt = 0;
+  let running = true;
+  let manual = false;
+  let road = 0;
+
+  function tick(now: number, dt: number) {
+    motion.update(now);
+    const y = scrollY;
+    road = scrollToRoad(layout, y);
+    driver.update(pulse, now / 1000);
+    normalizeBands(pulse, reduced.matches ? 0 : dt);
+    if (drive) {
+      // Reduced motion: no travel, the car jumps to whichever stop is nearer.
+      drive.setTarget(reduced.matches ? Math.round(road) : road);
+      drive.render(pulse, dt);
+    }
+    applyStage(y, road);
+    options.onFrame?.({ road, reduced: reduced.matches });
+  }
+
+  function frame(now: number) {
+    if (!running || manual) return;
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    tick(now, dt);
+
+    if (now - hudAt > 250) {
+      hudAt = now;
+      const s = drive?.stats();
+      hud.textContent = s
+        ? `${s.fps.toFixed(0)} fps · ${s.calls} calls · ${(s.triangles / 1000).toFixed(1)}k tris · DPR ${s.pixelRatio}\n` +
+          `stop ${shownStop + 1} · road ${road.toFixed(2)} · car ${s.position.toFixed(2)} · ${s.speed.toFixed(2)}/s · fov ${s.fov.toFixed(1)} · ${motion.mode} · beat ${pulse.beat.toFixed(1)}${reduced.matches ? ' · reduced' : ''}`
+        : 'WebGL unavailable';
+    }
+  }
+
+  // Stop rendering while the tab is hidden.
+  document.addEventListener('visibilitychange', () => {
+    running = !document.hidden;
+    options.onVisibility?.(running);
+    if (running && !manual) {
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
+  });
+
+  requestAnimationFrame(frame);
+
+  // ---- lab-only hooks for automated checks ----
+  const linear = Array.from({ length: 256 }, (_, v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+
+  /**
+   * Steps the scene at a fixed frame rate without real time passing and returns
+   * the mean relative luminance of each tile of the canvas for every frame.
+   * Road position moves linearly from `from` to `to` over the run.
+   */
+  function sampleLuminance(seconds: number, fps: number, cols: number, rows: number, from: number, to: number) {
+    if (!drive) return [];
+    manual = true;
+    const gl = drive.gl();
+    const w = gl.drawingBufferWidth;
+    const h = gl.drawingBufferHeight;
+    const pixels = new Uint8Array(w * h * 4);
+    const frames: number[][] = [];
+    const start = performance.now();
+    const dt = 1 / fps;
+    const count = Math.round(seconds * fps);
+    for (let f = 0; f < count; f++) {
+      const now = start + f * dt * 1000;
+      fake.update(pulse, now / 1000);
+      normalizeBands(pulse, dt);
+      drive.setTarget(from + (to - from) * (f / Math.max(1, count - 1)));
+      drive.render(pulse, dt);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      const sums = new Float64Array(cols * rows);
+      const counts = new Uint32Array(cols * rows);
+      for (let py = 0; py < h; py += 4) {
+        const ty = Math.min(rows - 1, Math.floor(((h - 1 - py) / h) * rows));
+        for (let px = 0; px < w; px += 4) {
+          const k = (py * w + px) * 4;
+          const lum = 0.2126 * linear[pixels[k]] + 0.7152 * linear[pixels[k + 1]] + 0.0722 * linear[pixels[k + 2]];
+          const tile = ty * cols + Math.min(cols - 1, Math.floor((px / w) * cols));
+          sums[tile] += lum;
+          counts[tile]++;
+        }
+      }
+      frames.push(Array.from(sums, (sum, i) => sum / counts[i]));
+    }
+    manual = false;
+    last = performance.now();
+    requestAnimationFrame(frame);
+    return frames;
+  }
+
+  const lab = {
+    state: () => ({
+      y: scrollY,
+      road,
+      car: drive?.stats().position ?? 0,
+      speed: drive?.stats().speed ?? 0,
+      fov: drive?.stats().fov ?? 0,
+      mode: motion.mode,
+      layout,
+      opacity: sections.map((section) => Number(section.style.opacity)),
+      inert: sections.map((section) => section.inert),
+      wash: Number(wash.style.opacity),
+      next: { text: next.textContent, opacity: Number(next.style.opacity), inert: next.inert },
+      canvas: [canvas.width, canvas.height],
+      beat: pulse.beat,
+    }),
+    goTo: (stop: number) => motion.goTo(stop),
+    sampleLuminance,
+    pulse,
+  };
+  Object.assign(window, { __lab: { ...((window as unknown as { __lab?: object }).__lab ?? {}), ...lab } });
+  return lab;
+}

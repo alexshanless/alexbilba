@@ -21,6 +21,9 @@ export interface RoadLayout {
 /** Share of a road gap over which text fades out after a stop, and in before the next. */
 export const FADE = 0.3;
 
+/** Browsers round scroll positions to device pixels, so a stop is "reached" within this many px. */
+const EPS = 1.5;
+
 // Smootherstep: zero speed and zero acceleration at both ends, so there are no sudden starts.
 export const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
@@ -54,8 +57,9 @@ export function scrollToRoad(layout: RoadLayout, y: number) {
   const { starts, ends, gap } = layout;
   const last = starts.length - 1;
   for (let i = 0; i < last; i++) {
-    if (y <= ends[i]) return i;
-    if (y < starts[i + 1]) return i + ease(clamp01((y - ends[i]) / gap));
+    if (y <= ends[i] + EPS) return i;
+    if (y < starts[i + 1] - EPS) return i + ease(clamp01((y - ends[i]) / gap));
+    if (y < starts[i + 1]) return i + 1;
   }
   return last;
 }
@@ -83,7 +87,9 @@ export interface SectionView {
 
 export function sectionView(layout: RoadLayout, i: number, y: number): SectionView {
   const { starts, ends, gap, overflow } = layout;
-  if (y >= starts[i] && y <= ends[i]) return { opacity: 1, drift: 0, inner: y - starts[i], active: true };
+  if (y >= starts[i] - EPS && y <= ends[i] + EPS) {
+    return { opacity: 1, drift: 0, inner: Math.min(overflow[i], Math.max(0, y - starts[i])), active: true };
+  }
   if (y > ends[i]) {
     const t = clamp01((y - ends[i]) / (gap * FADE));
     return { opacity: 1 - t, drift: -t, inner: overflow[i], active: false };
@@ -99,7 +105,8 @@ export function nearestBoundary(layout: RoadLayout, y: number): { y: number; dis
     if (y >= ends[i] && y <= starts[i + 1]) {
       const back = y - ends[i];
       const ahead = starts[i + 1] - y;
-      return back <= ahead ? { y: ends[i], distance: back } : { y: starts[i + 1], distance: ahead };
+      const near = back <= ahead ? { y: ends[i], distance: back } : { y: starts[i + 1], distance: ahead };
+      return near.distance <= EPS ? { ...near, distance: 0 } : near;
     }
   }
   return null;

@@ -19,7 +19,7 @@ export const DEFAULTS: LabParams = {
   fogNear: 50,
   fogFar: 320,
   speedWiden: 8,
-  roadLength: 120,
+  roadLength: 80,
   settleDistance: 25,
   settleTime: 0.5,
 };
@@ -39,10 +39,12 @@ const RANGES: { key: keyof LabParams; label: string; min: number; max: number; s
   { key: 'fogFar', label: 'Fog far', min: 20, max: 800, step: 1 },
 ];
 
-// New key: values saved by the first grey box no longer apply.
-const STORAGE_KEY = 'lab-drive-params-v2';
+// Bump the key when defaults change so old saved values do not hide them.
+const STORAGE_KEY = 'lab-drive-params-v3';
 try {
-  localStorage.removeItem('lab-drive-params');
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith('lab-drive-params') && key !== STORAGE_KEY) localStorage.removeItem(key);
+  }
 } catch {
   // Storage blocked: nothing to clear.
 }
