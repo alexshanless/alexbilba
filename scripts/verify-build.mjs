@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { createServer } from 'vite';
 import { getCanonicalUrl, getPageHead, PAGES, SITE_ORIGIN } from '../src/siteMetadata.js';
 
 const routes = Object.keys(PAGES);
@@ -91,6 +92,79 @@ for (const route of routes) {
   assert(themeScript, 'Missing initial theme script');
   const digest = createHash('sha256').update(themeScript).digest('base64');
   assert(hostConfig.includes("'sha256-" + digest + "'"), 'Theme script must be permitted by the hosting CSP hash');
+}
+
+async function verifyStaticPayload(route, html, limit) {
+  const visited = new Set();
+  let bytes = Buffer.byteLength(html);
+  // Library markers, not words: page copy may say "three years".
+  const forbidden = /three\.module|three\.core|from\s*["']three["']|WebGLRenderer|AudioContext|react-dom|react[./-](?:production|development|jsx|min)|\/assets\/index-[^"']+\.js/i;
+
+  async function asset(reference, base) {
+    if (reference.startsWith('#') || reference.startsWith('data:')) return;
+    const url = new URL(reference, base);
+    assert.equal(url.origin, SITE_ORIGIN, 'Unexpected external asset: ' + url.href);
+    if (visited.has(url.pathname)) return;
+    visited.add(url.pathname);
+    const data = await readFile('dist' + url.pathname);
+    bytes += data.length;
+    const source = data.toString();
+    assert.doesNotMatch(url.pathname + '\n' + source, forbidden);
+    if (url.pathname.endsWith('.css')) await cssAssets(source, url);
+    if (url.pathname.endsWith('.js')) {
+      // Page scripts are standalone. New module imports would also need measuring.
+      assert.doesNotMatch(source, /\bimport\s*[(\s"'{}*]/);
+    }
+  }
+
+  async function cssAssets(css, base) {
+    for (const [, ref] of css.matchAll(/(?:url\(\s*|@import\s+(?=["']))["']?([^"'\s)]+)/gi)) {
+      await asset(ref, base);
+    }
+  }
+
+  const base = getCanonicalUrl(route);
+  assert.doesNotMatch(html, forbidden);
+  assert.doesNotMatch(html, /<(?:audio|video|iframe|object|embed)\b|<script\b(?![^>]*\bsrc=)/i);
+  for (const [tag] of html.matchAll(/<(?:script|link|img|source|image|use)\b[^>]*>/gi)) {
+    if (/\brel=["']canonical["']/i.test(tag)) continue;
+    for (const [, ref] of tag.matchAll(/\b(?:src|href)=["']([^"']+)["']/gi)) await asset(ref, base);
+    for (const [, list] of tag.matchAll(/\bsrcset=["']([^"']+)["']/gi)) {
+      for (const candidate of list.split(',')) await asset(candidate.trim().split(/\s+/)[0], base);
+    }
+  }
+  await cssAssets(html, base);
+  assert(bytes < limit, route + ' exceeded its byte limit: ' + bytes);
+  console.log(route + ' loads ' + bytes + ' bytes.');
+}
+
+const server = await createServer({
+  server: { middlewareMode: true, hmr: false, watch: null, ws: false },
+  optimizeDeps: { noDiscovery: true },
+});
+try {
+  const { site, sectionIds } = await server.ssrLoadModule('/src/content/site.ts');
+  const { staticPages } = await server.ssrLoadModule('/src/pages/static-entry.ts');
+  const { renderSimplePage } = await server.ssrLoadModule('/src/pages/simple/render.ts');
+  const { renderCleanPage } = await server.ssrLoadModule('/src/pages/clean/render.ts');
+  const options = { roleHistory: true, origin: SITE_ORIGIN };
+  const withHistory = renderSimplePage(options);
+  const clean = renderCleanPage(options);
+  for (const [route, meta] of Object.entries(staticPages)) {
+    const html = await readFile('dist' + route + '/index.html', 'utf8');
+    assert(html.includes('<title>' + meta.title + '</title>'));
+    assert(html.includes('<meta name="description" content="' + meta.description + '">'));
+    assert(html.includes('<link rel="canonical" href="' + getCanonicalUrl(route) + '">'));
+    assert.deepEqual([...html.matchAll(/<section id="([^"]+)"/g)].map(m => m[1]), sectionIds);
+    for (const role of site.roles) {
+      assert(!html.includes(role.title) && !clean.includes(role.title));
+      for (const field of Object.values(role)) assert(withHistory.includes(field));
+    }
+    await verifyStaticPayload(route, html, route === '/simple' ? 50_000 : 200_000);
+    routes.push(route);
+  }
+} finally {
+  await server.close();
 }
 
 const missing = await readFile('dist/404.html', 'utf8');
