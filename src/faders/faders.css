@@ -1,0 +1,58 @@
+.fader-bank {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 32rem;
+  color: var(--skin-text, #fff);
+}
+
+.fader-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 2px;
+  gap: 4px;
+  border: 1px solid var(--skin-line, #7f9bff);
+  border-radius: 4px;
+  background: var(--skin-surface, #07106e);
+  font: 600 14px/1.3 system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.fader-strip input {
+  box-sizing: border-box;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 44px;
+  height: 140px;
+  margin: 0;
+  accent-color: var(--skin-peak, #d6f4ff);
+  cursor: ns-resize;
+}
+
+.fader-strip small { font-size: 12px; font-weight: 400; }
+.fader-strip span { font-variant-numeric: tabular-nums; }
+
+.fader-bank button {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--skin-line, #7f9bff);
+  border-radius: 4px;
+  background: var(--skin-surface, #07106e);
+  color: var(--skin-text, #fff);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fader-bank :focus-visible {
+  outline: 3px solid var(--skin-focus, #d6f4ff);
+  outline-offset: -3px;
+}
+
+@media (max-width: 899px) {
+  .fader-strip input { height: 112px; }
+}
