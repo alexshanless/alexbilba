@@ -5,6 +5,8 @@ import { createPulse } from '../pulse/pulse';
 import { applySkinCss, getSkin, loadSkinId, saveSkinId, SKIN_IDS, type SkinId } from '../skins';
 import { createPadKit, createScratchDeck, mountJogWheel, mountPadPanel } from '../toys';
 import type { PadKit, ScratchDeck } from '../toys/types';
+import { mountDiscShelf } from '../discs';
+import { mountFaderBank } from '../faders';
 import { mountClub } from './mount';
 
 /** How hard each pad shakes the scene: kick, snare, clap, hat, tom, zap, horn, cowbell. */
@@ -45,6 +47,35 @@ export function mountParty(party: Party) {
       lab?.world?.setSkin(getSkin(id).world);
     },
   });
+  // ---- project discs and Stack faders: the sound, the LED wall and the display ----
+  const projects = site.sections.flatMap((section) => (section.id === 'projects' ? section.projects : []));
+  const groups = site.sections.flatMap((section) => (section.id === 'stack' ? section.groups : []));
+  let disc: number | null = null;
+  const faders = groups.map(() => 1);
+  /** Re-record the scratch loop once things settle: never mid-scratch (the deck waits for release). */
+  let rerecordTimer: ReturnType<typeof setTimeout> | undefined;
+  function rerecordSoon(delay = 600) {
+    clearTimeout(rerecordTimer);
+    rerecordTimer = setTimeout(() => deck?.rerecord(), delay);
+  }
+  function applySound() {
+    const engine = party.engine;
+    if (!engine) return;
+    engine.setVariant(disc === null ? null : projects[disc].sound);
+    groups.forEach((group, i) => engine.setTrim(group.stems, faders[i]));
+  }
+  function applyShow() {
+    lab?.world?.setShow({ disc: disc === null ? null : { index: disc, label: projects[disc].name }, faders });
+    bar.setDisc(disc === null ? null : projects[disc].name);
+  }
+  function setDisc(id: string | null) {
+    const index = id === null ? -1 : projects.findIndex((project) => project.id === id);
+    disc = index < 0 ? null : index;
+    applySound();
+    applyShow();
+    rerecordSoon();
+  }
+
   mountJogWheel(bar.slots.jog, () => deck);
   mountPadPanel(bar.slots.pads, () => kit);
 
@@ -62,16 +93,29 @@ export function mountParty(party: Party) {
       console.error('Scratch deck unavailable', error);
     }
   }
+  let soundApplied = false;
   party.onChange(() => {
     bar.setSound(party.soundState());
     bar.setVolume(party.volume);
+    // Discs and faders set before sound started take effect when it does.
+    if (party.engine && !soundApplied) {
+      soundApplied = true;
+      applySound();
+    }
     void buildToys();
   });
 
   lab = mountClub({
     driver: party.driver,
     pulse,
-    bar,
+    bar: {
+      element: bar.element,
+      setStop(stop) {
+        bar.setStop(stop);
+        // The mix changes with the stop: record the loop again once it has settled.
+        rerecordSoon(900);
+      },
+    },
     scratch: () => deck?.offsetBeats ?? 0,
     onFrame: (state) => {
       road = state.road;
@@ -82,8 +126,26 @@ export function mountParty(party: Party) {
     hudExtra: () => party.status(),
   });
   lab.world?.setSkin(getSkin(skin).world);
+  const discHost = document.querySelector<HTMLElement>('#projects .disc-host');
+  const shelf = discHost ? mountDiscShelf(discHost, { projects, slot: bar.slots.disc, onChange: setDisc }) : null;
+  const faderHost = document.querySelector<HTMLElement>('#stack .fader-host');
+  const bank = faderHost ? mountFaderBank(faderHost, {
+    groups,
+    values: faders,
+    onChange(index, value) {
+      faders[index] = value;
+      party.engine?.setTrim(groups[index].stems, value);
+      applyShow();
+      rerecordSoon();
+    },
+  }) : null;
+  applyShow();
+  if (party.engine) {
+    soundApplied = true;
+    applySound();
+  }
   void buildToys();
   const hooks = (window as unknown as { __lab?: object }).__lab;
-  if (hooks) Object.assign(hooks, { party, bar, toys: () => ({ deck, kit }) });
+  if (hooks) Object.assign(hooks, { party, bar, shelf, faders: bank, toys: () => ({ deck, kit }) });
   return lab;
 }

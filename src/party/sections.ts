@@ -26,14 +26,22 @@ function body(section: Section): Node[] {
           el('a', { className: i ? 'btn alt' : 'btn', href: link.href }, link.label))),
       ];
     case 'projects':
-      return [el('ul', { className: 'projects' }, ...section.projects.map((project) =>
+      return [
+        el('ul', { className: 'projects' }, ...section.projects.map((project) =>
         el('li', {}, el('a', { href: project.href },
           el('span', { className: 'year' }, String(project.year)),
           el('b', {}, project.name),
-          el('span', { className: 'summary' }, project.summary)))))];
+          el('span', { className: 'summary' }, project.summary))))),
+        // The project discs mount here (src/discs). The list above stays readable without them.
+        el('div', { className: 'disc-host' }),
+      ];
     case 'stack':
-      return [el('div', { className: 'grid' }, ...section.groups.map((group) =>
-        el('div', {}, el('h3', {}, group.name), el('p', {}, group.tools.join(', ')))))];
+      return [
+        el('div', { className: 'grid' }, ...section.groups.map((group) =>
+          el('div', {}, el('h3', {}, group.name), el('p', {}, group.tools.join(', '))))),
+        // The mixer faders mount here (src/faders).
+        el('div', { className: 'fader-host' }),
+      ];
     case 'approach':
       return [el('ol', { className: 'grid' }, ...section.steps.map((step) =>
         el('li', {}, el('h3', {}, step.name), el('p', {}, step.summary))))];

@@ -1,10 +1,11 @@
+@import '../fonts/fonts.css';
 /* The name and tagline sit above the dark, dimly lit (6.0:1 at their dimmest
    on the unlit wall), and brighten when the flashlight reaches them. */
 /* The prototype's hallway, simple art: oxblood walls, two doors, a dead bulb and a flashlight. */
 :root { --wall: #7c1d22; --wall2: #4f0f15; --cobalt: #1222d6; --ice: #bff0ff; --red: #ff4a1f; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: #0b0406; }
-body { font: 400 17px/1.55 Saira, "Segoe UI", system-ui, sans-serif; }
+body { font: 400 17px/1.55 Saira, "Segoe UI", system-ui, sans-serif; font-stretch: 112%; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
 h1, p { margin: 0; }
 :focus-visible { outline: 3px solid var(--ice); outline-offset: 4px; }
@@ -50,8 +51,6 @@ h1, p { margin: 0; }
 #skip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; }
 #readout { position: absolute; z-index: 5; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 3px 8px; background: #000c; color: #fff; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
 
-#devmode { position: absolute; z-index: 5; left: 8px; top: 10px; display: flex; gap: 6px; align-items: center; padding: 4px 8px; background: #000c; color: #fff; font: 12px/1.4 ui-monospace, monospace; cursor: auto; }
-#devmode select { font: inherit; min-height: 32px; cursor: pointer; }
 #hall.go #devmode { display: none; }
 #hall.go #dark, #hall.flick #dark { opacity: 0; }
 #hall.go #leak, #hall.go #switchBox, #hall.go #skip { display: none; }

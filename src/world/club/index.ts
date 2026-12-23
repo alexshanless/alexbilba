@@ -48,7 +48,8 @@ const VIEWS: ClubView[] = [
   { position: new Vector3(0, 4.6, -2.5), focus: new Vector3(0, LED_Y, LED_Z) },
   { position: new Vector3(-8.5, 2.3, -9.5), focus: new Vector3(1.5, 3.6, -24) },
   { position: new Vector3(6.5, 3.1, -17.5), focus: new Vector3(-1.5, LED_Y, LED_Z) },
-  { position: new Vector3(-3.6, 2.9, -15.2), focus: new Vector3(-STACK.x + 0.6, 3.1, STACK.z) },
+  // Stack: the fader meters on the wall, the left speaker stack beside them.
+  { position: new Vector3(-5.6, 3.2, -9.2), focus: new Vector3(-1.2, LED_Y - 0.2, LED_Z) },
   { position: new Vector3(2.6, 2.7, -18), focus: new Vector3(0, 1.9, BOOTH.z) },
   { position: new Vector3(0, 2.1, -8.5), focus: new Vector3(0, LED_Y - 0.4, LED_Z) },
 ];

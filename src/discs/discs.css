@@ -47,7 +47,7 @@
   text-align: center;
 }
 
-.disc-shelf [aria-pressed='true'] { border-style: dashed; cursor: default; }
+.disc-shelf [aria-pressed='true'] { border-style: dashed; cursor: pointer; }
 .disc-shelf [aria-pressed='true'] .disc-face { visibility: hidden; }
 
 .disc-copy { position: fixed; z-index: 100; pointer-events: none; }

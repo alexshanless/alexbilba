@@ -40,18 +40,23 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
     const button = buttons.get(id);
     if (!button || id === loaded) return;
     release();
-    clearCopy();
+    // A disc dropped on the slot flies on from where it was let go.
+    const dragged = copy;
+    copy = null;
+    dragged?.getAnimations().forEach(animation => animation.cancel());
     const face = button.firstElementChild as HTMLElement;
     const target = visibleSlot(options.slot);
-    if (target && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const start = face.getBoundingClientRect();
-      if (start.width && start.height) {
-        copy = discCopy(face);
-        const x = target.x + target.width / 2 - start.x - start.width / 2;
-        const y = target.y + target.height / 2 - start.y - start.height / 2;
-        moveCopy(copy, 'translate(' + x + 'px, ' + y + 'px) scale(' + 20 / start.width + ')', 450);
-      }
-    }
+    if (target && !matchMedia('(prefers-reduced-motion: reduce)').matches && face.getBoundingClientRect().width) {
+      copy = dragged ?? discCopy(face);
+      // The copy's left/top/size are the shelf position; transforms are relative to it.
+      const left = parseFloat(copy.style.left);
+      const top = parseFloat(copy.style.top);
+      const width = parseFloat(copy.style.width);
+      const height = parseFloat(copy.style.height);
+      const x = target.x + target.width / 2 - left - width / 2;
+      const y = target.y + target.height / 2 - top - height / 2;
+      moveCopy(copy, 'translate(' + x + 'px, ' + y + 'px) scale(' + 20 / width + ')', 450);
+    } else dragged?.remove();
     if (loaded !== null) buttons.get(loaded)?.setAttribute('aria-pressed', 'false');
     loaded = id;
     button.setAttribute('aria-pressed', 'true');
@@ -89,8 +94,13 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
     element.append(button);
     buttons.set(project.id, button);
 
+    // A toggle: pressing the loaded disc ejects it, as its pressed state says.
     function select() {
-      if (loaded === project.id) return;
+      if (loaded === project.id) {
+        eject();
+        options.onChange(null);
+        return;
+      }
       load(project.id);
       options.onChange(project.id);
     }

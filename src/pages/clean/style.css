@@ -4,7 +4,7 @@
 html { scroll-padding-top: var(--header-height, 4rem); }
 body { margin: 0; background: var(--skin-bg, #1222d6); color: var(--skin-text, #fff); font: 1rem/1.5 Saira, system-ui, sans-serif; font-stretch: 112%; }
 header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; padding: .5rem max(5vw, 16px); background: linear-gradient(var(--skin-line, #7f9bff), var(--skin-peak, #d6f4ff) 12%, var(--skin-line, #7f9bff) 88%, var(--skin-surface, #07106e)); color: var(--skin-text, #fff); }
-header a:first-child, h1, h2, h3 { font-weight: 400; font-stretch: normal; font-family: Michroma, "Arial Black", system-ui, sans-serif; }
+header a:first-child, h1, h2 { font-weight: 400; font-stretch: normal; font-family: Michroma, "Arial Black", system-ui, sans-serif; }
 header a:first-child { margin-right: auto; letter-spacing: -.04em; }
 header a, .links a { padding: 0 1.25rem; background: var(--skin-surface, #07106e); color: var(--skin-text, #fff); font-weight: 600; }
 a { display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; color: inherit; text-underline-offset: .18em; }
@@ -23,7 +23,7 @@ h1, h2 { color: var(--skin-peak, #d6f4ff); font-size: clamp(26px, 3.7vw, 46px); 
 .projects b { font-size: clamp(20px, 2.2vw, 27px); }
 .projects a:hover b, .links a:hover { text-decoration: underline; }
 .groups, .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin: 34px 0; }
-h3 { border-top: 2px solid var(--skin-line, #7f9bff); padding-top: 12px; margin: 0; font-size: 22px; }
+h3 { border-top: 2px solid var(--skin-line, #7f9bff); padding-top: 12px; margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; }
 .groups p, .steps p { margin: .4em 0; }
 .mail { font-size: clamp(20px, 4.4vw, 48px); font-weight: 600; margin-top: 22px; overflow-wrap: anywhere; display: inline-block; }
 .art { display: block; width: min(100%, 440px); margin: 36px 0 12px; }
