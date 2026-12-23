@@ -33,7 +33,7 @@ export function createKnob(onVolume: (value: number) => void) {
   let drag: { id: number; y: number; start: number } | null = null;
   element.onpointerdown = event => {
     if (drag || event.button !== 0) return;
-    element.focus();
+    element.focus({ preventScroll: true });
     element.setPointerCapture(event.pointerId);
     drag = { id: event.pointerId, y: event.clientY, start: percent };
   };
