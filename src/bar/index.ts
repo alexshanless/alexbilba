@@ -44,7 +44,7 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
 
   const sound = button('', options.onSoundButton);
   const playback = group('Playback', 'stereo-playback');
-  playback.append(knob.element, display, sound);
+  sound.className = 'stereo-sound';
 
   const jog = group('Jog wheel', 'stereo-slot');
   const pads = group('Drum pads', 'stereo-slot');
@@ -107,7 +107,7 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
   picker.onkeydown = event => {
     if (event.key === 'Escape' && picker.open) {
       picker.open = false;
-      summary.focus();
+      summary.focus({ preventScroll: true });
     }
   };
   // Keyboard: Tab out of the picker closes it. A press on a label moves focus
@@ -118,13 +118,57 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
     if (next && !picker.contains(next)) picker.open = false;
   });
   const listeners = new AbortController();
-  document.addEventListener('pointerdown', event => {
-    if (!picker.contains(event.target as Node)) picker.open = false;
-  }, { signal: listeners.signal });
-
   const controls = group('Deck controls', 'stereo-controls');
-  controls.append(jog, presets, steps, picker, pads);
-  element.append(playback, controls);
+  controls.id = 'stereo-controls-' + pickerCount;
+  const phone = matchMedia('(max-width: 899px)');
+  const more = button('⌃', () => {
+    if (controls.hidden) {
+      controls.hidden = false;
+      more.setAttribute('aria-expanded', 'true');
+      knob.element.focus({ preventScroll: true });
+    } else {
+      closePanel();
+    }
+  });
+  more.className = 'stereo-more';
+  more.setAttribute('aria-label', 'More controls');
+  more.setAttribute('aria-controls', controls.id);
+
+  function closePanel() {
+    picker.open = false;
+    // Closing through the toy's toggle also releases its document hotkeys.
+    pads.querySelector<HTMLButtonElement>('.toy-panel > button[aria-expanded="true"]')?.click();
+    controls.hidden = true;
+    more.setAttribute('aria-expanded', 'false');
+  }
+
+  function layout() {
+    if (phone.matches) {
+      closePanel();
+      controls.replaceChildren(knob.element, picker, jog, pads);
+      playback.replaceChildren(sound, display, steps, more);
+      element.replaceChildren(controls, playback);
+    } else {
+      controls.hidden = false;
+      playback.replaceChildren(knob.element, display, sound);
+      controls.replaceChildren(jog, presets, picker, pads);
+      element.replaceChildren(playback, controls);
+    }
+  }
+  layout();
+  phone.addEventListener('change', layout, { signal: listeners.signal });
+  document.addEventListener('pointerdown', event => {
+    const target = event.target as Node;
+    if (!picker.contains(target)) picker.open = false;
+    if (phone.matches && !controls.hidden && !element.contains(target)) closePanel();
+  }, { signal: listeners.signal });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && phone.matches && !controls.hidden) {
+      event.preventDefault();
+      closePanel();
+      more.focus({ preventScroll: true });
+    }
+  }, { capture: true, signal: listeners.signal });
   host.append(element);
 
   const root = document.documentElement;
@@ -143,7 +187,7 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
     still = false;
   }
   function frame() {
-    if (!ctx || document.hidden || (reduced.matches && still)) return;
+    if (!ctx || document.hidden || phone.matches || (reduced.matches && still)) return;
     still = reduced.matches;
     color ||= getComputedStyle(mini).color;
     ctx.clearRect(0, 0, mini.width, mini.height);

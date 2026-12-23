@@ -4,6 +4,8 @@ import { FakeClock } from '../../pulse/fakeClock';
 import { createBandNormalizer, createPulse } from '../../pulse/pulse';
 import { applySkinCss, getSkin, loadSkinId, saveSkinId, SKIN_IDS } from '../../skins';
 import { checkContrast } from './contrast';
+import { mountPadPanel } from '../../toys/panel';
+import '../../toys/toys.css';
 import './lab.css';
 
 const root = document.documentElement;
@@ -67,6 +69,39 @@ const bar = mountStereoBar(document.body, {
     log('onSoundButton() → ' + sound);
   },
 });
+
+const wheel = document.createElement('div');
+wheel.className = 'toy-wheel';
+const platter = document.createElement('button');
+platter.type = 'button';
+platter.className = 'toy-platter';
+platter.textContent = 'Jog';
+platter.onclick = () => log('Jog');
+wheel.append(platter);
+bar.slots.jog.append(wheel);
+mountPadPanel(bar.slots.pads, () => null);
+
+const toggle = document.querySelector<HTMLButtonElement>('#disc-toggle')!;
+const eject = document.createElement('button');
+eject.type = 'button';
+eject.textContent = 'Eject';
+eject.className = 'lab-eject';
+const discIcon = document.createElement('span');
+discIcon.className = 'lab-disc-icon';
+discIcon.setAttribute('aria-hidden', 'true');
+
+function setLoaded(loaded: boolean) {
+  if (loaded) bar.slots.disc.append(eject, discIcon);
+  else bar.slots.disc.replaceChildren();
+  bar.setDisc(loaded ? 'JNA Group' : null);
+  toggle.setAttribute('aria-pressed', String(loaded));
+}
+toggle.onclick = () => setLoaded(!eject.isConnected);
+eject.onclick = () => {
+  setLoaded(false);
+  bar.element.querySelector<HTMLButtonElement>('.stereo-sound')?.focus({ preventScroll: true });
+};
+Object.assign(window, { __lab: { bar } });
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let last = 0;
