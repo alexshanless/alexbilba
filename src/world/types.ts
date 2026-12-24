@@ -56,6 +56,8 @@ export interface Entrance {
   openClub(): Promise<void>;
   /** Flips the light switch: the bulb comes on, flickers once, dies, and the flashlight comes on. `instant`: no flicker. */
   flip(instant?: boolean): void;
+  /** Nobody has flipped the switch yet: its lamp pulses gently (just brighter with reduced motion). */
+  beckon(on: boolean): void;
   /** Seconds from flip() to the flashlight. */
   readonly flipSeconds: number;
   /** Points the flashlight at a spot on the canvas, in CSS px. */

@@ -97,7 +97,7 @@ try {
   for (const path of PARTY_ROUTES) {
     const html = hallway
       .replace('<html lang="en">', isPreview ? '<html lang="en" data-preview>' : '<html lang="en">')
-      .replace(headMarker, () => routeHead(CLASSIC_HOME ? path : '/'));
+      .replace(headMarker, () => routeHead(path));
     const destination = join(outputDirectory, path === '/' ? '' : path.slice(1), 'index.html');
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, html);
@@ -110,7 +110,8 @@ try {
     const destination = join(outputDirectory, route.slice(1), 'index.html');
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, renderStaticPage(route));
-    routes.push(route);
+    // The sitemap lists canonical pages only: /simple points at /clean.
+    if (staticPages[route].canonical === route) routes.push(route);
   }
 
   const urls = routes.map((path) => `  <url><loc>${escapeHtml(getCanonicalUrl(path))}</loc></url>`);

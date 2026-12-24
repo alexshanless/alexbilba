@@ -28,7 +28,7 @@ export default function MobileMenu({ open, onClose, items }) {
       </div>
       <nav className={styles.overlayNav} aria-label="Mobile site navigation">
         {items.map(([label, href]) => (
-          href.startsWith('#') || href.startsWith('/#') ? (
+          !href.startsWith('/work') ? (
             <a key={href} href={href} onClick={close}>{label}</a>
           ) : (
             <Link key={href} to={href} onClick={close}>{label}</Link>

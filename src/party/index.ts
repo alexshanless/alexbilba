@@ -16,7 +16,7 @@ const PAD_SHOCK = [1, 0.7, 0.7, 0.45, 0.85, 0.8, 0.9, 0.55];
 // The party with sound: the audio clock drives the visuals once sound runs,
 // and the mix follows the scroll. The stereo bar carries the stops, volume,
 // sound button and skins; the jog wheel and pads join it once sound is on.
-// Used by /party (after the hallway) and /lab/club.
+// Used by /party, after the hallway.
 
 export function mountParty(party: Party, existing?: { world: World; canvas: HTMLCanvasElement }) {
   const mixes = site.sections.map((section) => section.mix);

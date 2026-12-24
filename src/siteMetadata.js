@@ -3,10 +3,20 @@ import { PROFESSIONAL_TITLE } from './redesign/portfolioContent.js';
 
 export const SITE_ORIGIN = 'https://alexbilba.com';
 
+/** The share image for the hallway and the pages behind its doors: a frame of the 3D hallway with the name. */
+export const SHARE_IMAGE = '/images/sharing/hallway.png';
+const SHARE_ALT = 'Alex Bilba, Technical Product Manager, over a dark hallway with two doors: Keep it simple and Full on party.';
+
+/** /party serves the hallway too, then the club. Its own title and description; search engines are pointed at /. */
+const PARTY_PAGE = {
+  title: 'Full on party | Alex Bilba',
+  description: 'Alex Bilba’s portfolio as a night in a 3D club: six tracks, one for each section, with a mixer, a light show and the work on the wall.',
+};
+
 const PERSON_ID = SITE_ORIGIN + '/#person';
 const WEBSITE_ID = SITE_ORIGIN + '/#website';
 
-const PERSON = {
+export const PERSON = {
   '@type': 'Person',
   '@id': PERSON_ID,
   name: 'Alex Bilba',
@@ -19,7 +29,7 @@ const PERSON = {
   ],
 };
 
-const WEBSITE = {
+export const WEBSITE = {
   '@type': 'WebSite',
   '@id': WEBSITE_ID,
   url: SITE_ORIGIN + '/',
@@ -32,8 +42,8 @@ export const PAGES = {
   '/': {
     title: 'Alex Bilba | Technical Product Manager',
     description: 'Technical Product Manager with over seven years of experience connecting business requirements, design, and technology to deliver digital products.',
-    image: '/images/sharing/home.png',
-    imageAlt: 'Portrait of Alex Bilba, Technical Product Manager. From business problems to working software.',
+    image: '/images/sharing/hallway.png',
+    imageAlt: SHARE_ALT,
     label: 'Home',
   },
   '/work': {
@@ -130,7 +140,8 @@ export function serializeJsonLd(data) {
 
 export function getPageHead(pathname, preview = false) {
   const path = pathname.replace(/\/+$/, '') || '/';
-  const page = Object.hasOwn(PAGES, path) ? PAGES[path] : undefined;
+  const party = path === '/party' && !CLASSIC_HOME;
+  const page = party ? { ...PAGES['/'], ...PARTY_PAGE } : Object.hasOwn(PAGES, path) ? PAGES[path] : undefined;
   if (!page) {
     return {
       title: 'Page not found | Alex Bilba',
@@ -138,12 +149,12 @@ export function getPageHead(pathname, preview = false) {
     };
   }
 
-  const url = getCanonicalUrl(path);
+  const url = getCanonicalUrl(party ? '/' : path);
   const image = SITE_ORIGIN + page.image;
 
   return {
     title: page.title,
-    structuredData: getStructuredData(path, page, url, image),
+    structuredData: party ? getStructuredData('/', PAGES['/'], url, image) : getStructuredData(path, page, url, image),
     tags: [
       ['meta', { name: 'description', content: page.description }],
       ['meta', { name: 'author', content: PERSON.name }],
@@ -179,9 +190,53 @@ export const CLASSIC_HOME = false;
 /** Routes served by hallway.html: the hallway, and the club behind its party door. */
 export const PARTY_ROUTES = CLASSIC_HOME ? ['/party'] : ['/', '/party'];
 
+/** /clean is the portfolio as a page; /simple is the same words as plain text, so it points search engines at /clean. */
 export function getStaticPages({ person, sections }) {
   return {
-    '/simple': { title: person.name + ' | Portfolio in plain text', description: person.tagline },
-    '/clean': { title: person.name + ' | Technical Product Manager portfolio', description: sections[0].lede },
+    '/simple': {
+      title: person.name + ' | Portfolio in plain text',
+      description: 'The whole portfolio of ' + person.name + ', Technical Product Manager, as plain text: BuildCore, client projects, stack, approach and contact.',
+      canonical: '/clean',
+    },
+    '/clean': { title: person.name + ' | Technical Product Manager portfolio', description: sections[0].lede, canonical: '/clean' },
+  };
+}
+
+/** Head tags and structured data for /clean and /simple. */
+export function getStaticHead(route, page) {
+  const url = getCanonicalUrl(page.canonical);
+  const image = SITE_ORIGIN + SHARE_IMAGE;
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [PERSON, WEBSITE, {
+      '@type': 'ProfilePage',
+      '@id': url + '#page',
+      url,
+      name: page.title,
+      description: page.description,
+      isPartOf: { '@id': WEBSITE_ID },
+      mainEntity: { '@id': PERSON_ID },
+      inLanguage: 'en',
+    }],
+  };
+  return {
+    url,
+    structuredData,
+    tags: [
+      ['meta', { name: 'author', content: PERSON.name }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: page.title }],
+      ['meta', { property: 'og:description', content: page.description }],
+      ['meta', { property: 'og:image', content: image }],
+      ['meta', { property: 'og:image:width', content: '1200' }],
+      ['meta', { property: 'og:image:height', content: '630' }],
+      ['meta', { property: 'og:image:alt', content: SHARE_ALT }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+      ['meta', { name: 'twitter:title', content: page.title }],
+      ['meta', { name: 'twitter:description', content: page.description }],
+      ['meta', { name: 'twitter:image', content: image }],
+      ['meta', { name: 'twitter:image:alt', content: SHARE_ALT }],
+    ],
   };
 }

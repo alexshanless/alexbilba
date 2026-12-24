@@ -64,7 +64,7 @@ const VIEWS: ClubView[] = [
   // Stack: far enough back that all four meters fit right of the text.
   { position: v3(-4.5, 3.4, -5.5), focus: v3(0.5, LED_Y - 0.4, LED_Z) },
   // Approach: from the side, so the whole waveform and its four markers fit beside the text.
-  { position: scaled(8.5, 3.3, -16), focus: v3(0, LED_Y - 0.7, LED_Z) },
+  { position: scaled(8, 3.4, -8.5), focus: v3(2.6, LED_Y - 0.7, LED_Z) },
   { position: scaled(0, 2.1, -8.5), focus: v3(0, LED_Y - 0.6, LED_Z) },
 ];
 

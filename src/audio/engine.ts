@@ -72,6 +72,8 @@ export class AudioEngine implements ToyAudioHost {
   private quietUntil = 0;
   /** After hush(): the hallway no longer moves the sound. */
   private hushed = false;
+  /** The party door is about to open (touch): the hallway level stays where swell() put it. */
+  private swelling = false;
   private started = false;
 
   /**
@@ -243,10 +245,28 @@ export class AudioEngine implements ToyAudioHost {
    * drop, about two thirds as loud. HALL_DOOR keeps the hallway at half (-10 LU).
    */
   setHallway(near: number) {
-    if (this.place !== 'hall' || this.hushed) return;
+    if (this.place !== 'hall' || this.hushed || this.swelling) return;
     const t = this.ctx.currentTime;
     this.room.gain.setTargetAtTime(0.09 + near * near * HALL_DOOR, t, 0.08);
     this.wall.frequency.setTargetAtTime(230 + near * 230, t, 0.08);
+  }
+
+  /**
+   * The party door on touch: the bass behind it swells over `seconds`, the
+   * wall opening a little, before drop() opens it for real.
+   */
+  swell(seconds = 0.5) {
+    if (this.place !== 'hall' || this.hushed) return;
+    this.swelling = true;
+    const t = this.ctx.currentTime;
+    const f = this.wall.frequency;
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(Math.max(f.value, 200), t);
+    f.exponentialRampToValueAtTime(620, t + seconds);
+    const g = this.room.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0.09 + HALL_DOOR * 1.15, t + seconds);
   }
 
   /**

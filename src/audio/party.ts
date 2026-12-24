@@ -6,8 +6,7 @@ import { preferPlayback } from './session';
 import { SynthSource } from './synthSource';
 
 // Glue between the sound and a page: unlocking, the mute and volume controls,
-// pause on hide, and the audio clock for the visuals. Used by /lab/hallway and,
-// with a "Sound on" button, by /lab/drive.
+// pause on hide, and the audio clock for the visuals. Used by the hallway and /party.
 
 const STORE = 'lab-sound-v1';
 

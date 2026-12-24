@@ -28,7 +28,10 @@ const TORCH_CD = 95;
 const SPILL_CD = 5;
 /** The light switch, between the doors, and the small lamp above it. */
 const SWITCH_AT = new Vector3(0, 1.22, 0);
-const LAMP_AT = new Vector3(0, 1.56, 0);
+const LAMP_AT = new Vector3(0, 1.6, 0);
+const SWITCH_SCALE = 2;
+/** The lamp over the switch: its steady light, and how much it swells when it beckons. */
+const LAMP_CD = 0.5;
 const LAMP = new Color('#ffc27a');
 /** The bulb's warm light at full power, candela. */
 const BULB_CD = 9;
@@ -41,7 +44,7 @@ const CALM = { light: new Color('#fffaf2'), dark: new Color('#4a4d57') };
 
 export function hallCamera(phone: boolean) {
   return phone
-    ? { position: new Vector3(0, 1.5, 7.2), focus: new Vector3(0, 1.05, 0) }
+    ? { position: new Vector3(0, 1.42, 5.4), focus: new Vector3(0, 1.5, 0) }
     : { position: new Vector3(-0.25, 1.62, 4.6), focus: new Vector3(0.05, 1.42, 0) };
 }
 
@@ -230,6 +233,8 @@ export function createHall() {
   const metal = new MeshStandardMaterial({ color: new Color('#8d8a84'), roughness: 0.35, metalness: 1 });
   const switchGroup = new Group();
   switchGroup.position.copy(SWITCH_AT);
+  // Twice life size: it is the one thing to find in the dark, and it reads as a switch at a glance.
+  switchGroup.scale.setScalar(SWITCH_SCALE);
   const plate = new Mesh(new BoxGeometry(0.086, 0.13, 0.012), plastic);
   plate.position.z = 0.006;
   const toggle = new Group();
@@ -247,9 +252,11 @@ export function createHall() {
   // A small caged wall lamp above it, always on: the switch is the one thing you can find in the dark.
   const lampGroup = new Group();
   lampGroup.position.copy(LAMP_AT);
+  lampGroup.scale.setScalar(1.4);
   const lampBase = new Mesh(new CylinderGeometry(0.045, 0.045, 0.02, 20).rotateX(Math.PI / 2), metal);
   lampBase.position.z = 0.01;
-  const lampGlass = new Mesh(new SphereGeometry(0.036, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: LAMP.clone().multiplyScalar(0.9) }));
+  const lampGlassMaterial = new MeshBasicMaterial({ color: LAMP.clone().multiplyScalar(0.9) });
+  const lampGlass = new Mesh(new SphereGeometry(0.036, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), lampGlassMaterial);
   lampGlass.position.z = 0.02;
   lampGroup.add(lampBase, lampGlass);
   for (let i = 0; i < 4; i++) {
@@ -258,8 +265,8 @@ export function createHall() {
     wire.position.set(Math.cos(a) * 0.038, Math.sin(a) * 0.038, 0.035);
     lampGroup.add(wire);
   }
-  const lamp = new PointLight(LAMP, 0.16, 2.6, 2);
-  lamp.position.set(LAMP_AT.x, LAMP_AT.y - 0.02, 0.12);
+  const lamp = new PointLight(LAMP, LAMP_CD, 2.6, 2);
+  lamp.position.set(LAMP_AT.x, LAMP_AT.y - 0.04, 0.16);
   group.add(switchGroup, lampGroup, lamp);
 
   // ---- the bulb: comes on with the switch, flickers once, dies ----
@@ -363,6 +370,9 @@ export function createHall() {
   /** Seconds since the switch was flipped; -1 before. */
   let flipped = -1;
   let toggleAngle = 0.42;
+  /** Seconds the lamp has been beckoning (no one has flipped the switch yet); -1 when it is not. */
+  let beckon = -1;
+  let beckonSteady = false;
   /** The simple door: 0 shut, 1 open; and the calm light's mode. */
   let calmOpen = 0;
   let calmLever = 0;
@@ -399,6 +409,11 @@ export function createHall() {
       if (flipped >= 0) return;
       flipped = reduced ? FLIP_SECONDS : 0;
     },
+    /** Nobody has found the switch yet: its lamp swells and settles, slowly. `steady`: just brighter (reduced motion). */
+    beckon(on: boolean, steady = false) {
+      beckon = on ? Math.max(0, beckon) : -1;
+      beckonSteady = steady;
+    },
     get flipped() {
       return flipped >= 0;
     },
@@ -413,7 +428,7 @@ export function createHall() {
       }
     },
     /** The switch plate's corners in group space, for the button over it. */
-    switchCorners: [new Vector3(SWITCH_AT.x - 0.06, SWITCH_AT.y - 0.09, 0.02), new Vector3(SWITCH_AT.x + 0.06, SWITCH_AT.y + 0.09, 0.02)],
+    switchCorners: [new Vector3(SWITCH_AT.x - 0.05 * SWITCH_SCALE, SWITCH_AT.y - 0.075 * SWITCH_SCALE, 0.04), new Vector3(SWITCH_AT.x + 0.05 * SWITCH_SCALE, SWITCH_AT.y + 0.075 * SWITCH_SCALE, 0.04)],
     /** Points the flashlight at a spot on screen, as fractions of the canvas. */
     aim(x: number, y: number) {
       aimX = x;
@@ -436,6 +451,14 @@ export function createHall() {
       toggleAngle += ((flipped >= 0 ? -0.42 : 0.42) - toggleAngle) * Math.min(1, dt > 0 ? dt / 0.03 : 1);
       if (flipped >= 0 && dt === 0) toggleAngle = -0.42;
       toggle.rotation.x = toggleAngle;
+      // The lamp: steady, or a slow swell (about 2.4 s a breath) while it beckons, until the flip.
+      let swell = 0;
+      if (beckon >= 0 && flipped < 0) {
+        beckon += Math.max(0, dt);
+        swell = beckonSteady ? 0.6 : Math.min(1, beckon / 1.2) * (0.5 - 0.5 * Math.cos((beckon * Math.PI * 2) / 2.4));
+      }
+      lamp.intensity = LAMP_CD * (1 + 1.6 * swell);
+      lampGlassMaterial.color.copy(LAMP).multiplyScalar(0.9 + 0.9 * swell);
       bulbLight.intensity = BULB_CD * bulb;
       bulbGlow.visible = bulb > 0.01;
       (bulbGlow.material as MeshBasicMaterial).color.setRGB(1, 0.89, 0.69).multiplyScalar(0.4 + 2.2 * bulb);

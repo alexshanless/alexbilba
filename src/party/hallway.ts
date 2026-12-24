@@ -91,9 +91,41 @@ async function start3d() {
 function ready() {
   hall.classList.add('ready');
   hint.textContent = 'Flip the switch. Sound comes on.';
+  hint.classList.add('by-switch');
+  placeHint();
+  idle();
   const link = Object.assign(document.createElement('link'), { rel: 'prefetch', href: '/clean' });
   document.head.append(link);
   if (flippedEarly) setTimeout(flipNow, calm.matches ? 0 : 900);
+}
+
+// ---- before the flip: the hint sits by the switch, and after 5 quiet seconds its lamp beckons ----
+let idleTimer = 0;
+let beckoning = false;
+function beckon(on: boolean) {
+  if (beckoning === on) return;
+  beckoning = on;
+  world?.entrance?.beckon(on);
+  hall.classList.toggle('beckon', on);
+}
+/** Restarts the 5 seconds: on load, and on any tap, click or key before the flip. */
+function idle() {
+  clearTimeout(idleTimer);
+  beckon(false);
+  if (lit || flipping || flippedEarly || leaving) return;
+  idleTimer = window.setTimeout(() => {
+    if (!lit && !flipping && !flippedEarly && !leaving) beckon(true);
+  }, 5000);
+}
+
+/** Under the switch, centred on it, as wide as the wall between the doors allows (wider on phones, over the dark doors). */
+function placeHint() {
+  if (!hint.classList.contains('by-switch')) return;
+  const s = switchButton.getBoundingClientRect();
+  const gap = partyDoor.getBoundingClientRect().left - simpleDoor.getBoundingClientRect().right;
+  const width = Math.min(innerWidth - 32, Math.max(240, gap - 24));
+  const left = clamp(s.left + s.width / 2, 16 + width / 2, innerWidth - 16 - width / 2);
+  Object.assign(hint.style, { left: `${left}px`, top: `${s.bottom + 12}px`, maxWidth: `${width}px` });
 }
 
 function place(button: HTMLElement, r: ScreenRect, min = 0) {
@@ -110,6 +142,7 @@ function placeAll() {
     place(partyDoor, rects.party);
     place(switchButton, rects.light, 48);
   } else if (mode === 'still') placeStills();
+  placeHint();
 }
 
 // ---- stills: the same hallway rendered ahead, for no WebGL, failed loading or data saver ----
@@ -157,6 +190,8 @@ function placeStills() {
 
 // ---- the flashlight ----
 function torch(x: number, y: number) {
+  torchX = x;
+  torchY = y;
   const r = partyDoor.getBoundingClientRect();
   const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
   near = clamp(1 - d / (innerWidth * 0.4), 0, 1);
@@ -185,6 +220,8 @@ function lights() {
 function flipNow() {
   if (lit || flipping) return;
   flipping = true;
+  clearTimeout(idleTimer);
+  beckon(false);
   void loadClub();
   const box = switchButton.getBoundingClientRect();
   let wait = calm.matches ? 0 : 1000;
@@ -201,18 +238,26 @@ function flipNow() {
     hall.classList.add('lit');
     stillLit?.classList.add('up');
     torch(box.left + box.width / 2, box.top + box.height * 0.6);
+    hint.classList.remove('by-switch');
+    hint.removeAttribute('style');
     hint.textContent = 'Bulb’s dead. Take the flashlight and pick a door.';
-    if (document.activeElement === switchButton || document.activeElement === document.body) simpleDoor.focus({ preventScroll: true });
+    // Keyboard and mouse: focus moves on to the doors. Touch has no focus to follow, and the ring would show.
+    if (!touch && (document.activeElement === switchButton || document.activeElement === document.body)) simpleDoor.focus({ preventScroll: true });
   }, wait);
 }
 
 switchButton.addEventListener('click', lights);
 hall.addEventListener('pointerdown', (e) => {
   touch = e.pointerType === 'touch';
+  if (!lit) idle();
 }, true);
+addEventListener('keydown', () => {
+  if (!lit) idle();
+});
 hall.addEventListener('pointermove', (e) => torch(e.clientX, e.clientY));
 hall.addEventListener('pointerdown', (e) => {
-  if (lit) torch(e.clientX, e.clientY);
+  // A tap on the party door swings the light there instead of jumping it.
+  if (lit && !(e.pointerType === 'touch' && e.target === partyDoor)) torch(e.clientX, e.clientY);
 });
 // Keyboard: the flashlight follows focus.
 for (const door of [simpleDoor, partyDoor]) {
@@ -224,16 +269,38 @@ for (const door of [simpleDoor, partyDoor]) {
 }
 partyDoor.addEventListener('click', () => {
   if (!lit) return lights();
-  // Touch has no hover: the first tap brings the light (and the sound) to the door.
-  if (touch && !armed) {
+  if (armed) return;
+  // Touch has no hover: one tap swings the light to the door, the bass swells for half a second, then it opens.
+  if (touch) {
     armed = true;
     const r = partyDoor.getBoundingClientRect();
-    torch(r.left + r.width / 2, r.top + r.height * 0.4);
-    hint.textContent = 'Hear that? Tap again to go in.';
+    void swingTorch(r.left + r.width / 2, r.top + r.height * 0.4, calm.matches ? 0 : 280).then(() => {
+      party.engine?.swell(0.5);
+      setTimeout(() => void enterParty(), 500);
+    });
     return;
   }
   void enterParty();
 });
+
+/** Moves the flashlight to a point over `ms`, eased. */
+let torchX = innerWidth / 2;
+let torchY = innerHeight / 2;
+function swingTorch(x: number, y: number, ms: number) {
+  const fromX = torchX;
+  const fromY = torchY;
+  const t0 = performance.now();
+  return new Promise<void>((resolve) => {
+    const step = (now: number) => {
+      const k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1;
+      const e = k * k * (3 - 2 * k);
+      torch(fromX + (x - fromX) * e, fromY + (y - fromY) * e);
+      if (k < 1) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+}
 simpleDoor.addEventListener('click', () => {
   if (mode === 'loading') return;
   enterSimple();

@@ -1,6 +1,6 @@
 import {
   AgXToneMapping, CatmullRomCurve3, Color, HalfFloatType, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2,
-  Vector3, WebGLRenderTarget, WebGLRenderer,
+  Vector3, WebGLRenderTarget, WebGLRenderer, type LineSegments, type Material, type Mesh, type Object3D, type Points, type ShaderMaterial, type Texture,
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -105,7 +105,41 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       const compiled = renderer.compileAsync(scene, camera).catch(() => undefined);
       scene.remove(next.group);
       await compiled;
+      // The first frame that draws a mesh also uploads its buffers and textures (about 90 ms for the
+      // whole club). The club is behind the closed wall, so add it hidden and show one mesh a frame:
+      // the uploads spread out and the hallway keeps its frame rate. Culling is off meanwhile, so each
+      // mesh draws (and uploads) on its frame.
+      const parts: Object3D[] = [];
+      next.group.traverse((o) => {
+        if ((o as Mesh).isMesh || (o as Points).isPoints || (o as LineSegments).isLineSegments) parts.push(o);
+      });
+      const kept = parts.map((o) => [o.visible, o.frustumCulled] as const);
+      for (const o of parts) {
+        o.visible = false;
+        o.frustumCulled = false;
+      }
+      // Textures first, one a frame (the lightmap alone is tens of ms), then the meshes.
+      const textures = new Set<Texture>();
+      const collect = (value: unknown) => {
+        if ((value as Texture)?.isTexture) textures.add(value as Texture);
+      };
+      for (const o of parts) {
+        for (const material of ([] as Material[]).concat((o as Mesh).material ?? [])) {
+          Object.values(material).forEach(collect);
+          Object.values((material as ShaderMaterial).uniforms ?? {}).forEach((u) => collect(u.value));
+        }
+      }
+      for (const texture of textures) {
+        renderer.initTexture(texture);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
       scene.add(next.group);
+      for (let i = 0; i < parts.length; i++) {
+        parts[i].visible = kept[i][0];
+        if (kept[i][0]) await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      parts.forEach((o, i) => (o.frustumCulled = kept[i][1]));
       club = next;
       views = compact ? next.phoneViews : next.views;
       last = Math.min(stopLabels.length, views.length) - 1;
@@ -183,6 +217,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     },
     openClub,
     flip: (instant = false) => hall.flip(instant || reduced),
+    beckon: (on) => hall.beckon(on, reduced),
     flipSeconds: FLIP_SECONDS,
     aim(x, y) {
       hall.aim(x / Math.max(1, width), y / Math.max(1, height));
