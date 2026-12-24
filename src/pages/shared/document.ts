@@ -6,7 +6,7 @@ export function escapeHtml(text: string): string {
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
-export function documentHtml(route: '/simple' | '/clean', _origin: string, css: string, body: string, head = ''): string {
+export function documentHtml(route: '/simple', _origin: string, css: string, body: string, head = ''): string {
   const page = getStaticPages(site)[route];
   const { title, description } = page;
   const meta = getStaticHead(route, page);

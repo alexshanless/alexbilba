@@ -504,7 +504,7 @@ function glassEra(): EraPainter {
       // Names inside the glass, near the foot, over the liquid's dark end.
       g.textAlign = 'center';
       g.textBaseline = 'alphabetic';
-      const names = show.faderNames ?? ['Workflow', 'Frontend', 'Backend', 'Glue'];
+      const names = show.faderNames ?? ['Workflow', 'Frontend', 'Backend', 'Automation'];
       for (let i = 0; i < 4; i++) {
         label(g, names[i] ?? '', m + i * (tw + gap) + tw / 2, top + th - h * 0.05, Math.min(u * 0.075, tw * 0.16), rgba(paint.peak));
       }

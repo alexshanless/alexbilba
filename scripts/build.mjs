@@ -1,7 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { build as esbuild } from 'esbuild';
 import { build } from 'vite';
 import { CLASSIC_HOME, getCanonicalUrl, getPageHead, PAGES, PARTY_ROUTES, serializeJsonLd, SITE_ORIGIN } from '../src/siteMetadata.js';
 
@@ -14,18 +13,6 @@ await build({
       },
     },
   },
-});
-
-// /clean's skin script is a classic script that runs before first paint, so it
-// must be one file with no imports. Rollup would share the skin code with the
-// party as a chunk; esbuild bundles it on its own, as the dev server does.
-await esbuild({
-  entryPoints: ['src/pages/clean/skin.ts'],
-  bundle: true,
-  format: 'iife',
-  minify: true,
-  outfile: 'dist/clean/skin.js',
-  logLevel: 'warning',
 });
 
 const cacheDirectory = 'node_modules/.cache';
@@ -81,7 +68,10 @@ try {
     const html = template
       .replace('<html lang="en">', isPreview ? '<html lang="en" data-preview>' : '<html lang="en">')
       .replace(headMarker, () => head)
-      .replace(rootMarker, () => `<div id="root">${render(path)}</div>`);
+      .replace(rootMarker, () => `<div id="root">${render(path)}</div>`)
+      // The hallway's simple door fades /clean in over its own last frame (both pages opt in;
+      // the hallway only as it leaves through that door).
+      .replace('</head>', () => (path === '/clean' ? '<style>@view-transition { navigation: auto; }</style>\n  </head>' : '</head>'));
     const destination = path === '/404'
       ? join(outputDirectory, '404.html')
       : join(outputDirectory, path.slice(1), 'index.html');

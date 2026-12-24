@@ -26,7 +26,6 @@ const switchButton = $<HTMLButtonElement>('switch');
 const partyDoor = $<HTMLButtonElement>('dParty');
 const simpleDoor = $<HTMLButtonElement>('dSimple');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const params = new URLSearchParams(location.search);
 
@@ -367,9 +366,9 @@ function enterSimple() {
   if (leaving) return;
   leaving = 'simple';
   hall.classList.add('go3d');
-  const dark = darkScheme.matches;
-  // The new page's background, exactly: /clean's --paper.
-  fill.style.background = dark ? '#15161a' : '#ffffff';
+  const dark = cleanIsDark();
+  // The new page's background, exactly: /clean's --bg in its theme.
+  fill.style.background = dark ? '#0e0d0a' : '#f1eee6';
   document.body.append(fill);
   // /clean fades in over this page's last frame, which is that background (both pages opt in;
   // other ways onto /clean do not).
@@ -390,6 +389,14 @@ function enterSimple() {
   zoomStill(simpleDoor);
   setTimeout(() => startFill(0.45), 500);
   setTimeout(leaveForClean, 980);
+}
+
+/** /clean's theme, chosen as its own first script chooses it: the saved choice, else the system's. */
+function cleanIsDark(): boolean {
+  let saved: string | null = null;
+  try { saved = localStorage.getItem('alex_theme'); } catch { /* storage blocked: follow the system */ }
+  if (saved === 'dark' || saved === 'light') return saved === 'dark';
+  return !matchMedia('(prefers-color-scheme: light)').matches;
 }
 
 function startFill(seconds: number) {

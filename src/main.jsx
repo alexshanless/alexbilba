@@ -18,3 +18,7 @@ if (root.hasChildNodes()) hydrateRoot(root, app);
 else createRoot(root).render(app);
 
 startAnalytics();
+
+// /clean opts into view transitions only so the hallway's door can fade it in. Leaving it,
+// skip the transition: the other pages do not opt in, and Chrome would log the abort.
+addEventListener('pageswap', (event) => event.viewTransition?.skipTransition());

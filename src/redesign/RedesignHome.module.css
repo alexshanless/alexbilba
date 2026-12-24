@@ -90,7 +90,8 @@
   white-space: pre;
   overflow: hidden;
   color: var(--rule);
-  padding: 0 32px;
+  /* a margin, not padding: the line is clipped at the text edge, not the screen edge */
+  margin: 0 32px;
   user-select: none;
 }
 
@@ -159,6 +160,23 @@
 }
 .desktopOnly {
   display: inline;
+}
+/* the way out to the hallway's other door, in the nav's own style */
+.party {
+  color: var(--accent);
+}
+/* the plain text version: small, quiet */
+.simpleLink {
+  color: var(--soft);
+  font-size: 12px;
+}
+.simpleLink:hover {
+  color: var(--ink);
+}
+/* an old section name: an empty anchor at the top of its section */
+.alias {
+  position: absolute;
+  scroll-margin-top: 56px;
 }
 .mobileOverlay {
   position: fixed;
@@ -484,7 +502,8 @@
   gap: 24px;
   padding: 14px 16px;
   margin: 0 -16px;
-  border-bottom: 1px solid var(--rule);
+  /* The hover fill reaches 16px past the text; the line stops at the text edge. */
+  background: linear-gradient(var(--rule), var(--rule)) 16px 100% / calc(100% - 32px) 1px no-repeat;
   align-items: baseline;
   color: inherit;
   text-decoration: none;
@@ -496,7 +515,7 @@
 }
 
 .shipRow:hover {
-  background: var(--row-hover);
+  background-color: var(--row-hover);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .shipProject {
@@ -559,6 +578,10 @@
   margin-top: 18px;
   margin-bottom: 32px;
 }
+/* .page h2 resets margins; keep the room between the heading and the email box */
+.page .nowH2 {
+  margin-bottom: 32px;
+}
 .mailInline {
   display: inline-block;
   padding: 16px 22px;
@@ -610,7 +633,7 @@
     padding-right: 20px;
   }
   .ascii {
-    padding: 0 20px;
+    margin: 0 20px;
   }
   .topbarLeftExtra {
     display: none;
