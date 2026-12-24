@@ -17,9 +17,12 @@ export function sectionBody(section: Section): string {
       return `<ul class="projects">${section.projects.map(p =>
         `<li><a href="${e(p.href)}"><time>${p.year}</time> <b>${e(p.name)}</b> <span>${e(p.summary)}</span></a></li>`).join('')}</ul>`
         + links([{ label: section.track, href: '/work' }]);
-    case 'stack':
+    case 'stack': {
+      const services = site.services.join(', ').replace(/^./, letter => letter.toUpperCase());
       return `<div class="groups">${section.groups.map(g =>
-        `<div><h3>${e(g.name)}</h3><p>${e(g.tools.join(', '))}</p></div>`).join('')}</div><p>${e(site.services.join(', '))}</p>`;
+        `<div><h3>${e(g.name)}</h3><p>${e(g.tools.join(', '))}</p></div>`).join('')}</div>`
+        + `<h3>Services</h3><p>${e(services)}</p>`;
+    }
     case 'approach':
       return `<ol class="steps">${section.steps.map(s =>
         `<li><h3>${e(s.name)}</h3><p>${e(s.summary)}</p></li>`).join('')}</ol>`;
