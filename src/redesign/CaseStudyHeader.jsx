@@ -7,8 +7,9 @@ import MobileMenu from './MobileMenu';
 
 const NAV = [
   ['~/work', '/work'],
-  ['~/stack', '/#stack'],
-  ['~/now', '/#now'],
+  // The homepage is the hallway now: its sections live on /clean.
+  ['~/stack', '/clean#stack'],
+  ['~/contact', '/clean#contact'],
 ];
 
 export default function CaseStudyHeader({ theme, onToggleTheme }) {
@@ -25,7 +26,7 @@ export default function CaseStudyHeader({ theme, onToggleTheme }) {
         </div>
         <nav className={styles.topbarRight} aria-label="Site navigation">
           {NAV.map(([label, href]) =>
-            href.startsWith('/#') ? (
+            !href.startsWith('/work') ? (
               <a key={href} className={`${styles.navLink} ${styles.desktopOnly}`} href={href}>{label}</a>
             ) : (
               <Link key={href} className={`${styles.navLink} ${styles.desktopOnly}`} to={href}>{label}</Link>

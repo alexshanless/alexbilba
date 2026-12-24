@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/webclip.svg" />
+    <!-- route-head:start -->
+    <title>Alex Bilba | Technical Product Manager</title>
+    <!-- route-head:end -->
+  </head>
+  <body>
+    <!-- / and /party. The party opens behind the party door, in this page, so the music never stops. -->
+    <div id="hall">
+      <header id="paint">
+        <h1>Alex Bilba</h1>
+        <p>Technical product manager who designs and builds</p>
+      </header>
+      <!-- Page order: name, then the switch, then the doors. The buttons sit over the switch and doors in the 3D picture. -->
+      <button id="switch" type="button" aria-label="Flip the light switch, turns sound on"></button>
+      <div id="doors">
+        <button class="door" id="dSimple" type="button" aria-label="Keep it simple"></button>
+        <button class="door" id="dParty" type="button" aria-label="Full on party"></button>
+      </div>
+      <p id="hint" role="status"></p>
+      <nav id="skip" aria-label="Quiet versions">
+        <a href="/clean">Clean version</a>
+        <a href="/simple">Just the text</a>
+      </nav>
+      <p id="readout" aria-live="off" hidden></p>
+    </div>
+    <script type="module" src="/src/party/hallway.ts"></script>
+  </body>
+</html>

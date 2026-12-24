@@ -1,0 +1,65 @@
+@import '../fonts/fonts.css';
+/* The hallway is a 3D picture (or still renders of it) under the page. Until it is
+   ready the page is near-black with the name, tagline and links; nothing is painted
+   in CSS. The words sit over the dark wall above the doors (6.0:1 at their dimmest)
+   and brighten when the flashlight reaches them. */
+:root { --ice: #bff0ff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #050304; }
+body { font: 400 17px/1.55 Saira, "Segoe UI", system-ui, sans-serif; font-stretch: 112%; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+h1, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--ice); outline-offset: 4px; }
+
+#hall { position: fixed; inset: 0; z-index: 20; overflow: hidden; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+#hall.lit, #hall.lit button { cursor: none; }
+#paint { position: absolute; z-index: 3; pointer-events: none; opacity: var(--glow, .62); text-shadow: 0 0 18px #000, 0 0 4px #000; inset: 0 0 calc(15vh + min(56vh, 76vw, 620px)); display: grid; place-content: center; justify-items: center; padding: 12px 16px 96px; text-align: center; }
+#paint h1 { font: 400 clamp(26px, 5.6vw, 70px)/1.05 Michroma, "Arial Black", sans-serif; color: #f6d9b8; }
+#paint p { color: #f6d9b8; font-size: clamp(15px, 1.6vw, 20px); margin-top: 10px; }
+/* Before the picture: the words alone, at full strength on black. */
+#hall:not(.ready) #paint { opacity: 1; }
+
+/* The switch and the doors: real buttons over their places in the picture, placed by the script.
+   Before the picture is ready the switch waits, unseen, where it will be, so it can still be reached. */
+#switch, .door { position: fixed; z-index: 4; background: none; }
+#switch { left: calc(50% - 24px); top: 52%; width: 48px; height: 64px; }
+#doors { display: contents; }
+.door { visibility: hidden; }
+#hall.ready .door { visibility: visible; }
+.lit #switch { pointer-events: none; }
+#hint { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+#hint:empty { display: none; }
+#hint { width: fit-content; margin: 0 auto; padding: 4px 12px; background: #050304; }
+/* After the flip, one line along the bottom, down to 390px wide. */
+#hint { white-space: nowrap; font-size: clamp(13px, 3.75vw, 17px); }
+/* Before the flip, right under the switch. */
+#hint.by-switch { position: fixed; bottom: auto; margin: 0; width: max-content; transform: translateX(-50%); white-space: normal; text-align: center; text-wrap: balance; font-size: 15px; }
+/* Stills: the switch has no lamp of its own to pulse, so a soft glow behind the button does. */
+#hall.stills.beckon #switch::before { content: ''; position: absolute; inset: -70% -60%; border-radius: 50%; background: radial-gradient(closest-side, #ffc27a66, transparent); animation: beckon 2.4s ease-in-out infinite; pointer-events: none; }
+@keyframes beckon { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #hall.stills.beckon #switch::before { animation: none; opacity: .6; } }
+#skip { position: absolute; z-index: 4; right: 16px; top: 10px; display: flex; gap: 14px; }
+#skip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; }
+#readout { position: absolute; z-index: 5; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 3px 8px; background: #000c; color: #fff; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
+
+/* The picture: fades up from black once it has drawn. */
+.hall-world, img.still { position: fixed; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s ease; }
+.hall-world.up, img.still.up { opacity: 1; }
+img.still { object-fit: cover; pointer-events: none; transition: opacity 1.4s ease, transform .95s cubic-bezier(.7, 0, .6, 1); }
+
+img.still.zoom { transform: scale(7); }
+
+/* Leaving through a door: the words step aside, the rings go (they would hang in the air as the camera moves). */
+#hall.go3d #paint, #hall.go3d #hint, #hall.go3d #skip, #hall.go3d #switch { opacity: 0; transition: opacity .45s; pointer-events: none; }
+#hall.go3d .door { pointer-events: none; }
+#hall.go3d .door, #hall.go3d .door:focus-visible, #hall.go3d #switch:focus-visible { outline: none; }
+
+/* The simple door's light, settling to /clean's background. */
+#fill { position: fixed; inset: 0; z-index: 40; opacity: 0; pointer-events: none; transition: opacity .42s ease-in; }
+#fill.on { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* A short fade is still kinder than a cut. */
+  #fill { transition: opacity .3s linear !important; }
+}

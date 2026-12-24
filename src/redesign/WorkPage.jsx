@@ -16,8 +16,9 @@ const ASCII_RULE = '─'.repeat(120);
 
 const NAV = [
   ['~/work', '/work', true],
-  ['~/stack', '/#stack', false],
-  ['~/now', '/#now', false],
+  // The homepage is the hallway now: its sections live on /clean.
+  ['~/stack', '/clean#stack', false],
+  ['~/contact', '/clean#contact', false],
 ];
 
 function Rule() {
@@ -82,13 +83,17 @@ export default function WorkPage() {
         </div>
         <nav className={styles.topbarRight} aria-label="Site navigation">
           {NAV.map(([label, href, active]) => (
-            <Link
-              key={href}
-              className={`${active ? styles.navActive : styles.navLink} ${styles.desktopOnly}`}
-              to={href}
-            >
-              {label}
-            </Link>
+            href.startsWith('/work') ? (
+              <Link
+                key={href}
+                className={`${active ? styles.navActive : styles.navLink} ${styles.desktopOnly}`}
+                to={href}
+              >
+                {label}
+              </Link>
+            ) : (
+              <a key={href} className={`${styles.navLink} ${styles.desktopOnly}`} href={href}>{label}</a>
+            )
           ))}
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
           <ContactLink className={`${styles.sayHi} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
@@ -101,9 +106,13 @@ export default function WorkPage() {
       <div id="work-mobile-menu" hidden={!menuOpen} className={styles.section} style={{ borderBottom: '1px solid var(--rule)' }}>
         <nav aria-label="Mobile site navigation" style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: 18 }}>
           {NAV.map(([label, href]) => (
-            <Link key={href} className={styles.navLink} to={href} onClick={() => setMenuOpen(false)}>
-              {label}
-            </Link>
+            href.startsWith('/work') ? (
+              <Link key={href} className={styles.navLink} to={href} onClick={() => setMenuOpen(false)}>
+                {label}
+              </Link>
+            ) : (
+              <a key={href} className={styles.navLink} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
+            )
           ))}
           <ContactLink className={styles.sayHi} label="→ email me" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
         </nav>
