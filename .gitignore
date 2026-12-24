@@ -27,3 +27,8 @@ dist-ssr
 reference/screens/
 reference/fonts/
 art/cache/
+
+# Kept local, not on the branch.
+SPEC.md
+reference/
+__pycache__/

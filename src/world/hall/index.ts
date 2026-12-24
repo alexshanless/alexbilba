@@ -47,6 +47,9 @@ const DUST_VERTEX = /* glsl */ `
     float inside = smoothstep(uCos - 0.03, uCos + 0.02, dot(to / d, uDir));
     // Nothing right at the lens: motes there would be out of focus blobs.
     vLit = inside * smoothstep(0.9, 1.8, d) / (1.0 + d * d * 0.06) * (0.45 + 0.55 * sin(uTime * 0.8 + aSeed.x * 40.0));
+    // Upper air only. From eye height, a lit mote below about a metre lands on screen over the
+    // glow under the party door, where it read as a blue glint on the floor.
+    vLit *= smoothstep(0.75, 1.25, p.y);
     vec4 view = modelViewMatrix * vec4(p, 1.0);
     gl_PointSize = clamp(9.0 / -view.z, 1.0, 3.0);
     gl_Position = projectionMatrix * view;
@@ -208,8 +211,6 @@ export function createHall() {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       if (isLeaf) {
-        // The sign is white paint: kept below clipping under the flashlight so its words stay readable.
-        m.color.setScalar(0.38);
         leafMaterial = m;
       }
     });

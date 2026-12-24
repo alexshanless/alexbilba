@@ -104,6 +104,8 @@ h1, p { margin: 0; }
 /* Walking in: the words step aside. */
 #hall.go3d #paint, #hall.go3d #switchBox, #hall.go3d #skip { opacity: 0; transition: opacity .45s; pointer-events: none; }
 #hall.go3d .door { pointer-events: none; }
+/* The rings belong to the doors on screen: once the camera moves they would hang in the air. */
+#hall.go3d .door, #hall.go3d .door:focus-visible { outline: none; }
 /* Phones: the doors fill the middle of the frame, so the hint sits on the empty floor below them. */
 @media (max-width: 899px) {
   #hall.three #switchBox { bottom: calc(96px + env(safe-area-inset-bottom)); }

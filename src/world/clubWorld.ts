@@ -70,6 +70,8 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   const p = new Vector3();
   const look = new Vector3();
   const anchor = new Vector3();
+  /** Where the page has no text: the LED wall is kept inside it. Desktop uses its left edge, phones its top. */
+  const free = { left: 0, top: 0, right: 0, bottom: 0 };
 
   // ---- the way in: the hallway, then a walk through the party door ----
   const hall = options.entrance ? createHall() : null;
@@ -194,6 +196,8 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     let offX = sx - subject.x * width;
     let offY = sy - subject.y * height;
 
+    /** 0 while the hallway owns the camera, 1 once the first view has it. */
+    let handOver = 1;
     if (hall && phase !== 'done') {
       // The hallway owns the camera; at the end of the walk it hands over to the first view, framing included.
       let t = 0;
@@ -210,6 +214,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
         walkLook.copy(start.focus);
       }
       const hand = ease(0.7, 1, t);
+      handOver = hand;
       walkAt.lerp(p, hand);
       walkLook.lerp(look, hand);
       camera.clearViewOffset();
@@ -230,10 +235,20 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
         walkDone = null;
       }
     }
+    // Keep the LED wall off the text: pan the picture just enough that the wall's edge stays
+    // in the free area. Smooth, since the wall's screen position moves smoothly with the camera.
+    if (free.right > free.left) {
+      const wall = screenRect(club.ledCorners);
+      if (Number.isFinite(wall.left) && wall.width < width * 4) {
+        if (compact) offY -= Math.min(height * 0.3, Math.max(0, offY - (wall.top - free.top))) * handOver;
+        else offX -= Math.min(width * 0.3, Math.max(0, offX - (wall.left - free.left))) * handOver;
+      }
+    }
     camera.setViewOffset(width, height, offX, offY, width, height);
     camera.updateProjectionMatrix();
 
     club.setSection(Math.round(position));
+    club.setMood(position);
     // Reduced motion: every frame is a still one (no drifting haze, dust or easing).
     club.update(pulse, reduced ? 0 : dt);
     if (composer && !compact) composer.render(dt);
@@ -295,6 +310,12 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       }
     },
     era: () => club.led.index,
+    setFreeArea(left, top, right, bottom) {
+      free.left = left;
+      free.top = top;
+      free.right = right;
+      free.bottom = bottom;
+    },
     setReducedMotion(on) {
       reduced = on;
       instant = true;

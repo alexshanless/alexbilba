@@ -34,11 +34,12 @@ Blender -b --factory-startup -P art/blender/bake_crowd.py
 Blender -b --factory-startup -P art/blender/bake_hall.py
 ```
 
-Then convert the PNGs in `art/cache/` to WebP with `cwebp`, plus `-phone` versions at 1024 px (2048 px for the crowd). Quantize the models without a decoder, since the CSP allows no WASM:
+Then run `sh art/convert.sh` (or `sh art/convert.sh hall club crowd` for some of them). It converts the PNGs in `art/cache/` to WebP with `cwebp`, with `-phone` versions at 1024 px (2048 px for the crowd), and quantizes `club.glb` and `hall.glb` with `npx @gltf-transform/cli@4 quantize` (positions and texcoords 16 bit, normals 10, colors 8). There is no Draco or meshopt, since the CSP allows no WASM. The lightmap is kept at q94 to avoid banding in the dark.
 
-```
-npx @gltf-transform/cli@4 quantize public/3d/club.glb public/3d/club.glb \
-  --quantize-position 16 --quantize-texcoord 16 --quantize-normal 10 --quantize-color 8
-```
+The runtime keeps each node's matrix, which holds the dequantize transform, and hinges the party door on a pivot from `src/world/hall/baked.json`.
 
-Run the same for `hall.glb`. The runtime keeps each node's matrix, which holds the dequantize transform, and hinges the party door on a pivot from `src/world/hall/baked.json`.
+What else the bakes hold:
+
+- The crowd's eight dance rows each wear their own head: cap, long hair, beanie, ponytail, afro, bun, hood or short hair (`head_shape` in `common.py`).
+- The hallway's "Keep it simple" door has a taped paper note that glows a little, so it reads out of the flashlight beam. The "Full on party" door has a black lightbox sign with emissive lettering, so it doesn't wash out in the beam.
+- The truss fixtures that throw beams are not baked (`moving` in `src/world/club/baked.json`). The runtime draws their heads and turns them with the beams.

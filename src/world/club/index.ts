@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage,
   Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh,
   MeshBasicMaterial, PlaneGeometry, Points, Quaternion, SRGBColorSpace, ShaderMaterial, SphereGeometry, TorusGeometry,
   Vector3,
@@ -61,8 +61,8 @@ const VIEWS: ClubView[] = [
   { position: v3(-5, 2.6, -3.4), focus: v3(-2, 4.4, -40.2) },
   { position: scaled(-8.5, 2.3, -9.5), focus: scaled(1.5, 3.6, -24) },
   { position: scaled(6.5, 3.1, -17.5), focus: v3(-1.5 * K, LED_Y, LED_Z) },
-  // Stack: the fader meters on the wall, the left speakers beside them.
-  { position: scaled(-5.6, 3.2, -9.2), focus: v3(-1.2 * K, LED_Y - 0.3, LED_Z) },
+  // Stack: far enough back that all four meters fit right of the text.
+  { position: v3(-4.5, 3.4, -5.5), focus: v3(0.5, LED_Y - 0.4, LED_Z) },
   // Approach: from the side, so the whole waveform and its four markers fit beside the text.
   { position: scaled(8.5, 3.3, -16), focus: v3(0, LED_Y - 0.7, LED_Z) },
   { position: scaled(0, 2.1, -8.5), focus: v3(0, LED_Y - 0.6, LED_Z) },
@@ -75,8 +75,39 @@ const VIEWS: ClubView[] = [
 const PHONE_VIEWS: ClubView[] = VIEWS.map((view, i) =>
   i === 0 ? { position: v3(-1.2, 2.2, -3.4), focus: v3(-0.5, 3.4, -40.2) }
   : i === 2 ? { position: scaled(1.6, 3.3, -4.8), focus: v3(0, LED_Y, LED_Z) }
-  : i === 4 ? { position: scaled(-0.4, 3.3, -4.8), focus: v3(0, LED_Y, LED_Z) }
+  // Stack and Approach draw edge to edge: from the back of the floor, square to the wall.
+  : i === 3 || i === 4 ? { position: v3(0, 3.4, -0.9), focus: v3(0, LED_Y - 0.3, LED_Z) }
   : view);
+
+/**
+ * One light mood per section, all from the same rig and the skin's colors: the rig's hue
+ * (from the skin's main color toward its light, peak or accent), how hard the rig and the
+ * warm accent burn, and how many beams take the warm color. Blended as the camera moves.
+ */
+interface Mood {
+  /** The rig's color: the skin's main color mixed toward one of its other colors. */
+  rigToward: 'lit' | 'peak' | 'accent';
+  rigMix: number;
+  rig: number;
+  warm: number;
+  /** Share of the beams tinted warm, 0 to 1. */
+  warmBeams: number;
+  beams: number;
+}
+const MOODS: Mood[] = [
+  // Intro: cobalt rig, one warm shaft.
+  { rigToward: 'lit', rigMix: 0.25, rig: 1, warm: 1, warmBeams: 0, beams: 1 },
+  // BuildCore: work lights. The rig drops, the warm accent floods the floor.
+  { rigToward: 'lit', rigMix: 0.1, rig: 0.4, warm: 2.4, warmBeams: 0.5, beams: 0.8 },
+  // Client work: the rig swings toward the accent, a magenta-violet in Cobalt.
+  { rigToward: 'accent', rigMix: 0.5, rig: 1.1, warm: 0.7, warmBeams: 0.25, beams: 1 },
+  // Stack: clean and cool, low rig, the wall does the lighting.
+  { rigToward: 'peak', rigMix: 0.55, rig: 0.5, warm: 0.25, warmBeams: 0, beams: 0.6 },
+  // Approach: bright and even, a pale rig with warm fill.
+  { rigToward: 'lit', rigMix: 0.6, rig: 0.8, warm: 1.2, warmBeams: 0.25, beams: 0.8 },
+  // Contact: everything on, the warm beams crossing the cobalt ones.
+  { rigToward: 'lit', rigMix: 0.15, rig: 1.3, warm: 1.8, warmBeams: 0.5, beams: 1.3 },
+];
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -238,13 +269,37 @@ export function createClub(initialSkin: Skin) {
   const beamTints: Color[] = [];
   let skin = initialSkin;
 
+  /** The skin's colors, for the moods to mix from. */
+  const tone = { background: new Color(), lit: new Color(), peak: new Color(), accent: new Color() };
   function applySkin() {
-    // The rig: the skin's main color, saturated and bright. The warm light: its accent, pulled toward amber.
-    rig.copy(linear(skin.background)).lerp(linear(skin.lit), 0.25);
-    warm.copy(linear(skin.accent)).lerp(new Color('#ffa040'), 0.45);
-    white.value.copy(linear(skin.peak));
+    tone.background.copy(linear(skin.background));
+    tone.lit.copy(linear(skin.lit));
+    tone.peak.copy(linear(skin.peak));
+    tone.accent.copy(linear(skin.accent));
+    // The warm light: the accent, pulled toward amber.
+    warm.copy(tone.accent).lerp(new Color('#ffa040'), 0.45);
+    white.value.copy(tone.peak);
   }
   applySkin();
+  /** Where the camera is between sections, for the light mood. */
+  let moodAt = 0;
+  const mood = { rig: 1, warm: 1, warmBeams: 0, beams: 1 };
+  const moodRig = new Color();
+  const moodTint = new Color();
+  function applyMood() {
+    const i = Math.min(MOODS.length - 2, Math.floor(moodAt));
+    const f = Math.min(1, Math.max(0, moodAt - i));
+    const t = f * f * (3 - 2 * f);
+    const a = MOODS[i];
+    const b = MOODS[i + 1];
+    moodRig.copy(tone.background).lerp(tone[a.rigToward], a.rigMix);
+    moodTint.copy(tone.background).lerp(tone[b.rigToward], b.rigMix);
+    rig.copy(moodRig).lerp(moodTint, t);
+    mood.rig = a.rig + (b.rig - a.rig) * t;
+    mood.warm = a.warm + (b.warm - a.warm) * t;
+    mood.warmBeams = a.warmBeams + (b.warmBeams - a.warmBeams) * t;
+    mood.beams = a.beams + (b.beams - a.beams) * t;
+  }
 
   // Spill particles: position, velocity and age on the CPU, one draw call.
   const spillPositions = new Float32Array(SPILL * 3);
@@ -260,7 +315,15 @@ export function createClub(initialSkin: Skin) {
 
   // ---- LED wall: the era picture, as drawn; it is its own light ----
   const ledMaterial = new MeshBasicMaterial({ map: ledTexture, fog: false });
-  ledMaterial.color.setScalar(1.25);
+  ledMaterial.color.setScalar(1.35);
+  // An LED wall's black is black: a contrast curve on the picture keeps its dark parts dark and
+  // its colors deep, where the tone curve would lift a dark blue field into a bright blue panel.
+  ledMaterial.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#include <map_fragment>\n  diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(1.7));',
+    );
+  };
   const ledMesh = new Mesh(new PlaneGeometry(LED_W, LED_H), ledMaterial);
   ledMesh.position.set(LED_X, LED_Y, LED_Z);
   group.add(ledMesh);
@@ -279,7 +342,9 @@ export function createClub(initialSkin: Skin) {
   group.add(cones);
 
   // ---- beams: the stage truss fans toward the crowd, the middle truss points down, one warm shaft ----
-  const beamSources = baked.fixtures.filter((f) => f.row === 0 || (f.row === 1 && f.at[0] % 8 === 2)).map((f) => ({ at: v3(f.at[0], f.at[1], f.at[2]), row: f.row }));
+  // The fixtures that throw beams are moving heads: the page draws their yoke and head, which
+  // turn with the beam; the beam leaves from the lens.
+  const beamSources = baked.fixtures.filter((f) => f.moving).map((f) => ({ pivot: v3(f.pivot[0], f.pivot[1], f.pivot[2]), row: f.row }));
   const beamCount = beamSources.length + 1;
   const beamGeometry = new CylinderGeometry(0.04, 1.1, BEAM_LENGTH, 32, 1, true).translate(0, -BEAM_LENGTH / 2, 0);
   const beamMaterial = new ShaderMaterial({
@@ -299,6 +364,32 @@ export function createClub(initialSkin: Skin) {
   for (let i = 0; i < beamCount; i++) beamTints.push(new Color());
   group.add(beams);
 
+  // ---- moving heads: a yoke that pans, a head that tilts, a lens lit in the beam's color ----
+  const shade = (geometry: BufferGeometry, body: number, lens = 0) => painted(geometry, (p, out) => {
+    // Unlit: a faint top light on the upper half, so the shapes read against the dark ceiling.
+    const v = body * (1 + 1.5 * Math.max(0, p.y));
+    out.setRGB(v, v, v * 1.15);
+    if (lens && p.y < -0.255) out.setScalar(lens);
+  });
+  const headParts = [
+    shade(new CylinderGeometry(0.2, 0.23, 0.52, 20).translate(0, 0, 0), 0.018),
+    shade(new CylinderGeometry(0.17, 0.17, 0.02, 20).translate(0, -0.265, 0), 0.02, 3.2),
+  ];
+  const heads = new InstancedMesh(mergeGeometries(headParts), new MeshBasicMaterial({ vertexColors: true }), beamSources.length);
+  heads.instanceColor = new InstancedBufferAttribute(new Float32Array(beamSources.length * 3), 3);
+  const yokeParts = [-0.26, 0.26].map((x) => shade(new BoxGeometry(0.06, 0.55, 0.3).translate(x, 0.18, 0), 0.02));
+  const yokes = new InstancedMesh(mergeGeometries(yokeParts), new MeshBasicMaterial({ vertexColors: true }), beamSources.length);
+  headParts.forEach((g) => g.dispose());
+  yokeParts.forEach((g) => g.dispose());
+  for (const mesh of [heads, yokes]) {
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  const pan = new Quaternion();
+  const up = new Vector3(0, 1, 0);
+  const lensAt = new Vector3();
+
   // ---- haze: soft drifting glows in front of the wall, over the floor and up in the beams ----
   const hazeMaterial = new ShaderMaterial({
     vertexShader: HAZE_VERTEX,
@@ -310,8 +401,8 @@ export function createClub(initialSkin: Skin) {
     side: DoubleSide,
   });
   const hazeSpots = [
-    { m: new Matrix4().makeTranslation(0, LED_Y, LED_Z + 2).scale(v3(40, 16, 1)), source: 'led', k: 0.09 },
-    { m: turn(0, 0.3, -24, -Math.PI / 2, 0).scale(v3(36, 22, 1)), source: 'led', k: 0.05 },
+    { m: new Matrix4().makeTranslation(0, LED_Y, LED_Z + 2).scale(v3(40, 16, 1)), source: 'led', k: 0.03 },
+    { m: turn(0, 0.3, -24, -Math.PI / 2, 0).scale(v3(36, 22, 1)), source: 'led', k: 0.035 },
     { m: new Matrix4().makeTranslation(0, 9, -26).scale(v3(42, 10, 1)), source: 'rig', k: 0.05 },
     { m: new Matrix4().makeTranslation(4, 4, -14).scale(v3(26, 9, 1)), source: 'warm', k: 0.012 },
   ] as const;
@@ -424,8 +515,9 @@ export function createClub(initialSkin: Skin) {
     if (loaded) lights.ready.value = still ? 1 : Math.min(1, lights.ready.value + dt / 0.9);
     // Live light: the wall by its picture, the rig breathing with the music.
     lights.led.value.copy(ledAverage).multiplyScalar(3.2 * (1 + 0.6 * led.spill));
-    lights.rig.value.copy(rig).multiplyScalar(0.8 + 0.35 * glow);
-    lights.warm.value.copy(warm).multiplyScalar(1.1);
+    applyMood();
+    lights.rig.value.copy(rig).multiplyScalar((0.8 + 0.35 * glow) * mood.rig);
+    lights.warm.value.copy(warm).multiplyScalar(1.1 * mood.warm);
     ledLevel.value = 1.4;
 
     // Cones: the woofers push out on the kick.
@@ -448,22 +540,36 @@ export function createClub(initialSkin: Skin) {
     // Beams: a slow sweep over four bars, steady brightness. No strobes.
     beamSources.forEach((b, i) => {
       const sweep = Math.sin((beat / 16) * Math.PI * 2 + i * 0.9) * (i % 2 ? -1 : 1);
-      if (b.row === 0) aim.set(b.at.x * 1.3 + 9 * sweep, 0, -12 - 5 * Math.sin((beat / 32) * Math.PI * 2 + i));
-      else aim.set(b.at.x + 4 * sweep, 0, b.at.z + 6);
-      aim.sub(b.at).normalize();
-      m.compose(b.at, q.setFromUnitVectors(down, aim), s.set(1, 1, 1));
+      const at = b.pivot;
+      if (b.row === 0) aim.set(at.x * 1.3 + 9 * sweep, 0, -12 - 5 * Math.sin((beat / 32) * Math.PI * 2 + i));
+      else aim.set(at.x + 4 * sweep, 0, at.z + 6);
+      aim.sub(at).normalize();
+      q.setFromUnitVectors(down, aim);
+      // The head tilts along the beam; the yoke only pans, its arms across the tilt axis.
+      m.compose(at, q, s.set(1, 1, 1));
+      heads.setMatrixAt(i, m);
+      m.compose(at, pan.setFromAxisAngle(up, Math.atan2(aim.x, aim.z)), s);
+      yokes.setMatrixAt(i, m);
+      lensAt.copy(aim).multiplyScalar(0.27).add(at);
+      m.compose(lensAt, q, s);
       beams.setMatrixAt(i, m);
-      beams.setColorAt(i, beamTints[i].copy(i % 3 === 1 ? white.value : rig).multiplyScalar(b.row === 0 ? 1 : 0.6));
+      const warmBeam = (i % 4) / 4 < mood.warmBeams - 0.01;
+      const tint = beamTints[i].copy(warmBeam ? warm : i % 3 === 1 ? white.value : rig).multiplyScalar(b.row === 0 ? 1 : 0.6);
+      beams.setColorAt(i, tint);
+      heads.setColorAt(i, moodTint.copy(tint).multiplyScalar(0.4 + 0.6 * lights.ready.value));
     });
+    heads.instanceMatrix.needsUpdate = true;
+    heads.instanceColor!.needsUpdate = true;
+    yokes.instanceMatrix.needsUpdate = true;
     // The warm shaft drifts a little.
     const last = beamSources.length;
     aim.copy(WARM_TO).add(v.set(Math.sin(clock * 0.2) * 1.5, 0, Math.cos(clock * 0.15))).sub(WARM_FROM).normalize();
     m.compose(WARM_FROM, q.setFromUnitVectors(down, aim), s.set(1.5, 1.2, 1.5));
     beams.setMatrixAt(last, m);
-    beams.setColorAt(last, beamTints[last].copy(warm).multiplyScalar(0.9));
+    beams.setColorAt(last, beamTints[last].copy(warm).multiplyScalar(0.9 * Math.min(1.5, mood.warm)));
     beams.instanceMatrix.needsUpdate = true;
     beams.instanceColor!.needsUpdate = true;
-    beamMaterial.uniforms.uStrength.value = (0.3 + 0.1 * glow) * (1 + 0.5 * (energy - 1)) * (1 + 0.5 * led.spill) * lights.ready.value;
+    beamMaterial.uniforms.uStrength.value = (0.3 + 0.1 * glow) * mood.beams * (1 + 0.5 * (energy - 1)) * (1 + 0.5 * led.spill) * lights.ready.value;
     beamMaterial.uniforms.uTime.value = clock;
 
     hazeSpots.forEach((h, i) => {
@@ -527,6 +633,12 @@ export function createClub(initialSkin: Skin) {
     setSection(index: number) {
       section = index;
     },
+    /** Where the camera is between sections, 0 to 5: the light mood blends between them. */
+    setMood(position: number) {
+      moodAt = position;
+    },
+    /** Two opposite corners of the LED wall, group space. */
+    ledCorners: [v3(LED_X - LED_W / 2, LED_Y - LED_H / 2, LED_Z), v3(LED_X + LED_W / 2, LED_Y + LED_H / 2, LED_Z)],
     setShow(show: ShowState) {
       led.setShow(show);
     },

@@ -30,7 +30,9 @@ const ROWS = 8;
 /** One sprite cell in metres, at scale 1 (art/blender/bake_crowd.py). */
 const CELL = { w: 1.5, h: 2.4, foot: 0.05 };
 /** How often each dance appears: filming (row 3) stays rare. */
-const ROW_WEIGHTS = [0.17, 0.12, 0.2, 0.05, 0.1, 0.1, 0.1, 0.16];
+// Dances by share. Each dance has its own head (bake_crowd.py: cap, long hair, beanie, ponytail,
+// afro, bun, hood, short), so the mix also mixes outlines.
+const ROW_WEIGHTS = [0.15, 0.13, 0.15, 0.08, 0.12, 0.12, 0.12, 0.13];
 
 const VERTEX = /* glsl */ `
   attribute vec3 aPos;
@@ -41,6 +43,7 @@ const VERTEX = /* glsl */ `
   uniform float uEnergy;
   varying vec2 vUv;
   varying vec2 vLight;
+  varying float vCell;
   void main() {
     float s = aLook.x;
     vec3 to = cameraPosition - aPos;
@@ -53,6 +56,7 @@ const VERTEX = /* glsl */ `
     vec2 cell = position.xy + 0.5;
     vUv = vec2((frame + cell.x) / ${COLS.toFixed(1)}, 1.0 - (aLook.y + 1.0 - cell.y) / ${ROWS.toFixed(1)});
     vLight = aLight;
+    vCell = cell.y;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`;
 
@@ -64,13 +68,16 @@ const FRAGMENT = /* glsl */ `
   uniform float uReady;
   varying vec2 vUv;
   varying vec2 vLight;
+  varying float vCell;
   void main() {
     vec4 t = texture2D(uSheet, vUv);
     float a = smoothstep(0.25, 0.6, t.a);
     if (a < 0.02) discard;
     // A floor under each channel: compression noise inside the dark bodies stays black.
     vec3 e = max(t.rgb - 0.06, 0.0) / 0.94;
-    vec3 c = uInk + e.r * e.r * uLed * vLight.x * 2.6 + e.g * e.g * e.g * uWarm * vLight.y * 1.6 + e.b * vec3(0.6, 0.68, 0.9) * 0.45;
+    // The stage rim, strongest on the top of the figure: heads and raised hands are what read.
+    float crown = 1.0 + 1.4 * smoothstep(0.56, 0.72, vCell);
+    vec3 c = uInk + pow(e.r, 1.5) * uLed * vLight.x * 2.6 * crown + e.g * e.g * e.g * uWarm * vLight.y * 1.6 + e.b * vec3(0.6, 0.68, 0.9) * 0.45;
     gl_FragColor = vec4(c * uReady, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -103,20 +110,27 @@ export function buildCrowd(
 ) {
   const people: { x: number; z: number; base: number; scale: number; row: number; phase: number }[] = [];
 
-  /** Nobody near a camera spot or in the first few metres of its view. */
+  /**
+   * Nobody near a camera spot or in the first metres of its view, and fewer people for a
+   * while after that: the front rows near a camera are a few heads that read, not a wall.
+   */
   function clear(x: number, z: number) {
+    let nearest = Infinity;
     for (const spot of spots) {
       const dx = x - spot.position.x;
       const dz = z - spot.position.z;
-      if (Math.hypot(dx, dz) < 2.4) return false;
+      const d = Math.hypot(dx, dz);
+      if (d < 3.2) return false;
       const fx = spot.focus.x - spot.position.x;
       const fz = spot.focus.z - spot.position.z;
       const len = Math.hypot(fx, fz) || 1;
       const along = (dx * fx + dz * fz) / len;
       const side = Math.abs(dx * fz - dz * fx) / len;
-      if (along > 0 && along < 4.5 && side < 0.8 + along * 0.45) return false;
+      if (along > 0 && along < 6 && side < 0.9 + along * 0.45) return false;
+      nearest = Math.min(nearest, d);
     }
-    return true;
+    const t = Math.min(1, Math.max(0, (nearest - 3.2) / 6));
+    return random() < 0.25 + 0.75 * t * t * (3 - 2 * t);
   }
 
   const grid = new Map<string, { x: number; z: number }[]>();
@@ -166,7 +180,7 @@ export function buildCrowd(
     look.set([p.scale, p.row, p.phase], i * 3);
     const dLed = Math.hypot(p.x - options.ledAt.x, p.z - options.ledAt.z);
     const dWarm = Math.hypot(p.x - options.warmAt.x, p.z - options.warmAt.z);
-    light.set([0.25 + 0.9 / (1 + (dLed * dLed) / 260), 0.04 + Math.exp(-(dWarm * dWarm) / options.warmRadius ** 2)], i * 2);
+    light.set([0.5 + 0.75 / (1 + (dLed * dLed) / 400), 0.04 + Math.exp(-(dWarm * dWarm) / options.warmRadius ** 2)], i * 2);
   });
   geometry.setAttribute('aPos', new InstancedBufferAttribute(pos, 3));
   geometry.setAttribute('aLook', new InstancedBufferAttribute(look, 3));

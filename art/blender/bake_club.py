@@ -173,13 +173,17 @@ for row, ty in enumerate((LED_Y + 3.0, -28.0, -16.5)):
     for i in range(8):
         x = -14 + i * 4
         S(box('base', (0.55, 0.45, 0.2), (x, ty, TRUSS_Z - 0.18), black, bevel=0.03))
-        for dx in (-0.26, 0.26):
-            S(box('yoke', (0.06, 0.3, 0.55), (x + dx, ty, TRUSS_Z - 0.5), black, bevel=0.02))
         tilt = 0.75 if row == 0 else 0.25
-        S(cylinder('head', 0.22, 0.5, (x, ty, TRUSS_Z - 0.68), satin, rot=(-tilt, 0, 0), verts=16))
         lens_at = (x, ty + 0.25 * math.sin(tilt), TRUSS_Z - 0.68 - 0.25 * math.cos(tilt))
-        G(cylinder('lens', 0.17, 0.02, lens_at, None, rot=(-tilt, 0, 0)), (0, 0, 1))
-        fixtures.append({'at': three(lens_at), 'row': row, 'tilt': tilt})
+        # The heads that throw beams move with them: the page draws their yoke and head.
+        # (Club x is Blender -x: the middle truss's beams are at club x 10 and 2.)
+        moving = row == 0 or (row == 1 and x in (-10, -2))
+        if not moving:
+            for dx in (-0.26, 0.26):
+                S(box('yoke', (0.06, 0.3, 0.55), (x + dx, ty, TRUSS_Z - 0.5), black, bevel=0.02))
+            S(cylinder('head', 0.22, 0.5, (x, ty, TRUSS_Z - 0.68), satin, rot=(-tilt, 0, 0), verts=16))
+            G(cylinder('lens', 0.17, 0.02, lens_at, None, rot=(-tilt, 0, 0)), (0, 0, 1))
+        fixtures.append({'at': three(lens_at), 'row': row, 'tilt': tilt, 'moving': moving, 'pivot': three((x, ty, TRUSS_Z - 0.68)), 'top': three((x, ty, TRUSS_Z - 0.28))})
     # Cables: down the truss and off to the side walls.
     S(curve_cable('cable', [(-16, ty + 0.3, TRUSS_Z), (-19.2, ty + 0.5, 8), (-HW + 0.1, ty + 0.5, 0.1)], 0.018, rubber, sag=0.05))
     S(curve_cable('cable', [(16, ty - 0.3, TRUSS_Z), (18, ty, TRUSS_Z + 0.4), (HW - 0.1, ty, TRUSS_Z - 1)], 0.016, rubber, sag=0.15))

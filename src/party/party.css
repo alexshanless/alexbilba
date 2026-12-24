@@ -73,6 +73,17 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
   .next { left: 5vw; top: 50%; }
 }
 
+/* Short desktop screens: tighter spacing, so the longest section (Client work, with its four
+   discs) fits above the stereo bar without scrolling inside it. */
+@media (min-width: 900px) and (max-height: 920px) {
+  #stage { padding-top: max(36px, 10vh - 44px); }
+  h2 { font-size: clamp(26px, min(3.4vw, 5.2vh), 46px); }
+  .kicker { margin-bottom: 12px; }
+  .projects { margin-top: 14px; }
+  .projects a { padding: 8px 0; }
+  .grid { margin-top: 18px; }
+}
+
 /* ---- phone: parked, the text uses the full height over a solid wash; on the
    road the text clears first, then the wash, so the car is seen only once no
    text is over it. ---- */
@@ -117,4 +128,11 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
   .has-bar #stage { bottom: var(--bar-height, 116px); }
   .has-bar #hud, .has-bar #tune-toggle { bottom: calc(var(--bar-height, 116px) + 6px); }
   .has-bar #tune { bottom: calc(var(--bar-height, 116px) + 48px); }
+}
+
+/* Controls in the text sit on the room like the text does: dark glass, not solid panels. */
+#stage .fader-strip, #stage .fader-bank button, #stage .disc-shelf button {
+  background: color-mix(in srgb, #010104 72%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }

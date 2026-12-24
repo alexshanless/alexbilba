@@ -368,7 +368,7 @@ def camera(loc, target, lens=28, shift_x=0.0, shift_y=0.0):
 # Joint chain for a standing person, metres, z up, facing -y.
 # Each pose is built by forward kinematics from a few angles, then skinned.
 
-def person(name, pose, mat, height=1.75, seed=0):
+def person(name, pose, mat, height=1.75, seed=0, head_style=None):
     """A believable human silhouette: a skin-modifier body on a posed skeleton, smoothed.
 
     pose keys (radians unless noted): lean (forward), side (lean sideways), twist,
@@ -468,7 +468,9 @@ def person(name, pose, mat, height=1.75, seed=0):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=0.105 * s)
     bmesh.ops.scale(bm, vec=Vector((0.9, 1.0, 1.15 + 0.1 * hair)), verts=bm.verts)
-    if hair < 0.25:
+    if head_style is not None:
+        head_shape(bm, head_style, s)
+    elif hair < 0.25:
         # A cap with a brim.
         extra = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.11 * s, radius2=0.1 * s, depth=0.06 * s)
         bmesh.ops.translate(bm, vec=Vector((0, 0, 0.07 * s)), verts=extra['verts'])
@@ -496,6 +498,44 @@ def person(name, pose, mat, height=1.75, seed=0):
         ph.rotation_euler = (math.radians(rnd.uniform(-15, 10)), 0, rnd.uniform(-0.2, 0.2))
         ph.parent = joined
     return joined
+
+
+def _blob(bm, radius, at, scale=(1, 1, 1), segments=(12, 8)):
+    extra = bmesh.ops.create_uvsphere(bm, u_segments=segments[0], v_segments=segments[1], radius=radius)
+    bmesh.ops.scale(bm, vec=Vector(scale), verts=extra['verts'])
+    bmesh.ops.translate(bm, vec=Vector(at), verts=extra['verts'])
+    return extra
+
+
+def head_shape(bm, style, s):
+    """Hair and hats that change the outline of a head seen from behind, against the light.
+    Head space: z up, -y toward the stage (the person faces it), the camera behind at +y."""
+    if style == 'cap':
+        crown = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.118 * s, radius2=0.1 * s, depth=0.07 * s)
+        bmesh.ops.translate(bm, vec=Vector((0, 0, 0.075 * s)), verts=crown['verts'])
+        brim = bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.085 * s, radius2=0.085 * s, depth=0.012 * s)
+        bmesh.ops.scale(bm, vec=Vector((1, 1.3, 1)), verts=brim['verts'])
+        bmesh.ops.translate(bm, vec=Vector((0, -0.12 * s, 0.05 * s)), verts=brim['verts'])
+    elif style == 'beanie':
+        _blob(bm, 0.11 * s, (0, 0.005 * s, 0.07 * s), (1, 1, 1.25))
+        _blob(bm, 0.03 * s, (0, 0.01 * s, 0.215 * s))   # the pompom
+    elif style == 'bun':
+        _blob(bm, 0.058 * s, (0, 0.03 * s, 0.14 * s))
+    elif style == 'ponytail':
+        # Swung to one side, so it shows past the head's outline.
+        _blob(bm, 0.045 * s, (0.06 * s, 0.1 * s, 0.03 * s), (0.8, 0.9, 1.6))
+        _blob(bm, 0.035 * s, (0.11 * s, 0.11 * s, -0.08 * s), (0.7, 0.8, 1.8))
+    elif style == 'afro':
+        for k in range(9):
+            a = k / 9 * math.tau
+            _blob(bm, 0.075 * s, (math.cos(a) * 0.07 * s, math.sin(a) * 0.05 * s + 0.01 * s, 0.06 * s + (k % 3) * 0.015 * s))
+        _blob(bm, 0.1 * s, (0, 0.01 * s, 0.1 * s))
+    elif style == 'long':
+        _blob(bm, 0.115 * s, (0, 0.03 * s, -0.04 * s), (1.05, 0.75, 1.5))
+    elif style == 'hood':
+        _blob(bm, 0.135 * s, (0, 0.025 * s, 0.0), (1.05, 1.1, 1.2))
+        _blob(bm, 0.1 * s, (0, 0.05 * s, -0.12 * s), (1.5, 0.9, 0.7))
+    # 'short': the plain head.
 
 
 _phone = None

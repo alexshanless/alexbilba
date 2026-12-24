@@ -56,8 +56,9 @@ export function mountClub(options: MountOptions = {}) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   let canvas = $<HTMLCanvasElement>('world');
+  // The solid wash is only for the 2D fallback. In the club, text sits over a dark part of the
+  // room each camera is aimed at, with a soft dark shade (the scrim) behind it.
   const wash = $<HTMLElement>('wash');
-  // Intro has no wash: its text sits over the dark side of the room, with a soft shade behind it.
   const scrim = $<HTMLElement>('scrim');
   const stage = $<HTMLElement>('stage');
   const next = $<HTMLButtonElement>('next');
@@ -172,7 +173,9 @@ export function mountClub(options: MountOptions = {}) {
     if (drive?.setFreeArea) {
       const barTop = bottomControls().getBoundingClientRect().top;
       const w = canvas.clientWidth;
-      if (!narrow.matches) drive.setFreeArea(w * 0.62, 0, w, barTop);
+      // The club keeps its LED wall right of the text column; the flat picture starts past the wash.
+      const flat = document.documentElement.classList.contains('no-webgl');
+      if (!narrow.matches) drive.setFreeArea(flat ? w * 0.62 : stage.getBoundingClientRect().right, 0, w, barTop);
       else drive.setFreeArea(0, band < 1 ? stage.getBoundingClientRect().bottom + 56 : barTop * 0.5, w, barTop);
     }
 
@@ -301,8 +304,9 @@ export function mountClub(options: MountOptions = {}) {
       if (section.inert === view.active) section.inert = !view.active;
     });
     const washLevel = phone ? Math.min(1, shown * 2) : 1;
-    wash.style.opacity = String(washLevel * (1 - intro));
-    scrim.style.opacity = String(Math.min(1, intro * (phone ? 2 : 1)));
+    const flat = document.documentElement.classList.contains('no-webgl');
+    wash.style.opacity = String(flat ? washLevel * (1 - intro) : 0);
+    scrim.style.opacity = String(flat ? Math.min(1, intro * (phone ? 2 : 1)) : washLevel);
     // Phone: the wash is only as tall as the text plus a soft edge, so short
     // sections still show the scene below them. Text that reaches the bottom of
     // the stage gets the whole screen.

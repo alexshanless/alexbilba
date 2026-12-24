@@ -77,10 +77,13 @@ for z in (0.62, 1.55):
     box('panel', (DW - 0.3, 0.02, 0.72 if z < 1 else 0.82), (SIMPLE_X, END + 0.06, z), paint_white, bevel=0.02)
 box('lever_plate', (0.05, 0.01, 0.2), (SIMPLE_X - DW / 2 + 0.1, END + 0.06, 1.0), chrome, bevel=0.005)
 box('lever', (0.14, 0.025, 0.025), (SIMPLE_X - DW / 2 + 0.16, END + 0.09, 1.04), chrome, bevel=0.008)
-note = material('paper', hexcolor('#f2efe6'), rough=0.85)
-plane('note', 0.36, 0.3, (SIMPLE_X + 0.02, END + 0.065, 1.62), note, rot=(math.pi / 2, math.radians(-3), math.pi))
+# The note sits proud of the upper panel's face (END + 0.07). Off-white, not paper-white, so the
+# flashlight does not clip it; a faint glow of its own keeps it readable outside the beam.
+note = material('paper', hexcolor('#9a9483'), rough=0.9, spec=0.2, emit=hexcolor('#fff4dc'), strength=0.5)
+plane('note', 0.4, 0.32, (SIMPLE_X + 0.02, END + 0.074, 1.6), note, rot=(math.pi / 2, math.radians(-3), math.pi))
 tape = material('tape', hexcolor('#d9c37f', 0.8), rough=0.4)
-plane('tape', 0.12, 0.04, (SIMPLE_X + 0.02, END + 0.067, 1.775), tape, rot=(math.pi / 2, math.radians(4), math.pi))
+for dx, deg in ((-0.14, 8), (0.16, -6)):
+    plane('tape', 0.11, 0.035, (SIMPLE_X + 0.02 + dx, END + 0.0755, 1.76), tape, rot=(math.pi / 2, math.radians(deg), math.pi))
 font_saira = bpy.data.fonts.load(os.path.join(ROOT, 'reference', 'fonts', 'saira-Saira[wdth,wght].ttf'))
 font_m = bpy.data.fonts.load(os.path.join(ROOT, 'reference', 'fonts', 'michroma-Michroma-Regular.ttf'))
 
@@ -99,8 +102,9 @@ def text(body, font, size, loc, rot, mat, align='CENTER'):
     return obj
 
 
-ink = material('ink', hexcolor('#16171c'), rough=0.6)
-text('Keep it\nsimple', font_saira, 0.085, (SIMPLE_X + 0.02, END + 0.068, 1.62), (math.pi / 2, math.radians(-3), math.pi), ink)
+ink = material('ink', hexcolor('#0b0b0e'), rough=0.9, spec=0.2)
+# Marker strokes: the outline pushed out so the letters are thick enough to survive the bake.
+text('Keep it\nsimple', font_saira, 0.1, (SIMPLE_X + 0.02, END + 0.0765, 1.6), (math.pi / 2, math.radians(-3), math.pi), ink).data.offset = 0.0035
 
 # Party door: black steel, a porthole glowing cobalt, a push bar, a sign.
 box('party', (DW, 0.06, DH), (PARTY_X, END + 0.035, DH / 2), steel, bevel=0.004)
@@ -112,8 +116,10 @@ bars = material('port_bars', emit=ICE, strength=10)
 for i in range(5):
     hgt = 0.06 + 0.12 * abs(math.sin(i * 1.7 + 0.5))
     box('bar', (0.035, 0.01, hgt), (PARTY_X - 0.09 + i * 0.045, END + 0.11, PORT_Z - 0.12 + hgt / 2), bars)
-box('sign', (0.9, 0.012, 0.3), (PARTY_X, END + 0.075, 1.26), material('sign', hexcolor('#f4f6f8'), rough=0.5, emit=hexcolor('#e8eeff'), strength=0.5), bevel=0.004)
-text('FULL ON\nPARTY', font_m, 0.1, (PARTY_X, END + 0.083, 1.26), (math.pi / 2, 0, math.pi), material('sign_ink', hexcolor('#1222d6'), rough=0.5))
+# A lit sign: a black lightbox with glowing letters. The flashlight barely lifts the black face, so
+# the words read the same in the beam and out of it.
+box('sign', (0.9, 0.04, 0.3), (PARTY_X, END + 0.085, 1.26), material('sign', hexcolor('#060608'), rough=0.35, spec=0.4), bevel=0.006)
+text('FULL ON\nPARTY', font_m, 0.1, (PARTY_X, END + 0.1062, 1.26), (math.pi / 2, 0, math.pi), material('sign_ink', hexcolor('#202430'), rough=0.5, emit=ICE, strength=11))
 box('pushbar', (0.8, 0.05, 0.05), (PARTY_X, END + 0.14, 0.98), chrome, bevel=0.015)
 for dx in (-0.38, 0.38):
     box('pushbar_mount', (0.06, 0.08, 0.1), (PARTY_X + dx, END + 0.1, 0.98), chrome, bevel=0.01)

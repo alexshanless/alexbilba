@@ -79,10 +79,12 @@ def dance(kind, phase, rnd):
 
 
 HEIGHTS = [1.82, 1.7, 1.76, 1.66, 1.8, 1.74, 1.68, 1.86]
+# One outline per dance, so neighbours differ: heads read against the wall's light.
+HEADS = ['cap', 'long', 'beanie', 'ponytail', 'afro', 'bun', 'hood', 'short']
 for row in range(ROWS):
     for col in range(COLS):
         pose, lift = dance(row, col / COLS, random.Random(row))
-        o = person(f'p{row}_{col}', pose, body, height=HEIGHTS[row], seed=100 + row * 7)
+        o = person(f'p{row}_{col}', pose, body, height=HEIGHTS[row], seed=100 + row * 7, head_style=HEADS[row])
         x = (col - (COLS - 1) / 2) * CELL_W
         z = (ROWS - 1 - row) * CELL_H - ROWS * CELL_H / 2 + 0.05
         o.location = (x, 0, z + lift)

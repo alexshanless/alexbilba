@@ -38,6 +38,8 @@ interface Paint {
   lit: Rgb;
   peak: Rgb;
   accent: Rgb;
+  /** Lit LEDs: the skin's main color halfway to its light color, saturated. Peaks alone go white. */
+  glow: Rgb;
 }
 
 /** Where a particle left the picture, for the room to carry on. Picture fractions, 0 to 1. */
@@ -85,6 +87,7 @@ function paintOf(skin: Skin): Paint {
     lit: hex(skin.lit),
     peak: hex(skin.peak),
     accent: hex(skin.accent),
+    glow: mix(hex(skin.background), hex(skin.lit), 0.45),
   };
 }
 
@@ -210,9 +213,9 @@ function matrixEra(): EraPainter {
         const y = oy + (Math.floor(i / cols) + 0.5) * pitch;
         if (Math.floor(i / cols) < top) continue;
         const v = glow[i];
-        // The top four segments and the caps burn hotter, like the red end of a meter.
-        const hot = on === 3 || Math.floor(i / cols) < top + 4;
-        g.fillStyle = v <= 0.01 ? off : rgba(mix(paint.dim, hot ? paint.peak : paint.lit, v));
+        // Segments in the skin's color, the top four lighter, like the red end of a meter; caps go white.
+        const hot = Math.floor(i / cols) < top + 4;
+        g.fillStyle = v <= 0.01 ? off : rgba(mix(paint.dim, on === 3 ? paint.peak : hot ? paint.lit : paint.glow, v));
         g.beginPath();
         g.arc(x, y, radius, 0, Math.PI * 2);
         g.fill();
@@ -312,7 +315,7 @@ function pixelEra(): EraPainter {
       const ox = (w - cols * pitch) / 2;
       const oy = (h - rows * pitch) / 2;
       const size = pitch * 0.84;
-      const shades = [rgba(paint.dim, 0.32), rgba(mix(paint.dim, paint.lit, 0.45)), rgba(paint.lit), rgba(paint.peak)];
+      const shades = [rgba(paint.dim, 0.32), rgba(mix(paint.dim, paint.glow, 0.55)), rgba(paint.glow), rgba(paint.lit)];
       for (let s = 0; s < 4; s++) {
         g.fillStyle = shades[s];
         for (let i = 0; i < px.length; i++) {
@@ -367,15 +370,16 @@ function playerEra(): EraPainter {
         const len = ring * 0.08 + bars[i] * reach;
         const cos = Math.cos(a);
         const sin = Math.sin(a);
-        tg.strokeStyle = rgba(mix(paint.lit, paint.peak, bars[i]), 0.9);
+        const v = bars[i];
+        tg.strokeStyle = rgba(v > 0.8 ? mix(paint.lit, paint.peak, (v - 0.8) / 0.2) : mix(paint.glow, paint.lit, v / 0.8), 0.9);
         tg.beginPath();
         tg.moveTo(cx + cos * ring, cy + sin * ring);
         tg.lineTo(cx + cos * (ring + len), cy + sin * (ring + len));
         tg.stroke();
       }
       const back = g.createRadialGradient(cx, cy, ring * 0.5, cx, cy, Math.max(w, h) * 0.7);
-      back.addColorStop(0, rgba(mix(paint.deep, paint.ink, 0.25)));
-      back.addColorStop(1, rgba(mix(paint.ink, [0, 0, 0], 0.4)));
+      back.addColorStop(0, rgba(mix(paint.ink, paint.deep, 0.3)));
+      back.addColorStop(1, rgba(mix(paint.ink, [0, 0, 0], 0.55)));
       g.fillStyle = back;
       g.fillRect(0, 0, w, h);
       g.drawImage(trail, 0, 0);
@@ -412,7 +416,7 @@ function playerEra(): EraPainter {
         g.rotate(spin / 4);
         g.setLineDash([disc * 0.2, disc * 0.12]);
         g.lineWidth = Math.max(1.5, h * 0.008);
-        g.strokeStyle = rgba(paint.lit, 0.7);
+        g.strokeStyle = rgba(paint.glow, 0.9);
         g.beginPath();
         g.arc(0, 0, disc, 0, Math.PI * 2);
         g.stroke();
@@ -423,11 +427,11 @@ function playerEra(): EraPainter {
       const ty = wide ? h * 0.46 : cy + ring + reach + size * 2.6;
       g.textAlign = 'left';
       g.textBaseline = 'alphabetic';
-      label(g, show.disc ? 'Now playing' : 'No disc', tx, ty - size * 1.4, size * 0.6, rgba(paint.lit), 400);
-      label(g, show.disc ? show.disc.label : 'Pick a disc', tx, ty, size, rgba(paint.peak));
+      label(g, show.disc ? 'Now playing' : 'No disc', tx, ty - size * 1.4, size * 0.6, rgba(paint.glow), 400);
+      label(g, show.disc ? show.disc.label : 'Pick a disc', tx, ty, size, rgba(paint.lit));
       g.shadowColor = rgba(paint.lit);
       g.shadowBlur = u * 0.02;
-      label(g, ERAS[2].year, u * 0.08, u * 0.11, u * 0.055, rgba(paint.peak), 400);
+      label(g, ERAS[2].year, u * 0.08, u * 0.11, u * 0.055, rgba(paint.lit), 400);
       g.shadowBlur = 0;
     },
   };
@@ -443,100 +447,97 @@ const TUBE_BANDS: [number, number][] = [[0, 0.08], [0.45, 0.8], [0.04, 0.18], [0
 function glassEra(): EraPainter {
   const meters = new Float32Array(4);
   const caps = new Float32Array(4);
-  const capsule = (g: Ctx, x: number, y: number, w: number, h: number) => {
-    const r = Math.min(w / 2, h / 2);
+  const panel = (g: Ctx, x: number, y: number, w: number, h: number, r: number) => {
     g.beginPath();
     g.roundRect(x, y, w, h, r);
   };
   return {
     draw({ g, w, h, u, pulse, dt, still, show, paint }) {
-      const floor = h * 0.7;
+      // Four tall glass meters across the whole wall, a glossy floor under them.
+      const floor = h * 0.84;
       const sky = g.createLinearGradient(0, 0, 0, floor);
-      sky.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.5)));
-      sky.addColorStop(1, rgba(mix(paint.deep, paint.ink, 0.35)));
+      sky.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.55)));
+      sky.addColorStop(1, rgba(mix(paint.deep, paint.ink, 0.45)));
       g.fillStyle = sky;
       g.fillRect(0, 0, w, floor);
-      const ground = g.createLinearGradient(0, floor, 0, h);
-      ground.addColorStop(0, rgba(mix(paint.deep, paint.ink, 0.6)));
-      ground.addColorStop(1, rgba(mix(paint.ink, [0, 0, 0], 0.6)));
-      g.fillStyle = ground;
+      g.fillStyle = rgba(mix(paint.ink, [0, 0, 0], 0.5));
       g.fillRect(0, floor, w, h - floor);
 
-      const tw = Math.min(w * 0.12, h * 0.2);
-      const gap = Math.min((w - 4 * tw) / 5, tw * 0.9);
-      const left = (w - (4 * tw + 3 * gap)) / 2;
-      const top = h * 0.14;
-      const th = floor - top - h * 0.02;
+      const m = w * 0.035;
+      const gap = w * 0.024;
+      const tw = (w - 2 * m - 3 * gap) / 4;
+      const top = h * 0.15;
+      const th = floor - top - h * 0.015;
+      const r = Math.min(tw * 0.2, th * 0.18);
       for (let i = 0; i < 4; i++) {
         const [a, b] = TUBE_BANDS[i];
         const fader = show.faders[i] ?? 1;
-        meters[i] = follow(meters[i], fader * (0.25 + 0.75 * bandLevel(pulse.levels, a, b)), dt, still, 0.06, 0.4);
+        meters[i] = follow(meters[i], fader * (0.2 + 0.8 * bandLevel(pulse.levels, a, b)), dt, still, 0.06, 0.4);
         caps[i] = still ? meters[i] : Math.max(meters[i], caps[i] - 0.25 * dt);
       }
       const tube = (i: number, reflection: boolean) => {
-        const x = left + i * (tw + gap);
-        // Glass body.
-        capsule(g, x, top, tw, th);
-        g.fillStyle = rgba(paint.lit, 0.1);
+        const x = m + i * (tw + gap);
+        panel(g, x, top, tw, th, r);
+        g.fillStyle = rgba(paint.glow, 0.08);
         g.fill();
-        // The liquid level, clipped to the tube.
         g.save();
-        capsule(g, x, top, tw, th);
+        panel(g, x, top, tw, th, r);
         g.clip();
+        // The liquid: the skin's color, lighter at the surface. White is kept for the peak line.
         const level = meters[i] * th;
-        const liquid = g.createLinearGradient(0, top + th - level, 0, top + th);
-        liquid.addColorStop(0, rgba(paint.peak));
-        liquid.addColorStop(0.35, rgba(paint.lit));
-        liquid.addColorStop(1, rgba(mix(paint.lit, paint.deep, 0.5)));
+        const surface = top + th - level;
+        const liquid = g.createLinearGradient(0, surface, 0, top + th);
+        liquid.addColorStop(0, rgba(paint.lit));
+        liquid.addColorStop(0.06, rgba(paint.glow));
+        liquid.addColorStop(1, rgba(mix(paint.glow, paint.deep, 0.6)));
         g.fillStyle = liquid;
-        g.fillRect(x, top + th - level, tw, level);
-        g.fillStyle = rgba(paint.peak, 0.9);
-        g.fillRect(x, top + th - caps[i] * th - h * 0.006, tw, h * 0.012);
+        g.fillRect(x, surface, tw, level);
+        // Scale ticks etched in the glass.
+        g.fillStyle = rgba(paint.ink, 0.5);
+        for (let k = 1; k < 10; k++) g.fillRect(x + tw * 0.08, top + (th * k) / 10, tw * (k % 5 ? 0.1 : 0.2), Math.max(1, h * 0.004));
+        g.fillStyle = rgba(paint.peak, 0.95);
+        g.fillRect(x, top + th - caps[i] * th - h * 0.005, tw, Math.max(2, h * 0.01));
         g.restore();
         if (reflection) return;
-        // Shine: a soft band down the left and a bright cap at the top.
+        // Glass: a soft shine down one side, a thin rim in the skin's light color.
         const shine = g.createLinearGradient(x, 0, x + tw, 0);
-        shine.addColorStop(0, rgba([255, 255, 255], 0));
-        shine.addColorStop(0.18, rgba([255, 255, 255], 0.42));
-        shine.addColorStop(0.36, rgba([255, 255, 255], 0.04));
-        shine.addColorStop(1, rgba([255, 255, 255], 0));
-        capsule(g, x + tw * 0.08, top + tw * 0.12, tw * 0.84, th * 0.88);
+        shine.addColorStop(0, rgba(paint.lit, 0));
+        shine.addColorStop(0.12, rgba(paint.lit, 0.22));
+        shine.addColorStop(0.3, rgba(paint.lit, 0.02));
+        shine.addColorStop(1, rgba(paint.lit, 0));
+        panel(g, x + tw * 0.05, top + r * 0.4, tw * 0.9, th - r * 0.8, r * 0.8);
         g.fillStyle = shine;
         g.fill();
         g.lineWidth = Math.max(1, h * 0.006);
-        g.strokeStyle = rgba(paint.peak, 0.45);
-        capsule(g, x, top, tw, th);
+        g.strokeStyle = rgba(paint.lit, 0.55);
+        panel(g, x, top, tw, th, r);
         g.stroke();
       };
       for (let i = 0; i < 4; i++) tube(i, false);
-      // The mirror image on the glossy floor, fading out.
+      // The mirror image on the glossy floor, short and fading.
       g.save();
       g.beginPath();
       g.rect(0, floor, w, h - floor);
       g.clip();
       g.translate(0, floor * 2);
       g.scale(1, -1);
-      g.globalAlpha = 0.28;
+      g.globalAlpha = 0.22;
       for (let i = 0; i < 4; i++) tube(i, true);
       g.restore();
-      const fadeOut = g.createLinearGradient(0, floor, 0, floor + h * 0.22);
-      fadeOut.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.6), 0));
+      const fadeOut = g.createLinearGradient(0, floor, 0, h);
+      fadeOut.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.6), 0.2));
       fadeOut.addColorStop(1, rgba(mix(paint.ink, [0, 0, 0], 0.6), 1));
       g.fillStyle = fadeOut;
       g.fillRect(0, floor, w, h - floor);
+      // Names inside the glass, near the foot, over the liquid's dark end.
       g.textAlign = 'center';
       g.textBaseline = 'alphabetic';
       const names = show.faderNames ?? ['Workflow', 'Frontend', 'Backend', 'Glue'];
       for (let i = 0; i < 4; i++) {
-        label(g, names[i] ?? '', left + i * (tw + gap) + tw / 2, floor + u * 0.11, Math.min(u * 0.06, tw * 0.3), rgba(paint.peak));
+        label(g, names[i] ?? '', m + i * (tw + gap) + tw / 2, top + th - h * 0.05, Math.min(u * 0.075, tw * 0.16), rgba(paint.peak));
       }
       g.textAlign = 'left';
-      const year = g.createLinearGradient(0, u * 0.04, 0, u * 0.11);
-      year.addColorStop(0, rgba(paint.peak));
-      year.addColorStop(1, rgba(paint.lit));
-      label(g, ERAS[3].year, u * 0.08, u * 0.1, u * 0.06, '', 600);
-      g.fillStyle = year;
-      g.fillText(ERAS[3].year, u * 0.08, u * 0.1);
+      label(g, ERAS[3].year, m, h * 0.1, u * 0.06, rgba(paint.lit), 600);
     },
   };
 }
@@ -557,7 +558,8 @@ function flatEra(): EraPainter {
   let level = 0.4;
   return {
     draw({ g, w, h, u, pulse, dt, still, show, paint }) {
-      g.fillStyle = rgba(paint.background);
+      // A near-black field, so the wall reads as a picture in the dark and not a blue slab.
+      g.fillStyle = rgba(mix(paint.ink, [0, 0, 0], 0.3));
       g.fillRect(0, 0, w, h);
       const m = w * 0.06;
       const span = w - m * 2;
@@ -579,7 +581,7 @@ function flatEra(): EraPainter {
       g.rect(px, 0, w - px, h);
       g.clip();
       wave();
-      g.fillStyle = rgba(mix(paint.background, paint.lit, 0.55));
+      g.fillStyle = rgba(mix(paint.ink, paint.glow, 0.4));
       g.fill();
       g.restore();
       g.save();
@@ -587,7 +589,7 @@ function flatEra(): EraPainter {
       g.rect(0, 0, px, h);
       g.clip();
       wave();
-      g.fillStyle = rgba(paint.peak);
+      g.fillStyle = rgba(paint.glow);
       g.fill();
       g.restore();
       // Playhead.
@@ -606,24 +608,28 @@ function flatEra(): EraPainter {
       for (let k = 0; k < 4; k++) {
         const x = m + (k / 4) * span;
         const active = at >= k / 4 && at < (k + 1) / 4;
-        g.fillStyle = rgba(paint.peak, active ? 1 : 0.55);
+        // The active marker is the one peak on this wall: white. The rest in the skin's light color.
+        g.fillStyle = rgba(paint.lit, active ? 1 : 0.55);
         g.fillRect(x, mid + amp * 0.7, Math.max(1, line / 2), base - mid - amp * 0.7 - size);
         g.beginPath();
         g.arc(x + size * 0.5, base, size * 0.95, 0, Math.PI * 2);
-        if (active) g.fill();
+        if (active) {
+          g.fillStyle = rgba(paint.peak);
+          g.fill();
+        }
         else {
           g.lineWidth = Math.max(1, line / 2);
-          g.strokeStyle = rgba(paint.peak, 0.7);
+          g.strokeStyle = rgba(paint.lit, 0.7);
           g.stroke();
         }
         g.textAlign = 'center';
-        label(g, String(k + 1), x + size * 0.5, base + size * 0.05, size, rgba(active ? paint.background : paint.peak), 600);
+        label(g, String(k + 1), x + size * 0.5, base + size * 0.05, size, rgba(active ? paint.ink : paint.lit), 600);
         g.textAlign = 'left';
-        if (roomy) label(g, steps[k] ?? '', x + size * 1.9, base + size * 0.05, size, rgba(paint.peak, active ? 1 : 0.75), active ? 600 : 400);
+        if (roomy) label(g, steps[k] ?? '', x + size * 1.9, base + size * 0.05, size, rgba(active ? paint.peak : paint.lit, active ? 1 : 0.75), active ? 600 : 400);
         else if (active) label(g, steps[k] ?? '', m, base + size * 2.4, size, rgba(paint.peak), 600);
       }
       g.textBaseline = 'alphabetic';
-      label(g, ERAS[4].year, m, u * 0.11, u * 0.05, rgba(paint.peak), 400, 'Michroma');
+      label(g, ERAS[4].year, m, u * 0.11, u * 0.05, rgba(paint.lit), 400, 'Michroma');
     },
   };
 }
@@ -632,9 +638,10 @@ function flatEra(): EraPainter {
 // 6. Today: smooth full-resolution ribbons of light and flowing particles.
 // Particles leaving the picture are reported, so the room can carry them on.
 
-const RIBBONS = 4;
-const STRANDS = 9;
-const PARTICLES = 170;
+const STRANDS = 28;
+const SPARKS = 260;
+/** Light rays across the wall: the spectrum, bass on the left, highs on the right. */
+const RAYS = 72;
 
 function flowEra(): EraPainter {
   let low = 0.3;
@@ -647,75 +654,109 @@ function flowEra(): EraPainter {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const parts = Array.from({ length: PARTICLES }, () => ({ x: random(), y: random(), life: random() }));
-  const respawn = (p: { x: number; y: number; life: number }) => {
-    p.x = 0.3 + random() * 0.4;
-    p.y = 0.3 + random() * 0.4;
-    p.life = 0;
-  };
+  const rays = new Float32Array(RAYS);
+  const sparks = Array.from({ length: SPARKS }, () => ({ x: random(), y: random(), life: random() * 2, speed: 0.5 + random() }));
+  /** The strands' shared flow: a height on the wall at x for strand row j. */
+  const strandY = (x: number, j: number, h: number, swing: number) =>
+    h * (0.08 + 0.84 * (j / (STRANDS - 1)))
+    + swing * Math.sin(x * (2.2 + 0.4 * Math.sin(j * 0.7)) + time * (0.8 + 0.03 * j) + j * 0.45)
+    + swing * 0.45 * Math.sin(x * 5.3 - time * 1.3 + j * 1.1);
   return {
     draw({ g, w, h, u, pulse, dt, still, paint, exits }) {
-      low = follow(low, bandLevel(pulse.levels, 0, 0.15), dt, still, 0.12, 0.5);
-      middle = follow(middle, bandLevel(pulse.levels, 0.15, 0.5), dt, still, 0.12, 0.5);
-      high = follow(high, bandLevel(pulse.levels, 0.5, 1), dt, still, 0.12, 0.5);
+      // Smooth, never blinking: fast enough to follow the music, too slow to flash.
+      low = follow(low, bandLevel(pulse.levels, 0, 0.12), dt, still, 0.1, 0.45);
+      middle = follow(middle, bandLevel(pulse.levels, 0.12, 0.5), dt, still, 0.1, 0.45);
+      high = follow(high, bandLevel(pulse.levels, 0.5, 1), dt, still, 0.08, 0.35);
       level = follow(level, pulse.level, dt, still, 0.15, 0.6);
-      time = still ? 12 : time + dt * (0.35 + 0.5 * level);
+      time = still ? 12 : time + dt * (0.45 + 0.6 * level);
+
       const back = g.createLinearGradient(0, 0, 0, h);
-      back.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.45)));
-      back.addColorStop(1, rgba(mix(paint.deep, paint.ink, 0.55)));
+      back.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.7)));
+      back.addColorStop(1, rgba(mix(paint.ink, [0, 0, 0], 0.35)));
       g.fillStyle = back;
       g.fillRect(0, 0, w, h);
       g.globalCompositeOperation = 'lighter';
-      const steps = 120;
-      g.lineWidth = Math.max(1, h * 0.004);
-      for (let k = 0; k < RIBBONS; k++) {
-        const color = k % 2 ? paint.peak : paint.lit;
-        const swing = h * (0.12 + 0.2 * (k % 2 ? middle : low));
-        const width = h * (0.04 + 0.08 * (k % 2 ? high : middle));
-        for (let j = 0; j < STRANDS; j++) {
-          g.strokeStyle = rgba(color, 0.14 + 0.2 * level);
-          g.beginPath();
-          for (let s = 0; s <= steps; s++) {
-            const u = s / steps;
-            const x = u * w;
-            const centre = h * (0.5 + (k - 1.5) * 0.06)
-              + swing * Math.sin(u * Math.PI * (1.6 + k * 0.35) + time * (0.9 + k * 0.23) + k * 1.7)
-              + h * 0.05 * Math.sin(u * 9 - time * 1.4 + k);
-            const twist = u * Math.PI * 2.2 + time * (0.6 + 0.1 * k) + k;
-            const y = centre + width * Math.cos(twist + (j / STRANDS) * Math.PI);
-            if (s === 0) g.moveTo(x, y);
-            else g.lineTo(x, y);
-          }
-          g.stroke();
-        }
+
+      // The spectrum as light rays rising across the whole wall, soft at the top.
+      const rw = w / RAYS;
+      for (let i = 0; i < RAYS; i++) {
+        const band = (i / RAYS) * 0.92;
+        rays[i] = follow(rays[i], bandLevel(pulse.levels, band, band + 0.92 / RAYS), dt, still, 0.07, 0.35);
+        const v = rays[i];
+        const top = h * (1 - (0.22 + 0.76 * v));
+        const ray = g.createLinearGradient(0, top, 0, h);
+        ray.addColorStop(0, rgba(v > 0.85 ? paint.peak : paint.lit, 0));
+        ray.addColorStop(0.08, rgba(v > 0.85 ? paint.peak : paint.lit, 0.55 * v));
+        ray.addColorStop(0.45, rgba(paint.glow, 0.35 + 0.25 * v));
+        ray.addColorStop(1, rgba(paint.glow, 0.12));
+        g.fillStyle = ray;
+        g.fillRect(i * rw + rw * 0.18, top, rw * 0.64, h - top);
       }
-      // Particles in a flow field: outward from the middle, curling with the music.
-      const speed = 0.05 + 0.22 * level;
-      const r = Math.max(1, h * 0.006);
-      for (const p of parts) {
-        const dx = p.x - 0.5;
-        const dy = p.y - 0.5;
-        const angle = Math.atan2(dy, dx) + Math.sin(p.y * 6 + time) * 0.9 + Math.cos(p.x * 4 - time * 0.7) * 0.5;
-        const vx = Math.cos(angle) * speed;
-        const vy = Math.sin(angle) * speed * 0.6;
+
+      // Bass: an aurora rising from the floor of the picture, three curtains deep.
+      for (let k = 0; k < 3; k++) {
+        const rise = h * (0.3 + 0.45 * low) * (1 - k * 0.2);
+        const curtain = g.createLinearGradient(0, h - rise, 0, h);
+        const color = k === 1 ? paint.lit : paint.glow;
+        curtain.addColorStop(0, rgba(color, 0));
+        curtain.addColorStop(0.55, rgba(color, 0.16 + 0.2 * low));
+        curtain.addColorStop(1, rgba(color, 0.3 + 0.25 * low));
+        g.fillStyle = curtain;
+        g.beginPath();
+        g.moveTo(0, h);
+        for (let s = 0; s <= 48; s++) {
+          const x = s / 48;
+          const crest = h - rise * (0.75 + 0.25 * Math.sin(x * (3 + k) + time * (0.6 + 0.2 * k) + k * 2));
+          g.lineTo(x * w, crest);
+        }
+        g.lineTo(w, h);
+        g.closePath();
+        g.fill();
+      }
+
+      // Mids: a dense field of strands across the whole wall, swinging wider as the mids rise.
+      const swing = h * (0.015 + 0.09 * middle);
+      const steps = 96;
+      for (let j = 0; j < STRANDS; j++) {
+        const lift = 1 - Math.abs(j / (STRANDS - 1) - 0.55) * 1.2;
+        const core = j % 7 === 3;
+        g.lineWidth = Math.max(1, h * (core ? 0.009 : 0.005));
+        g.strokeStyle = rgba(core || j % 3 === 0 ? paint.lit : paint.glow, (core ? 0.35 : 0.2) + (0.4 * middle) * (0.5 + 0.5 * lift));
+        g.beginPath();
+        for (let s = 0; s <= steps; s++) {
+          const x = s / steps;
+          const y = strandY(x * Math.PI * 2, j, h, swing);
+          if (s === 0) g.moveTo(0, y);
+          else g.lineTo(x * w, y);
+        }
+        g.stroke();
+      }
+
+      // Highs: sparks riding the strands, brighter and faster with the highs; the hottest go white.
+      const r = Math.max(1, h * 0.005);
+      for (const p of sparks) {
         if (!still) {
-          p.x += vx * dt;
-          p.y += vy * dt;
+          p.x += dt * p.speed * (0.04 + 0.2 * high);
           p.life += dt;
         }
-        if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) {
-          if (exits.length < 48) exits.push({ u: clamp01(p.x), v: clamp01(p.y), dx: vx, dy: vy });
-          respawn(p);
+        const j = (p.y * (STRANDS - 1)) | 0;
+        const y = strandY(p.x * Math.PI * 2, j, h, swing) / h;
+        if (p.x > 1) {
+          if (exits.length < 48) exits.push({ u: 1, v: clamp01(y), dx: 0.3 * p.speed, dy: (random() - 0.5) * 0.2 });
+          p.x = 0;
+          p.y = random();
+          p.life = 0;
           continue;
         }
-        const a = Math.min(1, p.life * 2) * (0.35 + 0.5 * high);
-        g.fillStyle = rgba(paint.peak, a);
+        const twinkle = 0.5 + 0.5 * Math.sin(p.life * 7 + p.speed * 20);
+        const a = Math.min(1, p.life * 2) * (0.2 + 0.8 * high) * (0.4 + 0.6 * twinkle);
+        g.fillStyle = rgba(twinkle > 0.85 && high > 0.45 ? paint.peak : paint.lit, a);
         g.beginPath();
-        g.arc(p.x * w, p.y * h, r * (1 + 1.5 * level), 0, Math.PI * 2);
+        g.arc(p.x * w, y * h, r * (1 + 1.4 * high), 0, Math.PI * 2);
         g.fill();
       }
       g.globalCompositeOperation = 'source-over';
-      label(g, ERAS[5].year, u * 0.08, u * 0.1, u * 0.05, rgba(paint.peak), 300);
+      label(g, ERAS[5].year, u * 0.08, u * 0.1, u * 0.05, rgba(paint.lit), 300);
     },
   };
 }
