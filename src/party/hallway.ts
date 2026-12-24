@@ -2,6 +2,7 @@ import './hallway.css';
 import { createParty } from '../audio/party';
 import { site } from '../content/site';
 import { createPulse } from '../pulse/pulse';
+import type { World } from '../world/types';
 
 // The hallway at / and /party (SPEC 3): flip the switch (sound starts,
 // muffled), sweep the flashlight, and the bass gets louder and clearer near
@@ -37,6 +38,44 @@ readout.hidden = !debug;
 // The club and its 3D code load when the switch is flipped, not before.
 let clubModule: Promise<typeof import('./index')> | null = null;
 const loadClub = () => (clubModule ??= import('./index'));
+
+// ---- the hallway in 3D: loads with the switch, shares its renderer with the club ----
+// Until it is ready (or without WebGL) the painted hallway stays.
+let world: World | null = null;
+let worldCanvas: HTMLCanvasElement | null = null;
+let three = false;
+async function start3d() {
+  if (new URLSearchParams(location.search).has('nowebgl')) return;
+  try {
+    const [{ createClubWorld }, { loadParams }] = await Promise.all([import('../world/clubWorld'), import('./tuning')]);
+    if (leaving) return;
+    worldCanvas = Object.assign(document.createElement('canvas'), { className: 'hall-world' });
+    worldCanvas.setAttribute('aria-hidden', 'true');
+    document.body.prepend(worldCanvas);
+    world = createClubWorld(worldCanvas, site.sections.map((section) => section.track), loadParams(), { entrance: true });
+    world.resize(innerWidth, innerHeight);
+    world.setCompact(matchMedia('(max-width: 899px)').matches);
+    await world.entrance!.ready;
+    if (leaving) return;
+    three = true;
+    hall.classList.add('three');
+    placeDoors();
+  } catch (error) {
+    // No WebGL or the assets failed: the painted hallway carries on.
+    console.warn('hallway 3D', error);
+    worldCanvas?.remove();
+    world = null;
+  }
+}
+
+/** Puts the door buttons over the doors in the picture. */
+function placeDoors() {
+  if (!three || !world?.entrance) return;
+  const rects = world.entrance.doors();
+  for (const [door, r] of [[simpleDoor, rects.simple], [partyDoor, rects.party]] as const) {
+    Object.assign(door.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  }
+}
 /** /party#stack and the like: the section to open on. */
 const startSection = Math.max(0, site.sections.findIndex((section) => `#${section.id}` === location.hash));
 
@@ -52,6 +91,7 @@ function torch(x: number, y: number) {
     paint.style.setProperty('--glow', String(0.62 + 0.38 * clamp(1 - dp / 200, 0, 1)));
   }
   if (!leaving) party.engine?.setHallway(near);
+  world?.entrance?.aim(x, y);
 }
 
 function fitLeak() {
@@ -63,6 +103,7 @@ function lights() {
   if (hall.classList.contains('lit')) return;
   party.unlock();
   void loadClub();
+  void start3d();
   const box = switchButton.getBoundingClientRect();
   hall.classList.add('flick');
   setTimeout(() => {
@@ -116,6 +157,12 @@ function enter(mode: 'party' | 'simple') {
   } else {
     party.engine?.hush();
   }
+  if (three && world?.entrance && mode === 'party') {
+    // The door opens in the picture and the camera walks through; the party's text comes up as it arrives.
+    hall.classList.add('go3d');
+    void world.entrance.walk();
+    return;
+  }
   if (calm.matches) return void show(mode);
   const r = door.getBoundingClientRect();
   scene.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height * 0.5}px`;
@@ -134,7 +181,7 @@ async function show(mode: 'party' | 'simple') {
   hall.remove();
   stopped = true;
   if (location.pathname !== '/party') history.pushState(null, '', `/party${location.hash}`);
-  const lab = mountParty(party);
+  const lab = mountParty(party, world && worldCanvas ? { world, canvas: worldCanvas } : undefined);
   if (startSection > 0) lab.jumpTo(startSection);
   const stage = document.getElementById('stage');
   if (stage) {
@@ -150,14 +197,29 @@ document.addEventListener('visibilitychange', () => {
 // ---- the door pulses with the kick it is leaking ----
 let stopped = false;
 let readoutAt = 0;
+let lastFrame = 0;
+let shown = false;
 function frame(now: number) {
   if (stopped) return;
   requestAnimationFrame(frame);
+  const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
+  lastFrame = now;
+  if (world) {
+    world.render(pulse, dt);
+    if (three && !leaving) placeDoors();
+    // Most of the way in: hand over to the party page; the world keeps running.
+    if (leaving && !shown && (world.entrance?.progress() ?? 0) >= 0.7) {
+      shown = true;
+      void show('party');
+    }
+  }
   party.driver.frozenBeat = calm.matches ? 17.4 : null;
   party.driver.update(pulse, now / 1000);
   const on = party.driver.live;
   const k = on ? pulse.kick : 0;
-  if (!leaving) {
+  if (three) {
+    partyDoor.style.transform = 'none';
+  } else if (!leaving) {
     const p = k * (0.25 + near * 0.75);
     partyDoor.style.transform = `scale(${1 + p * 0.022})`;
     leak.style.opacity = String(0.35 + p * 0.65);
@@ -178,9 +240,12 @@ addEventListener('popstate', () => {
   if (stopped) location.reload();
 });
 
-addEventListener('resize', fitLeak);
+addEventListener('resize', () => {
+  fitLeak();
+  world?.resize(innerWidth, innerHeight);
+});
 fitLeak();
 requestAnimationFrame(frame);
 
 // Hooks for automated checks: in dev, or with ?debug.
-if (import.meta.env.DEV || debug) Object.assign(window, { __lab: { party, pulse, near: () => near, torch, lights, enter } });
+if (import.meta.env.DEV || debug) Object.assign(window, { __lab: { party, pulse, near: () => near, torch, lights, enter, world: () => world } });

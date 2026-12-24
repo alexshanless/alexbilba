@@ -8,6 +8,7 @@ import type { PadKit, ScratchDeck } from '../toys/types';
 import { mountDiscShelf } from '../discs';
 import { mountFaderBank } from '../faders';
 import { mountClub } from './mount';
+import type { World } from '../world/types';
 
 /** How hard each pad shakes the scene: kick, snare, clap, hat, tom, zap, horn, cowbell. */
 const PAD_SHOCK = [1, 0.7, 0.7, 0.45, 0.85, 0.8, 0.9, 0.55];
@@ -17,7 +18,7 @@ const PAD_SHOCK = [1, 0.7, 0.7, 0.45, 0.85, 0.8, 0.9, 0.55];
 // sound button and skins; the jog wheel and pads join it once sound is on.
 // Used by /party (after the hallway) and /lab/club.
 
-export function mountParty(party: Party) {
+export function mountParty(party: Party, existing?: { world: World; canvas: HTMLCanvasElement }) {
   const mixes = site.sections.map((section) => section.mix);
   const root = document.documentElement;
   const pulse = createPulse(118);
@@ -109,6 +110,7 @@ export function mountParty(party: Party) {
 
   let shownEra = -1;
   lab = mountClub({
+    existing,
     driver: party.driver,
     pulse,
     bar: {

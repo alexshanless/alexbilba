@@ -34,7 +34,36 @@ export interface WorldStats {
   scene: string;
 }
 
+/** A screen rectangle in CSS px. */
+export interface ScreenRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The way in: the hallway behind the club's back wall, lit by a flashlight,
+ * and the walk through the party door to the first section's view, with no cut.
+ */
+export interface Entrance {
+  /** Resolves once the hallway and the club are drawn in full. */
+  readonly ready: Promise<void>;
+  /** True until the walk ends: the hallway owns the camera. */
+  readonly active: boolean;
+  /** Points the flashlight at a spot on the canvas, in CSS px. */
+  aim(x: number, y: number): void;
+  /** Where the doors are on screen, for the buttons over them. */
+  doors(): { party: ScreenRect; simple: ScreenRect };
+  /** Opens the party door and walks in. Resolves when the camera has reached the first section's view. */
+  walk(): Promise<void>;
+  /** 0 to 1 along the walk. */
+  progress(): number;
+}
+
 export interface World {
+  /** Present when the world was made with the hallway in front of it. */
+  readonly entrance?: Entrance;
   /**
    * Phones: the share of the screen height the text may use, from the top.
    * Tall sections scroll inside it so the rest of the scene stays clear. 1 = all of it.
@@ -72,7 +101,7 @@ export interface World {
   setAdaptive(on: boolean): void;
 }
 
-export type WorldFactory = (canvas: HTMLCanvasElement, stopLabels: string[], params: WorldParams) => World;
+export type WorldFactory = (canvas: HTMLCanvasElement, stopLabels: string[], params: WorldParams, options?: { entrance?: boolean }) => World;
 
 /** Most shockwaves a world starts per second: keeps pad mashing at 3 flashes a second or fewer. */
 export const SHOCK_PER_SECOND = 3;

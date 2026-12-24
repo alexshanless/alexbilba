@@ -17,6 +17,7 @@ import { loadParams, mountTuning, type LabParams } from './tuning';
 const TEMPLATE = `
   <canvas id="world" aria-hidden="true"></canvas>
   <div id="wash" aria-hidden="true"></div>
+  <div id="scrim" aria-hidden="true"></div>
   <main id="stage"></main>
   <button id="next" type="button" class="next" inert></button>
   <div id="spacer" aria-hidden="true"></div>
@@ -46,6 +47,8 @@ export interface MountOptions {
   pulse?: Pulse;
   /** Jog wheel offset in beats, read every frame: nudges every beat-driven visual. */
   scratch?: () => number;
+  /** A world already running on its own canvas (the hallway's walk in): mounted as is. */
+  existing?: { world: World; canvas: HTMLCanvasElement };
 }
 
 export function mountClub(options: MountOptions = {}) {
@@ -54,6 +57,8 @@ export function mountClub(options: MountOptions = {}) {
 
   let canvas = $<HTMLCanvasElement>('world');
   const wash = $<HTMLElement>('wash');
+  // Intro has no wash: its text sits over the dark side of the room, with a soft shade behind it.
+  const scrim = $<HTMLElement>('scrim');
   const stage = $<HTMLElement>('stage');
   const next = $<HTMLButtonElement>('next');
   const spacer = $<HTMLElement>('spacer');
@@ -86,9 +91,15 @@ export function mountClub(options: MountOptions = {}) {
   let drive: World | null = null;
   // ?nowebgl tries the fallback on a machine that has WebGL.
   const forceFlat = new URLSearchParams(location.search).has('nowebgl');
+  if (options.existing) {
+    canvas.replaceWith(options.existing.canvas);
+    canvas = options.existing.canvas;
+    canvas.id = 'world';
+    canvas.className = '';
+  }
   try {
     if (forceFlat) throw new Error('WebGL skipped (?nowebgl)');
-    drive = (options.world ?? createClubWorld)(canvas, labels, params);
+    drive = options.existing?.world ?? (options.world ?? createClubWorld)(canvas, labels, params);
   } catch (error) {
     console.warn(error);
     document.documentElement.classList.add('no-webgl');
@@ -268,6 +279,7 @@ export function mountClub(options: MountOptions = {}) {
     const jumping = motion.jumpTarget;
     const phone = narrow.matches;
     let shown = 0;
+    let intro = 0;
     let textBottom = 0;
     sections.forEach((section, i) => {
       const view = sectionView(layout, i, y);
@@ -275,6 +287,7 @@ export function mountClub(options: MountOptions = {}) {
       const passing = jumping !== null && i !== jumping && i !== motion.jumpFrom && !view.active;
       const level = passing ? 0 : view.opacity;
       shown = Math.max(shown, level);
+      if (i === 0) intro = level;
       // Phone: the text clears before the wash behind it does, and comes back
       // only once the wash is solid again, so text never sits over a visible car.
       const opacity = phone ? Math.min(1, Math.max(0, (level - 0.5) * 2)) : level;
@@ -287,7 +300,9 @@ export function mountClub(options: MountOptions = {}) {
       section.style.visibility = opacity > 0 ? 'visible' : 'hidden';
       if (section.inert === view.active) section.inert = !view.active;
     });
-    wash.style.opacity = phone ? String(Math.min(1, shown * 2)) : '1';
+    const washLevel = phone ? Math.min(1, shown * 2) : 1;
+    wash.style.opacity = String(washLevel * (1 - intro));
+    scrim.style.opacity = String(Math.min(1, intro * (phone ? 2 : 1)));
     // Phone: the wash is only as tall as the text plus a soft edge, so short
     // sections still show the scene below them. Text that reaches the bottom of
     // the stage gets the whole screen.
@@ -299,6 +314,7 @@ export function mountClub(options: MountOptions = {}) {
       if (h !== washHeight) {
         washHeight = h;
         wash.style.height = `${h}px`;
+        scrim.style.height = `${h}px`;
       }
     } else if (washHeight !== 0) {
       washHeight = 0;
