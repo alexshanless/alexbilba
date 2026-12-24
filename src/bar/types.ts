@@ -52,6 +52,11 @@ export interface StereoBar {
   setVolume(volume: number): void;
   setSound(state: SoundState): void;
   setSkin(id: SkinId): void;
+  /**
+   * The LED wall's era (src/world/eras.ts), by index. The mini display draws
+   * in the same era's style. The page calls it when the wall's era changes.
+   */
+  setEra(index: number): void;
   /** Redraw the mini spectrum from pulse. Call once per animation frame; does nothing while hidden. */
   frame(): void;
   destroy(): void;

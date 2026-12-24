@@ -186,6 +186,12 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
     color = '';
     still = false;
   }
+  let era = 0;
+  void era;
+  function setEra(index: number) {
+    era = index;
+    still = false;
+  }
   function frame() {
     if (!ctx || document.hidden || phone.matches || (reduced.matches && still)) return;
     still = reduced.matches;
@@ -208,7 +214,7 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
   setSkin(options.skin);
   setSound(options.sound);
   return {
-    element, slots: { jog, pads, disc }, setStop, setDisc, setSound, setSkin, setVolume: knob.setVolume, frame,
+    element, slots: { jog, pads, disc }, setStop, setDisc, setSound, setSkin, setEra, setVolume: knob.setVolume, frame,
     destroy() {
       listeners.abort();
       observer.disconnect();

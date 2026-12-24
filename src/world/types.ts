@@ -41,6 +41,13 @@ export interface World {
   /** Where the room's focus point should sit, as canvas fractions. */
   setCarScreen(x: number, y: number): void;
   setCompact(on: boolean): void;
+  /**
+   * The part of the canvas no text, wash or bar covers, in CSS px. The 2D
+   * fallback fits its picture to it; the 3D world may ignore it.
+   */
+  setFreeArea?(left: number, top: number, right: number, bottom: number): void;
+  /** The LED wall's current era, by index into ERAS. */
+  era?(): number;
   setReducedMotion(on: boolean): void;
   resize(width: number, height: number): void;
   render(pulse: Pulse, dt: number): void;
