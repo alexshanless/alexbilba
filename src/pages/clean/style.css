@@ -32,9 +32,9 @@ h1, h2 { color: var(--cobalt); font-size: clamp(26px, 3.7vw, 46px); line-height:
 h3 { color: var(--cobalt); border-top: 2px solid var(--cobalt); padding-top: 12px; margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; }
 .groups p, .steps p { margin: .4em 0; }
 .mail { font-size: clamp(20px, 4.4vw, 48px); font-weight: 600; margin-top: 22px; overflow-wrap: anywhere; display: inline-block; }
-.art { color: var(--cobalt); display: block; width: min(100%, 440px); margin: 36px 0 12px; }
-.art svg { display: block; width: 100%; }
-.art figcaption { border-top: 1px solid currentColor; padding-top: .375rem; font-size: .875rem; }
+/* The wall's picture for each section, a little larger now it has no caption under it. */
+.art { color: var(--cobalt); display: block; width: min(100%, 520px); margin: 36px 0 0; }
+.art svg { display: block; width: 100%; border-bottom: 1px solid currentColor; padding-bottom: .5rem; }
 @media (max-width: 540px) {
   header { column-gap: .5rem; }
   header a { padding: 0 .5rem; }
@@ -48,4 +48,14 @@ h3 { color: var(--cobalt); border-top: 2px solid var(--cobalt); padding-top: 12p
   .groups, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
   .projects a { grid-template-columns: 3em minmax(0, 1fr); }
   .projects span { grid-column: 2; }
+}
+
+/* Arriving through the hallway's simple door: that page ends on this background, and this page
+   fades in over it. Only the door opts its page in, so direct visits and other links show at once. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: clean-arrive .5s ease-out both; }
+@keyframes clean-arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) { animation-duration: .2s; }
 }

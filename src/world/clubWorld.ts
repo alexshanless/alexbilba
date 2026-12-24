@@ -7,15 +7,21 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Pulse } from '../pulse/pulse';
-import { createClub } from './club';
+import type { createClub as CreateClub } from './club';
 import { isPhoneDevice } from './club/assets';
-import { createHall, hallCamera } from './hall';
+import { createHall, FLIP_SECONDS, hallCamera } from './hall';
 import { createAdaptiveDpr } from './quality';
 import { COBALT } from './skin';
 import { SHOCK_PER_SECOND, type Entrance, type ScreenRect, type World, type WorldParams, type WorldStats } from './types';
 
 // Club-only mode: every section is a camera position inside the club, and a
 // short camera move takes the place of the road between them.
+//
+// With the entrance, the hallway loads first and draws alone; the club's code
+// and assets load when openClub() is called (the light switch), so the page's
+// first download is the hallway only.
+
+type Club = ReturnType<typeof CreateClub>;
 
 const BASE_FOV = 52;
 /** How high the camera lifts at the middle of a move, world units. */
@@ -24,6 +30,8 @@ const PHONE_SPEED = 0.6;
 const LIFT = 0.7;
 /** Seconds from the party door's handle to the first section's view. */
 const WALK_SECONDS = 4.2;
+/** Seconds from the simple door's handle to its light filling the screen. */
+const LEAVE_SECONDS = 1.35;
 
 const ease = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -50,12 +58,13 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     composer?.setSize(width, height);
   }
   const adaptive = createAdaptiveDpr(renderer, sizeAll);
-  const club = createClub(skin);
-  scene.add(club.group);
+  let club: Club | null = null;
+  let clubLoad: Promise<void> | null = null;
+  let pendingShow: Parameters<Club['setShow']>[0] | null = null;
   let lastShock = -Infinity;
   let clock = 0;
-  let views = club.views;
-  const last = Math.min(stopLabels.length, views.length) - 1;
+  let views: Club['views'] = [];
+  let last = 0;
 
   const camera = new PerspectiveCamera(BASE_FOV, 1, 0.1, 200);
   let params = { ...initial };
@@ -73,18 +82,41 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   /** Where the page has no text: the LED wall is kept inside it. Desktop uses its left edge, phones its top. */
   const free = { left: 0, top: 0, right: 0, bottom: 0 };
 
-  // ---- the way in: the hallway, then a walk through the party door ----
+  // ---- the way in: the hallway, then a walk through the party door (or out through the simple one) ----
   const hall = options.entrance ? createHall() : null;
-  let phase: 'hall' | 'walk' | 'done' = hall ? 'hall' : 'done';
+  let phase: 'hall' | 'walk' | 'leave' | 'done' = hall ? 'hall' : 'done';
   let walkTime = 0;
   let walkDone: (() => void) | null = null;
+  let leaveDark = false;
   const start = hallCamera(isPhoneDevice());
   const intro = () => views[0];
-  // Through the door, into the dark at the back of the room, then round to the first view.
-  const door = club.door;
   let walkPath: CatmullRomCurve3 | null = null;
   let lookPath: CatmullRomCurve3 | null = null;
+
+  /** Loads the club's code and assets, compiles its shaders off the frame, then puts it in the scene. */
+  function openClub() {
+    return (clubLoad ??= import('./club').then(async ({ createClub }) => {
+      const next = createClub(skin);
+      await next.ready;
+      if (pendingShow) next.setShow(pendingShow);
+      // Compile every program the scene will need with the club's lights in it, then take the club
+      // out again until that is done, so the hallway never stalls on a shader compile.
+      scene.add(next.group);
+      const compiled = renderer.compileAsync(scene, camera).catch(() => undefined);
+      scene.remove(next.group);
+      await compiled;
+      scene.add(next.group);
+      club = next;
+      views = compact ? next.phoneViews : next.views;
+      last = Math.min(stopLabels.length, views.length) - 1;
+    }));
+  }
+  if (!hall) void openClub();
+
+  // Through the door, into the dark at the back of the room, then round to the first view.
   function planWalk() {
+    if (!club) return;
+    const door = club.door;
     walkPath = new CatmullRomCurve3([
       start.position.clone(),
       new Vector3(door.x - 0.5, 1.64, 3.4),
@@ -99,6 +131,23 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       new Vector3(door.x, 1.9, -12),
       new Vector3(0.5, 4.5, -40),
       intro().focus.clone(),
+    ], false, 'centripetal');
+  }
+  // Out through the simple door: up to it, through it, into its light.
+  function planLeave() {
+    if (!hall) return;
+    const [a, b] = hall.doors.simple;
+    const x = (a.x + b.x) / 2;
+    walkPath = new CatmullRomCurve3([
+      start.position.clone(),
+      new Vector3(start.position.x * 0.4 + x * 0.6, 1.56, 2.3),
+      new Vector3(x, 1.5, 0.8),
+      new Vector3(x, 1.46, -0.7),
+    ], false, 'centripetal');
+    lookPath = new CatmullRomCurve3([
+      start.focus.clone(),
+      new Vector3(x, 1.32, 0),
+      new Vector3(x, 1.3, -2.2),
     ], false, 'centripetal');
   }
   if (hall) {
@@ -128,16 +177,19 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     return { left, top, width: right - left, height: bottom - top };
   }
   const entrance: Entrance | undefined = hall ? {
-    ready: Promise.all([hall.ready, club.ready]).then(() => undefined),
+    ready: hall.ready,
     get active() {
       return phase !== 'done';
     },
+    openClub,
+    flip: (instant = false) => hall.flip(instant || reduced),
+    flipSeconds: FLIP_SECONDS,
     aim(x, y) {
       hall.aim(x / Math.max(1, width), y / Math.max(1, height));
     },
-    doors: () => ({ party: screenRect(hall.doors.party), simple: screenRect(hall.doors.simple) }),
+    doors: () => ({ party: screenRect(hall.doors.party), simple: screenRect(hall.doors.simple), light: screenRect(hall.switchCorners) }),
     walk() {
-      if (phase !== 'hall') return Promise.resolve();
+      if (phase !== 'hall' || !club) return Promise.resolve();
       planWalk();
       phase = 'walk';
       walkTime = reduced ? WALK_SECONDS : 0;
@@ -145,8 +197,52 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
         walkDone = resolve;
       });
     },
-    progress: () => (phase === 'hall' ? 0 : phase === 'walk' ? Math.min(1, walkTime / WALK_SECONDS) : 1),
+    leave(dark) {
+      if (phase !== 'hall') return Promise.resolve();
+      planLeave();
+      phase = 'leave';
+      leaveDark = dark;
+      walkTime = reduced ? LEAVE_SECONDS : 0;
+      return new Promise<void>((resolve) => {
+        walkDone = resolve;
+      });
+    },
+    progress: () => (phase === 'hall' ? 0 : phase === 'walk' ? Math.min(1, walkTime / WALK_SECONDS) : phase === 'leave' ? Math.min(1, walkTime / LEAVE_SECONDS) : 1),
   } : undefined;
+
+  /** Before the club is in: the hallway alone, from where you stand, or on the way out through the simple door. */
+  function renderHall(pulse: Pulse, dt: number) {
+    camera.fov = baseFov();
+    camera.aspect = width / height;
+    camera.clearViewOffset();
+    let t = 0;
+    if (phase === 'leave') {
+      walkTime += Math.max(0, dt);
+      t = Math.min(1, walkTime / LEAVE_SECONDS);
+    }
+    const k = ease(0.12, 1, t);
+    if (phase === 'leave' && walkPath && lookPath && !reduced) {
+      walkPath.getPoint(k, walkAt);
+      lookPath.getPoint(Math.min(1, k * 1.1), walkLook);
+    } else {
+      walkAt.copy(start.position);
+      walkLook.copy(start.focus);
+    }
+    camera.position.copy(walkAt);
+    camera.lookAt(walkLook);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    if (hall) {
+      if (phase === 'leave') hall.setCalm(reduced ? 1 : ease(0.06, 0.5, t), ease(0, 0.12, t), leaveDark);
+      hall.update(camera, reduced ? 0 : dt, pulse.kick, 0, phase === 'leave' ? 1 - ease(0.25, 0.7, t) : 1);
+    }
+    if (phase === 'leave' && t >= 1) {
+      walkDone?.();
+      walkDone = null;
+    }
+    if (composer && !compact) composer.render(dt);
+    else renderer.render(scene, camera);
+  }
 
   function baseFov() {
     const aspect = width / height;
@@ -160,6 +256,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     clock += Math.max(0, dt);
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
     adaptive.frame(dt);
+    if (!club || phase === 'leave') return renderHall(pulse, dt);
     const before = position;
     if (instant || reduced || params.smoothing <= 0) position = target;
     else {
@@ -180,7 +277,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     p.lerpVectors(views[i].position, views[i + 1].position, e);
     p.y += LIFT * Math.sin(Math.PI * f);
     look.lerpVectors(views[i].focus, views[i + 1].focus, e);
-    club.group.updateMatrixWorld();
+    club!.group.updateMatrixWorld();
 
     camera.position.copy(p);
     camera.lookAt(look);
@@ -238,7 +335,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     // Keep the LED wall off the text: pan the picture just enough that the wall's edge stays
     // in the free area. Smooth, since the wall's screen position moves smoothly with the camera.
     if (free.right > free.left) {
-      const wall = screenRect(club.ledCorners);
+      const wall = screenRect(club!.ledCorners);
       if (Number.isFinite(wall.left) && wall.width < width * 4) {
         if (compact) offY -= Math.min(height * 0.3, Math.max(0, offY - (wall.top - free.top))) * handOver;
         else offX -= Math.min(width * 0.3, Math.max(0, offX - (wall.left - free.left))) * handOver;
@@ -247,10 +344,10 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     camera.setViewOffset(width, height, offX, offY, width, height);
     camera.updateProjectionMatrix();
 
-    club.setSection(Math.round(position));
-    club.setMood(position);
+    club!.setSection(Math.round(position));
+    club!.setMood(position);
     // Reduced motion: every frame is a still one (no drifting haze, dust or easing).
-    club.update(pulse, reduced ? 0 : dt);
+    club!.update(pulse, reduced ? 0 : dt);
     if (composer && !compact) composer.render(dt);
     else renderer.render(scene, camera);
   }
@@ -264,7 +361,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       position,
       speed,
       fov: camera.fov,
-      scene: club.scene(),
+      scene: club ? club.scene() : 'hall',
     };
   }
 
@@ -286,19 +383,21 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     setSkin(next) {
       if (next === skin) return;
       skin = next;
-      club.setSkin(skin);
+      club?.setSkin(skin);
     },
     setShow(show) {
-      club.setShow(show);
+      pendingShow = show;
+      club?.setShow(show);
     },
     shockwave(strength) {
       if (clock - lastShock < 1 / SHOCK_PER_SECOND) return;
+      if (!club) return;
       lastShock = clock;
       club.shockwave(Math.min(1, Math.max(0, strength)));
     },
     setCompact(on) {
       compact = on;
-      views = on ? club.phoneViews : club.views;
+      if (club) views = on ? club.phoneViews : club.views;
       if (!on && !composer) {
         const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
         composer = new EffectComposer(renderer, target);
@@ -309,7 +408,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
         sizeAll();
       }
     },
-    era: () => club.led.index,
+    era: () => club?.led.index ?? 0,
     setFreeArea(left, top, right, bottom) {
       free.left = left;
       free.top = top;
@@ -329,7 +428,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     render,
     stats,
     dispose() {
-      club.dispose();
+      club?.dispose();
       hall?.dispose();
       composer?.dispose();
       renderer.dispose();
@@ -337,6 +436,11 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     gl: () => renderer.getContext(),
     setAdaptive: (on) => adaptive.setEnabled(on),
     /** Lab only: the scene graph, for checks that hide parts one at a time. */
-    debug: { scene, club },
+    debug: {
+      scene,
+      get club() {
+        return club;
+      },
+    },
   } as World;
 }

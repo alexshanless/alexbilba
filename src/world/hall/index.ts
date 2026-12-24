@@ -1,7 +1,8 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide, Group, HemisphereLight,
-  LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, Object3D, type PerspectiveCamera, PointLight,
-  Points, Ray, SRGBColorSpace, ShaderMaterial, SpotLight, type Texture, TextureLoader, Vector3,
+  AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
+  Group, HemisphereLight, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, Object3D, PlaneGeometry,
+  type PerspectiveCamera, PointLight, Points, Ray, SRGBColorSpace, ShaderMaterial, SphereGeometry, SpotLight, type Texture,
+  TextureLoader, Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { isPhoneDevice } from '../club/assets';
@@ -11,7 +12,9 @@ import baked from './baked.json';
 // plaster, posters, two doors. Its surfaces are baked; its light is live: a
 // flashlight held at the hip, aimed where the pointer is, throwing real
 // shadows, a beam through dust, and the cobalt glow leaking from the party
-// door. The party door swings open into the club.
+// door. The party door swings open into the club; the simple door opens on a
+// small, calm, brightly lit room. Between the doors, a light switch under its
+// own little lamp: flipping it lights the bulb, which flickers once and dies.
 //
 // Group space is the club's: the corridor runs from the back wall (z = 0)
 // toward +z.
@@ -23,6 +26,18 @@ const DUST = 420;
 /** Flashlight and its wide spill, candela. */
 const TORCH_CD = 95;
 const SPILL_CD = 5;
+/** The light switch, between the doors, and the small lamp above it. */
+const SWITCH_AT = new Vector3(0, 1.22, 0);
+const LAMP_AT = new Vector3(0, 1.56, 0);
+const LAMP = new Color('#ffc27a');
+/** The bulb's warm light at full power, candela. */
+const BULB_CD = 9;
+/** Seconds from the flip to the flashlight: the bulb comes on, flickers once, dies. */
+export const FLIP_SECONDS = 1.15;
+/** Bulb level over the flip, as [seconds, level] steps. */
+const FLICKER: [number, number][] = [[0, 0], [0.06, 1], [0.36, 0.12], [0.43, 0.9], [0.5, 0.25], [0.56, 0.75], [0.72, 0], [10, 0]];
+/** Behind the simple door: the calm room's light, in light and dark mode. */
+const CALM = { light: new Color('#fffaf2'), dark: new Color('#4a4d57') };
 
 export function hallCamera(phone: boolean) {
   return phone
@@ -57,10 +72,34 @@ const DUST_VERTEX = /* glsl */ `
 
 const DUST_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uLevel;
   varying float vLit;
   void main() {
-    float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)) * vLit;
+    float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)) * vLit * uLevel;
     gl_FragColor = vec4(uColor * min(a, 0.5) * 0.3, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+/** The pool of light under the party door: x across the door, y away from it. */
+const POOL_VERTEX = /* glsl */ `
+  varying vec2 vAt;
+  void main() {
+    vAt = vec2(position.x, position.z);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
+
+const POOL_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uStrength;
+  varying vec2 vAt;
+  void main() {
+    float away = max(vAt.y, 0.0);
+    // As wide as the door at the gap, spreading and fading as it goes.
+    float half_ = 0.46 + away * 0.3;
+    float across = 1.0 - smoothstep(half_ * 0.15, half_, abs(vAt.x));
+    float a = uStrength * across * across * exp(-away * 6.0) * smoothstep(0.0, 0.02, away);
+    gl_FragColor = vec4(uColor * a, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -121,11 +160,24 @@ export function createHall() {
   const [px, py, pz] = baked.porthole;
   const doorGlow = new PointLight(new Color('#2f4dff'), 1.2, 6, 2);
   doorGlow.position.set(px, py, pz + 0.4);
-  const underDoor = new PointLight(new Color('#4a63ff'), 0.9, 3.5, 2);
-  underDoor.position.set(px, 0.05, 0.35);
+  // The light under the party door: a soft pool on the floor, brightest at the gap and fading
+  // with distance. A point light this close to the floor leaves a hot spot instead.
+  const pool = new Mesh(
+    new PlaneGeometry(1.7, 1.5).rotateX(-Math.PI / 2).translate(0, 0, 0.75),
+    new ShaderMaterial({
+      vertexShader: POOL_VERTEX,
+      fragmentShader: POOL_FRAGMENT,
+      uniforms: { uColor: { value: new Color('#3f5cff') }, uStrength: { value: 0.35 } },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
+  );
+  pool.position.set(px, 0.003, 0.02);
+  pool.renderOrder = 4;
   // Not black: the eye adapts. A faint wash so the corridor's shape reads outside the beam.
   const ambient = new HemisphereLight(new Color('#3a2a36'), new Color('#0a0608'), 0.05);
-  group.add(torch, spill, aimAt, doorGlow, underDoor, ambient);
+  group.add(torch, spill, aimAt, doorGlow, pool, ambient);
 
   // ---- the torch's beam in the air, and dust ----
   const beamGeometry = new ConeGeometry(Math.tan(0.3) * 7, 7, 96, 1, true).translate(0, -3.5, 0).rotateX(-Math.PI / 2);
@@ -162,6 +214,7 @@ export function createHall() {
       uDir: { value: new Vector3(0, 0, -1) },
       uCos: { value: Math.cos(0.3) },
       uColor: { value: TORCH.clone() },
+      uLevel: { value: 0 },
     },
     transparent: true,
     depthWrite: false,
@@ -172,10 +225,75 @@ export function createHall() {
   dust.renderOrder = 6;
   group.add(beam, dust);
 
+  // ---- the light switch and its lamp: built here, lit live ----
+  const plastic = new MeshStandardMaterial({ color: new Color('#e8e1d1'), roughness: 0.45 });
+  const metal = new MeshStandardMaterial({ color: new Color('#8d8a84'), roughness: 0.35, metalness: 1 });
+  const switchGroup = new Group();
+  switchGroup.position.copy(SWITCH_AT);
+  const plate = new Mesh(new BoxGeometry(0.086, 0.13, 0.012), plastic);
+  plate.position.z = 0.006;
+  const toggle = new Group();
+  toggle.position.z = 0.013;
+  const lever = new Mesh(new BoxGeometry(0.016, 0.016, 0.034).translate(0, 0, 0.017), plastic);
+  const boss = new Mesh(new BoxGeometry(0.026, 0.04, 0.006), plastic);
+  boss.position.z = 0.013;
+  toggle.add(lever);
+  switchGroup.add(plate, boss, toggle);
+  for (const y of [-0.045, 0.045]) {
+    const screw = new Mesh(new CylinderGeometry(0.004, 0.004, 0.003, 10).rotateX(Math.PI / 2), metal);
+    screw.position.set(0, y, 0.0135);
+    switchGroup.add(screw);
+  }
+  // A small caged wall lamp above it, always on: the switch is the one thing you can find in the dark.
+  const lampGroup = new Group();
+  lampGroup.position.copy(LAMP_AT);
+  const lampBase = new Mesh(new CylinderGeometry(0.045, 0.045, 0.02, 20).rotateX(Math.PI / 2), metal);
+  lampBase.position.z = 0.01;
+  const lampGlass = new Mesh(new SphereGeometry(0.036, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: LAMP.clone().multiplyScalar(0.9) }));
+  lampGlass.position.z = 0.02;
+  lampGroup.add(lampBase, lampGlass);
+  for (let i = 0; i < 4; i++) {
+    const wire = new Mesh(new BoxGeometry(0.003, 0.003, 0.05), metal);
+    const a = (i / 4) * Math.PI * 2;
+    wire.position.set(Math.cos(a) * 0.038, Math.sin(a) * 0.038, 0.035);
+    lampGroup.add(wire);
+  }
+  const lamp = new PointLight(LAMP, 0.16, 2.6, 2);
+  lamp.position.set(LAMP_AT.x, LAMP_AT.y - 0.02, 0.12);
+  group.add(switchGroup, lampGroup, lamp);
+
+  // ---- the bulb: comes on with the switch, flickers once, dies ----
+  const [bx, by, bz] = baked.bulb;
+  const bulbLight = new PointLight(new Color('#ffd7a0'), 0, 12, 2);
+  bulbLight.position.set(bx, by - 0.05, bz);
+  const bulbGlow = new Mesh(new SphereGeometry(0.056, 16, 10), new MeshBasicMaterial({ color: new Color('#ffe2b0') }));
+  bulbGlow.position.set(bx, by - 0.02, bz);
+  bulbGlow.visible = false;
+  group.add(bulbLight, bulbGlow);
+
+  // ---- behind the simple door: a small, calm room full of soft light ----
+  const [sx0, , ] = baked.simple[0];
+  const [sx1, sy1] = baked.simple[1];
+  const calmWidth = Math.abs(sx1 - sx0) + 0.6;
+  const calmMaterial = new MeshBasicMaterial({ color: CALM.light.clone(), side: BackSide, toneMapped: false });
+  const calmRoom = new Mesh(new BoxGeometry(calmWidth, sy1 + 0.5, 2.4), calmMaterial);
+  // Its floor sits just above the club floor behind the wall, so none of the club shows through.
+  calmRoom.position.set((sx0 + sx1) / 2, (sy1 + 0.5) / 2 + 0.004, -1.22);
+  calmRoom.visible = false;
+  const calmSpill = new SpotLight(CALM.light, 0, 9, 0.75, 0.9, 2);
+  calmSpill.position.set((sx0 + sx1) / 2, 1.9, -0.6);
+  calmSpill.target.position.set((sx0 + sx1) / 2 + 0.3, 0, 3);
+  group.add(calmRoom, calmSpill, calmSpill.target);
+
   // ---- the baked corridor and the party door ----
   /** The party door turns on this pivot at its hinge. */
   let leaf: Group | null = null;
   let leafMaterial: MeshStandardMaterial | null = null;
+  /** The simple door on its hinge, and its lever on the spindle. */
+  let simpleLeaf: Group | null = null;
+  let handle: Group | null = null;
+  /** The simple door's material: its note glows a little, more once the lights are on. */
+  let noteMaterial: MeshStandardMaterial | null = null;
   const ready = Promise.all([
     new GLTFLoader().loadAsync('/3d/hall.glb'),
     texture(`/3d/hall-albedo${size}.webp`, true),
@@ -192,42 +310,47 @@ export function createHall() {
         emissiveIntensity: emissive,
         metalness: 0,
       });
+      // The bake's vertex colour is an emission mask, not a tint: only faces made to glow may glow.
+      m.vertexColors = true;
       // Roughness is baked into the albedo's alpha.
       m.onBeforeCompile = (shader) => {
         // Never mirror-sharp: small lights would leave pin-point highlights.
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <roughnessmap_fragment>',
-          'float roughnessFactor = max(roughness * texture2D(roughnessMap, vRoughnessMapUv).a, 0.4);',
-        );
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(roughness * texture2D(roughnessMap, vRoughnessMapUv).a, 0.4);')
+          .replace('#include <color_fragment>', '')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.r;');
       };
       return m;
     };
     gltf.scene.traverse((object) => {
       const mesh = object as Mesh;
       if (!mesh.isMesh) return;
-      const isLeaf = mesh.name === 'leaf';
       const m = material(baked.emitScale);
       mesh.material = m;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      if (isLeaf) {
-        leafMaterial = m;
-      }
+      if (mesh.name === 'leaf') leafMaterial = m;
+      if (mesh.name === 'sleaf') noteMaterial = m;
     });
     // Baked looking down Blender's -y: half a turn puts it in club space.
     gltf.scene.rotation.y = Math.PI;
     group.add(gltf.scene);
     gltf.scene.updateMatrixWorld(true);
     // A pivot on the hinge, whatever origin quantizing gave the door's node (scene space is club space turned half round).
-    const door = gltf.scene.getObjectByName('leaf');
-    if (door) {
+    const pivotAt = (at: number[], into: Object3D, part: Object3D | undefined) => {
+      if (!part) return null;
       const pivot = new Group();
-      pivot.position.set(-baked.hinge[0], baked.hinge[1], -baked.hinge[2]);
+      pivot.position.set(-at[0], at[1], -at[2]);
       gltf.scene.add(pivot);
       pivot.updateMatrixWorld(true);
-      pivot.attach(door);
-      leaf = pivot;
-    }
+      pivot.attach(part);
+      if (into !== gltf.scene) into.attach(pivot);
+      return pivot;
+    };
+    leaf = pivotAt(baked.hinge, gltf.scene, gltf.scene.getObjectByName('leaf'));
+    simpleLeaf = pivotAt(baked.simpleHinge, gltf.scene, gltf.scene.getObjectByName('sleaf'));
+    // The lever rides on the door.
+    handle = simpleLeaf && pivotAt(baked.spindle, simpleLeaf, gltf.scene.getObjectByName('lever'));
   });
 
   const ray = new Ray();
@@ -237,6 +360,18 @@ export function createHall() {
   let aimX = 0.5;
   let aimY = 0.45;
   let clock = 0;
+  /** Seconds since the switch was flipped; -1 before. */
+  let flipped = -1;
+  let toggleAngle = 0.42;
+  /** The simple door: 0 shut, 1 open; and the calm light's mode. */
+  let calmOpen = 0;
+  let calmLever = 0;
+  let calmDark = false;
+
+  function bulbLevel(t: number) {
+    for (let i = FLICKER.length - 2; i >= 0; i--) if (t >= FLICKER[i][0]) return FLICKER[i][1];
+    return 0;
+  }
 
   /** Where a ray from inside the corridor leaves it: walls, floor, ceiling or the end wall. */
   function exit(r: Ray, out: Vector3) {
@@ -259,6 +394,26 @@ export function createHall() {
   return {
     group,
     ready,
+    /** Flips the switch: the bulb comes on, flickers once and dies, then the flashlight comes on. */
+    flip(reduced = false) {
+      if (flipped >= 0) return;
+      flipped = reduced ? FLIP_SECONDS : 0;
+    },
+    get flipped() {
+      return flipped >= 0;
+    },
+    /** The simple door: `open` 0 to 1, `lever` 0 to 1, and whether the page beyond is in dark mode. */
+    setCalm(open: number, lever: number, dark: boolean) {
+      calmOpen = open;
+      calmLever = lever;
+      if (dark !== calmDark) {
+        calmDark = dark;
+        calmMaterial.color.copy(dark ? CALM.dark : CALM.light);
+        calmSpill.color.copy(calmMaterial.color);
+      }
+    },
+    /** The switch plate's corners in group space, for the button over it. */
+    switchCorners: [new Vector3(SWITCH_AT.x - 0.06, SWITCH_AT.y - 0.09, 0.02), new Vector3(SWITCH_AT.x + 0.06, SWITCH_AT.y + 0.09, 0.02)],
     /** Points the flashlight at a spot on screen, as fractions of the canvas. */
     aim(x: number, y: number) {
       aimX = x;
@@ -270,6 +425,28 @@ export function createHall() {
      */
     update(camera: PerspectiveCamera, dt: number, kick: number, open: number, light = 1) {
       clock += Math.max(0, dt);
+      // The switch, the bulb and the flashlight.
+      let torchLevel = 0;
+      let bulb = 0;
+      if (flipped >= 0) {
+        flipped += Math.max(0, dt);
+        bulb = bulbLevel(flipped);
+        torchLevel = Math.min(1, Math.max(0, (flipped - FLIP_SECONDS + 0.08) / 0.08));
+      }
+      toggleAngle += ((flipped >= 0 ? -0.42 : 0.42) - toggleAngle) * Math.min(1, dt > 0 ? dt / 0.03 : 1);
+      if (flipped >= 0 && dt === 0) toggleAngle = -0.42;
+      toggle.rotation.x = toggleAngle;
+      bulbLight.intensity = BULB_CD * bulb;
+      bulbGlow.visible = bulb > 0.01;
+      (bulbGlow.material as MeshBasicMaterial).color.setRGB(1, 0.89, 0.69).multiplyScalar(0.4 + 2.2 * bulb);
+      light *= torchLevel;
+      // Before the flip, only the switch, the party door and the light under it show; the note waits for the light.
+      if (noteMaterial) (noteMaterial as MeshStandardMaterial).emissiveIntensity = baked.emitScale * (flipped >= 0 ? Math.max(0.15, torchLevel, bulb) : 0.15);
+      // The calm room behind the simple door.
+      calmRoom.visible = calmOpen > 0;
+      calmSpill.intensity = (calmDark ? 9 : 22) * calmOpen * calmOpen;
+      if (simpleLeaf) (simpleLeaf as Group).rotation.y = 1.75 * calmOpen;
+      if (handle) (handle as Group).rotation.z = -0.75 * calmLever;
       // From the right hip, a little below and in front of the eye.
       torchAt.set(0.42, -0.55, -0.15).applyQuaternion(camera.quaternion).add(camera.position);
       ray.origin.copy(camera.position);
@@ -287,10 +464,11 @@ export function createHall() {
       dustMaterial.uniforms.uTime.value = clock;
       dustMaterial.uniforms.uTorch.value.copy(torchAt);
       dustMaterial.uniforms.uDir.value.copy(dir);
+      dustMaterial.uniforms.uLevel.value = light;
       if (leaf) (leaf as Group).rotation.y = -1.75 * open;
       if (leafMaterial) (leafMaterial as MeshStandardMaterial).emissiveIntensity = baked.emitScale * (0.22 + 0.14 * kick + 0.5 * open);
       doorGlow.intensity = 1.2 * (0.8 + 0.5 * kick) + 6 * open;
-      underDoor.intensity = 0.9 * (0.75 + 0.6 * kick) * (1 - open);
+      (pool.material as ShaderMaterial).uniforms.uStrength.value = 0.35 * (0.75 + 0.5 * kick) * (1 - open);
     },
     /** The doors' corners in group space, for placing their buttons on screen. */
     doors: {

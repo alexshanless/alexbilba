@@ -70,6 +70,8 @@ export class AudioEngine implements ToyAudioHost {
   private muted = false;
   private timer: ReturnType<typeof setInterval> | null = null;
   private quietUntil = 0;
+  /** After hush(): the hallway no longer moves the sound. */
+  private hushed = false;
   private started = false;
 
   /**
@@ -241,7 +243,7 @@ export class AudioEngine implements ToyAudioHost {
    * drop, about two thirds as loud. HALL_DOOR keeps the hallway at half (-10 LU).
    */
   setHallway(near: number) {
-    if (this.place !== 'hall') return;
+    if (this.place !== 'hall' || this.hushed) return;
     const t = this.ctx.currentTime;
     this.room.gain.setTargetAtTime(0.09 + near * near * HALL_DOOR, t, 0.08);
     this.wall.frequency.setTargetAtTime(230 + near * 230, t, 0.08);
@@ -297,11 +299,43 @@ export class AudioEngine implements ToyAudioHost {
     return hit;
   }
 
-  /** Fade the party out (the simple door). Prototype hush(). */
-  hush() {
+  /**
+   * Fade the party out (the simple door): the wall closes, so it sounds further
+   * away, and the room fades to silence over about `seconds`.
+   */
+  hush(seconds = 0.6) {
     const t = this.ctx.currentTime;
+    this.place = 'hall';
+    this.hushed = true;
+    this.quietUntil = t + seconds + 1;
+    const f = this.wall.frequency;
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(Math.max(60, f.value), t);
+    f.exponentialRampToValueAtTime(90, t + seconds * 0.8);
     this.room.gain.cancelScheduledValues(t);
-    this.room.gain.setTargetAtTime(0, t, 0.15);
+    this.room.gain.setValueAtTime(this.room.gain.value, t);
+    this.room.gain.setTargetAtTime(0, t, seconds / 4);
+  }
+
+  /** The light switch: a short dry snap, after the volume control so mute silences it. */
+  click() {
+    const ctx = this.ctx;
+    const t = ctx.currentTime + 0.005;
+    const length = Math.round(ctx.sampleRate * 0.03);
+    const buffer = new AudioBuffer({ length, sampleRate: ctx.sampleRate, numberOfChannels: 1 });
+    const data = buffer.getChannelData(0);
+    let seed = 3;
+    for (let i = 0; i < length; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const noise = seed / 2147483648 - 1;
+      const k = i / ctx.sampleRate;
+      // A bright tick, then the body of the switch.
+      data[i] = (noise * Math.exp(-k / 0.0018) * 0.9 + Math.sin(2 * Math.PI * 1900 * k) * Math.exp(-k / 0.006) * 0.35);
+    }
+    const source = new AudioBufferSourceNode(ctx, { buffer });
+    const gain = new GainNode(ctx, { gain: 0.5 });
+    source.connect(gain).connect(this.volumeNode);
+    source.start(t);
   }
 
   // ---- mix ----

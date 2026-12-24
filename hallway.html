@@ -12,24 +12,17 @@
   <body>
     <!-- / and /party. The party opens behind the party door, in this page, so the music never stops. -->
     <div id="hall">
-      <div id="scene">
-        <header id="paint">
-          <h1>Alex Bilba</h1>
-          <p>Technical product manager who designs and builds</p>
-        </header>
-        <!-- Page order: name, then the switch, then the doors. -->
-        <div id="switchBox">
-          <button id="switch" type="button" aria-label="Flip the light switch, turns sound on"></button>
-          <span id="hint" role="status">Flip the switch. Sound comes on.</span>
-        </div>
-        <div id="doors">
-          <button class="door" id="dSimple" type="button"><span class="leaf"><span class="note">Keep it simple</span><span class="lever"></span></span></button>
-          <button class="door" id="dParty" type="button"><span class="leaf"><span class="port" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="sign">Full on party</span><span class="push"></span></span></button>
-        </div>
+      <header id="paint">
+        <h1>Alex Bilba</h1>
+        <p>Technical product manager who designs and builds</p>
+      </header>
+      <!-- Page order: name, then the switch, then the doors. The buttons sit over the switch and doors in the 3D picture. -->
+      <button id="switch" type="button" aria-label="Flip the light switch, turns sound on"></button>
+      <div id="doors">
+        <button class="door" id="dSimple" type="button" aria-label="Keep it simple"></button>
+        <button class="door" id="dParty" type="button" aria-label="Full on party"></button>
       </div>
-      <div id="dark"></div>
-      <span class="sign backlight" aria-hidden="true">Full on party</span>
-      <div id="leak"></div>
+      <p id="hint" role="status"></p>
       <nav id="skip" aria-label="Quiet versions">
         <a href="/clean">Clean version</a>
         <a href="/simple">Just the text</a>

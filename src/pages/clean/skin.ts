@@ -29,3 +29,9 @@ document.addEventListener('DOMContentLoaded', () => {
     observeBelowHeader(Math.ceil(entry.borderBoxSize[0].blockSize));
   }).observe(header);
 });
+
+// /clean opts into view transitions only so the hallway's door can fade it in. Leaving /clean,
+// skip the transition: the other pages do not opt in, and Chrome would log the abort.
+addEventListener('pageswap', (event) => {
+  (event as Event & { viewTransition?: { skipTransition(): void } | null }).viewTransition?.skipTransition();
+});

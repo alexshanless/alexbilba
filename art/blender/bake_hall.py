@@ -35,12 +35,14 @@ def three(v):
     return [round(-v[0], 4), round(v[2], 4), round(v[1], 4)]
 
 
-# ---- the end wall again, with the party door's opening cut out ----
+# ---- the end wall again, with both doors' openings cut out ----
 for o in list(bpy.data.objects):
     if o.name.split('.')[0] in ('end', 'end_dado', 'end_rail'):
         bpy.data.objects.remove(o)
-hole_l, hole_r = PARTY_X - DW / 2, PARTY_X + DW / 2  # noqa: F405
-pieces = (('end_a', -CW / 2, hole_l, 0, CH), ('end_b', hole_r, CW / 2, 0, CH), ('end_c', hole_l, hole_r, DH, CH))  # noqa: F405
+holes = sorted([(x - DW / 2, x + DW / 2) for x in (PARTY_X, SIMPLE_X)])  # noqa: F405
+edges = [-CW / 2] + [v for h in holes for v in h] + [CW / 2]  # noqa: F405
+pieces = [(f'end_{i}', edges[2 * i], edges[2 * i + 1], 0, CH) for i in range(len(holes) + 1)]  # noqa: F405
+pieces += [(f'end_top{i}', x0, x1, DH, CH) for i, (x0, x1) in enumerate(holes)]  # noqa: F405
 for name, x0, x1, z0, z1 in pieces:
     plane(name, x1 - x0, z1 - z0, ((x0 + x1) / 2, END, (z0 + z1) / 2), wall, rot=(math.pi / 2, 0, math.pi))  # noqa: F405
     if z0 == 0:
@@ -50,35 +52,59 @@ for name, x0, x1, z0, z1 in pieces:
 plane('back', CW, CH, (0, 2.0, CH / 2), wall, rot=(math.pi / 2, 0, 0))  # noqa: F405
 
 LEAF = {'party', 'port_ring', 'port_glass', 'bar', 'sign', 'pushbar', 'pushbar_mount', 'leak'}
-statics, leaf = [], []
+SLEAF = {'simple', 'panel', 'lever_plate', 'note', 'tape'}
+statics, leaf, sleaf, lever = [], [], [], []
 for o in list(bpy.data.objects):
     if o.type not in ('MESH', 'CURVE', 'FONT'):
         if o.type == 'LIGHT':
             bpy.data.objects.remove(o)
         continue
     base = o.name.split('.')[0]
-    is_leaf = base in LEAF or (base == 'text' and abs(o.location.x - PARTY_X) < 0.3)  # noqa: F405
-    (leaf if is_leaf else statics).append(o)
+    on_party = abs(o.location.x - PARTY_X) < 0.6  # noqa: F405
+    on_simple = abs(o.location.x - SIMPLE_X) < 0.6 and o.location.y > END - 0.01 and o.location.y < END + 0.2  # noqa: F405
+    if base in LEAF or (base == 'text' and on_party):
+        leaf.append(o)
+    elif base == 'lever':
+        lever.append(o)
+    elif (base in SLEAF and on_simple) or (base == 'text' and on_simple):
+        sleaf.append(o)
+    else:
+        statics.append(o)
     o.location.y += SHIFT
 
 bpy.ops.object.select_all(action='DESELECT')
-for o in statics + leaf:
+for o in statics + leaf + sleaf + lever:
     if o.type in ('CURVE', 'FONT'):
+        # Fewer points per curve: the letters stay crisp at this size, the model gets lighter.
+        o.data.resolution_u = 3
         bpy.context.view_layer.objects.active = o
         o.select_set(True)
         bpy.ops.object.convert(target='MESH')
         o.select_set(False)
 hall = join(statics, 'hall')  # noqa: F405
 leaf_obj = join(leaf, 'leaf')  # noqa: F405
-# The party door hinges on its outer edge and swings into the club.
-hinge = (PARTY_X - DW / 2, 0.03, 0.0)  # noqa: F405
-bpy.context.scene.cursor.location = hinge
-bpy.ops.object.select_all(action='DESELECT')
-leaf_obj.select_set(True)
-bpy.context.view_layer.objects.active = leaf_obj
-bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+sleaf_obj = join(sleaf, 'sleaf')  # noqa: F405
+lever_obj = join(lever, 'lever')  # noqa: F405
 
-objs = (hall, leaf_obj)
+
+def set_origin(o, at):
+    bpy.context.scene.cursor.location = at
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+
+
+# Both doors hinge on their outer edge and swing away from the corridor.
+hinge = (PARTY_X - DW / 2, 0.03, 0.0)  # noqa: F405
+set_origin(leaf_obj, hinge)
+simple_hinge = (SIMPLE_X + DW / 2, 0.03, 0.0)  # noqa: F405
+set_origin(sleaf_obj, simple_hinge)
+# The lever turns on its spindle, at the plate.
+spindle = (SIMPLE_X - DW / 2 + 0.1, 0.09, 1.04)  # noqa: F405
+set_origin(lever_obj, spindle)
+
+objs = (hall, leaf_obj, sleaf_obj, lever_obj)
 for o in objs:
     # Keep any existing UV for the poster prints and paper: the bake reads materials through it.
     atlas = o.data.uv_layers.new(name='atlas')
@@ -188,6 +214,18 @@ emit[..., :3] = emit[..., :3] / EMIT_SCALE
 emit[..., 3] = 1
 save('hall-emit', emit, True)
 
+# A per-corner emission mask (R): 1 on faces whose material glows, 0 elsewhere. Small islands next
+# to glowing ones would otherwise pick up their light in the texture's smaller mip levels.
+for o in objs:
+    mask = o.data.color_attributes.new('emit', 'BYTE_COLOR', 'CORNER')
+    for poly in o.data.polygons:
+        m = o.material_slots[poly.material_index].material if o.material_slots else None
+        p = m.node_tree.nodes.get('Principled BSDF') if m and m.node_tree else None
+        glows = bool(p) and p.inputs['Emission Strength'].default_value > 0
+        for li in poly.loop_indices:
+            mask.data[li].color = (1.0, 1.0, 1.0, 1.0) if glows else (0.0, 0.0, 0.0, 1.0)
+    o.data.color_attributes.active_color = mask
+    o.data.color_attributes.render_color_index = o.data.color_attributes.find('emit')
 for o in objs:
     o.data.materials.clear()
     for uv in list(o.data.uv_layers):
@@ -200,6 +238,7 @@ glb = os.path.join(OUT_DIR, 'hall.glb')
 bpy.ops.export_scene.gltf(
     filepath=glb, export_format='GLB', use_selection=True, export_apply=True,
     export_texcoords=True, export_normals=True, export_materials='NONE', export_yup=True,
+    export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True,
 )
 print('glb', glb, os.path.getsize(glb))
 
@@ -211,6 +250,8 @@ def rect(x, w, z0, z1, y):
 layout = {
     'emitScale': EMIT_SCALE,
     'hinge': three(hinge),
+    'simpleHinge': three(simple_hinge),
+    'spindle': three(spindle),
     'party': rect(PARTY_X, DW, 0, DH, 0.1),  # noqa: F405
     'simple': rect(SIMPLE_X, DW, 0, DH, 0.1),  # noqa: F405
     'porthole': three((PARTY_X, 0.11, PORT_Z)),  # noqa: F405

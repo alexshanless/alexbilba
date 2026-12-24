@@ -265,12 +265,14 @@ try {
       for (const field of Object.values(role)) assert(withHistory.includes(field));
     }
     if (route === '/clean') {
-      const { ERAS } = await server.ssrLoadModule('/src/world/eras.ts');
       const sections = [...html.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)];
       assert.equal(sections.length, 6);
       sections.forEach(([, body], i) => {
         assert.equal([...body.matchAll(/<figure class="art">\s*<svg\b/g)].length, 1, sectionIds[i]);
-        assert(body.includes('<figcaption>' + ERAS[i].year), sectionIds[i]);
+        // The art has no year or era caption; years appear only in the client project list.
+        const art = body.slice(body.indexOf('<figure class="art">'));
+        assert(!art.includes('<figcaption'), sectionIds[i] + ': no caption under the art');
+        assert(!/\b(19|20)\d\d\b|Today/.test(art.replace(/<svg[\s\S]*?<\/svg>/, '')), sectionIds[i] + ': no year beside the art');
       });
       assert.equal([...html.matchAll(/<h3>Services<\/h3>/g)].length, 1);
       assert.match(html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '', /light-dark\(|prefers-color-scheme\s*:\s*dark/);

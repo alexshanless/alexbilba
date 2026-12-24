@@ -5,12 +5,15 @@
 set -e
 C=art/cache
 P=public/3d
-webp() { cwebp -quiet -q "$3" -alpha_q 100 "$C/$1.png" -o "$P/$1.webp" && cwebp -quiet -q "$3" -alpha_q 100 -resize "$2" 0 "$C/$1.png" -o "$P/$1-phone.webp"; }
-quantize() { npx -y @gltf-transform/cli@4 quantize "$P/$1.glb" "$P/$1.glb" --quantize-position 16 --quantize-texcoord 16 --quantize-normal 10 --quantize-color 8 > /dev/null; }
+# webp name phone-width quality [alpha-quality]: alpha 100 is lossless (the crowd's coverage needs it);
+# the hall's alpha is roughness, which takes lossy compression well and is most of the file otherwise.
+webp() { a=${4:-100}; cwebp -quiet -q "$3" -alpha_q "$a" "$C/$1.png" -o "$P/$1.webp" && cwebp -quiet -q "$3" -alpha_q "$a" -resize "$2" 0 "$C/$1.png" -o "$P/$1-phone.webp"; }
+# quantize name normal-bits
+quantize() { npx -y @gltf-transform/cli@4 quantize "$P/$1.glb" "$P/$1.glb" --quantize-position 16 --quantize-texcoord 16 --quantize-normal "$2" --quantize-color 8 > /dev/null; }
 for part in ${*:-hall club crowd}; do
   case $part in
-    hall) webp hall-albedo 1024 85; webp hall-normal 1024 80; webp hall-emit 1024 85; quantize hall ;;
-    club) webp club-light 1024 94; quantize club ;;
+    hall) webp hall-albedo 1024 85 70; webp hall-normal 1024 80; webp hall-emit 1024 85; quantize hall 8 ;;
+    club) webp club-light 1024 94; quantize club 10 ;;
     crowd) webp crowd 2048 85 ;;
   esac
 done

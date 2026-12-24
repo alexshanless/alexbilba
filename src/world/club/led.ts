@@ -106,30 +106,6 @@ function bandLevel(levels: Float32Array, from: number, to: number) {
   return sum / (b - a);
 }
 
-// A 3 by 5 dot font for the early eras. Each glyph is five rows of three bits.
-const GLYPHS: Record<string, number[]> = {
-  A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [3, 4, 4, 4, 3], D: [6, 5, 5, 5, 6], E: [7, 4, 6, 4, 7],
-  F: [7, 4, 6, 4, 4], G: [3, 4, 5, 5, 3], H: [5, 5, 7, 5, 5], I: [7, 2, 2, 2, 7], J: [1, 1, 1, 5, 2],
-  K: [5, 5, 6, 5, 5], L: [4, 4, 4, 4, 7], M: [5, 7, 7, 5, 5], N: [6, 5, 5, 5, 5], O: [2, 5, 5, 5, 2],
-  P: [6, 5, 6, 4, 4], Q: [2, 5, 5, 6, 3], R: [6, 5, 6, 5, 5], S: [3, 4, 2, 1, 6], T: [7, 2, 2, 2, 2],
-  U: [5, 5, 5, 5, 7], V: [5, 5, 5, 5, 2], W: [5, 5, 7, 7, 5], X: [5, 5, 2, 5, 5], Y: [5, 5, 2, 2, 2],
-  Z: [7, 1, 2, 4, 7], 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [6, 1, 2, 4, 7], 3: [6, 1, 2, 1, 6],
-  4: [5, 5, 7, 1, 1], 5: [7, 4, 6, 1, 6], 6: [3, 4, 7, 5, 7], 7: [7, 1, 1, 2, 2], 8: [7, 5, 7, 5, 7],
-  9: [7, 5, 7, 1, 6], '.': [0, 0, 0, 0, 2], '-': [0, 0, 7, 0, 0], ' ': [0, 0, 0, 0, 0],
-};
-
-/** Calls dot(x, y) for every lit cell of a label in the dot font, in font cells. */
-function glyphCells(text: string, dot: (x: number, y: number) => void) {
-  let cx = 0;
-  for (const ch of text.toUpperCase()) {
-    const rows = GLYPHS[ch] ?? GLYPHS[' '];
-    rows.forEach((bits, r) => {
-      for (let k = 0; k < 3; k++) if (bits & (4 >> k)) dot(cx + k, r);
-    });
-    cx += 4;
-  }
-}
-
 /** A typeset label for the later eras. Fonts come from the page (Saira, Michroma). */
 function label(g: Ctx, text: string, x: number, y: number, size: number, color: string, weight = 600, family = 'Saira') {
   g.font = `${weight} ${Math.round(size)}px ${family}, system-ui, sans-serif`;
@@ -169,8 +145,8 @@ function matrixEra(): EraPainter {
         caps = new Array(bars).fill(0);
         holds = new Array(bars).fill(0);
       }
-      // The top row is the label strip; the bars use the rest.
-      const top = 1;
+      // The bars use every row.
+      const top = 0;
       const span = rows - top;
       tick += dt;
       if (still || tick >= MATRIX_TICK) {
@@ -220,10 +196,6 @@ function matrixEra(): EraPainter {
         g.arc(x, y, radius, 0, Math.PI * 2);
         g.fill();
       }
-      // The year, on a fine segment strip of its own, like a clock beside the meter.
-      const fine = pitch / 7;
-      g.fillStyle = rgba(paint.lit);
-      glyphCells(ERAS[0].year, (x, y) => g.fillRect(ox + pitch * 0.4 + x * fine, oy + pitch * 0.15 + y * fine, fine * 0.8, fine * 0.8));
     },
   };
 }
@@ -307,8 +279,12 @@ function pixelEra(): EraPainter {
         for (let y = top + 2; y < hy; y++) set(hx + 1, y, 1);
         rect(hx - 1, hy, block, 2, 2);
       }
-      // Title in the movie's own font.
-      glyphCells(ERAS[1].year, (x, y) => set(2 + x, 1 + y, 3));
+      // A pixel sun in the free corner, its rays turning a step every beat.
+      const sx = Math.max(6, Math.round(cols * 0.1));
+      const sy = 7;
+      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5) set(sx + i, sy + j, 3);
+      const rays = Math.floor(beat) % 2 ? [[0, -4], [0, 4], [-4, 0], [4, 0]] : [[-3, -3], [3, -3], [-3, 3], [3, 3]];
+      for (const [dx, dy] of rays) set(sx + dx, sy + dy, 2);
 
       g.fillStyle = rgba(mix(paint.ink, [0, 0, 0], 0.2));
       g.fillRect(0, 0, w, h);
@@ -429,10 +405,6 @@ function playerEra(): EraPainter {
       g.textBaseline = 'alphabetic';
       label(g, show.disc ? 'Now playing' : 'No disc', tx, ty - size * 1.4, size * 0.6, rgba(paint.glow), 400);
       label(g, show.disc ? show.disc.label : 'Pick a disc', tx, ty, size, rgba(paint.lit));
-      g.shadowColor = rgba(paint.lit);
-      g.shadowBlur = u * 0.02;
-      label(g, ERAS[2].year, u * 0.08, u * 0.11, u * 0.055, rgba(paint.lit), 400);
-      g.shadowBlur = 0;
     },
   };
 }
@@ -466,7 +438,7 @@ function glassEra(): EraPainter {
       const m = w * 0.035;
       const gap = w * 0.024;
       const tw = (w - 2 * m - 3 * gap) / 4;
-      const top = h * 0.15;
+      const top = h * 0.07;
       const th = floor - top - h * 0.015;
       const r = Math.min(tw * 0.2, th * 0.18);
       for (let i = 0; i < 4; i++) {
@@ -537,7 +509,6 @@ function glassEra(): EraPainter {
         label(g, names[i] ?? '', m + i * (tw + gap) + tw / 2, top + th - h * 0.05, Math.min(u * 0.075, tw * 0.16), rgba(paint.peak));
       }
       g.textAlign = 'left';
-      label(g, ERAS[3].year, m, h * 0.1, u * 0.06, rgba(paint.lit), 600);
     },
   };
 }
@@ -629,7 +600,6 @@ function flatEra(): EraPainter {
         else if (active) label(g, steps[k] ?? '', m, base + size * 2.4, size, rgba(paint.peak), 600);
       }
       g.textBaseline = 'alphabetic';
-      label(g, ERAS[4].year, m, u * 0.11, u * 0.05, rgba(paint.lit), 400, 'Michroma');
     },
   };
 }
@@ -662,7 +632,7 @@ function flowEra(): EraPainter {
     + swing * Math.sin(x * (2.2 + 0.4 * Math.sin(j * 0.7)) + time * (0.8 + 0.03 * j) + j * 0.45)
     + swing * 0.45 * Math.sin(x * 5.3 - time * 1.3 + j * 1.1);
   return {
-    draw({ g, w, h, u, pulse, dt, still, paint, exits }) {
+    draw({ g, w, h, pulse, dt, still, paint, exits }) {
       // Smooth, never blinking: fast enough to follow the music, too slow to flash.
       low = follow(low, bandLevel(pulse.levels, 0, 0.12), dt, still, 0.1, 0.45);
       middle = follow(middle, bandLevel(pulse.levels, 0.12, 0.5), dt, still, 0.1, 0.45);
@@ -756,7 +726,6 @@ function flowEra(): EraPainter {
         g.fill();
       }
       g.globalCompositeOperation = 'source-over';
-      label(g, ERAS[5].year, u * 0.08, u * 0.1, u * 0.05, rgba(paint.lit), 300);
     },
   };
 }

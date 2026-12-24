@@ -59,7 +59,6 @@ function flow(): string {
 const frames: Record<EraId, () => string> = { matrix, pixel, player, glass, flat, flow };
 
 export function still(index: number): string {
-  const { id, year, name } = ERAS[index];
-  return `<figure class="art"><svg aria-hidden="true" viewBox="0 0 140 94" fill="currentColor">${frames[id]()}</svg>
-<figcaption>${year}${year === name ? '' : ' · ' + name}</figcaption></figure>`;
+  const { id } = ERAS[index];
+  return `<figure class="art"><svg aria-hidden="true" viewBox="0 0 140 94" fill="currentColor">${frames[id]()}</svg></figure>`;
 }

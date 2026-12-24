@@ -45,19 +45,31 @@ export interface ScreenRect {
 /**
  * The way in: the hallway behind the club's back wall, lit by a flashlight,
  * and the walk through the party door to the first section's view, with no cut.
+ * The hallway loads with the page; the club loads when openClub() is called.
  */
 export interface Entrance {
-  /** Resolves once the hallway and the club are drawn in full. */
+  /** Resolves once the hallway is drawn in full (the club may still be loading). */
   readonly ready: Promise<void>;
   /** True until the walk ends: the hallway owns the camera. */
   readonly active: boolean;
+  /** Starts loading the club behind the party door. Resolves once it is drawn in full. */
+  openClub(): Promise<void>;
+  /** Flips the light switch: the bulb comes on, flickers once, dies, and the flashlight comes on. `instant`: no flicker. */
+  flip(instant?: boolean): void;
+  /** Seconds from flip() to the flashlight. */
+  readonly flipSeconds: number;
   /** Points the flashlight at a spot on the canvas, in CSS px. */
   aim(x: number, y: number): void;
-  /** Where the doors are on screen, for the buttons over them. */
-  doors(): { party: ScreenRect; simple: ScreenRect };
-  /** Opens the party door and walks in. Resolves when the camera has reached the first section's view. */
+  /** Where the doors and the light switch are on screen, for the buttons over them. */
+  doors(): { party: ScreenRect; simple: ScreenRect; light: ScreenRect };
+  /** Opens the party door and walks in. Needs the club: call openClub() first. Resolves at the first section's view. */
   walk(): Promise<void>;
-  /** 0 to 1 along the walk. */
+  /**
+   * Opens the simple door and walks toward its light. `dark`: the page beyond is in dark mode.
+   * Resolves when the light fills the screen.
+   */
+  leave(dark: boolean): Promise<void>;
+  /** 0 to 1 along the walk or the leave. */
   progress(): number;
 }
 
