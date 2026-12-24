@@ -7,7 +7,7 @@ const mix = (kick: number, bass: number, hat: number, clap: number, pad: number,
 export const site: SiteContent = {
   person: {
     name: 'Alex Bilba',
-    tagline: 'Technical product manager who designs and builds',
+    tagline: 'Technical product manager who designs, builds, and loves music',
     location: 'Tacoma, WA',
     timezone: 'Pacific time',
     email: 'direct@alexbilba.com',

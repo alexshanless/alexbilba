@@ -6,7 +6,7 @@ import { createClubWorld } from '../world/clubWorld';
 import { createLedWorld } from '../world/ledFallback';
 import type { World, WorldFactory } from '../world/types';
 import { ScrollMotion } from './motion';
-import { buildLayout, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
+import { buildLayout, handoff, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
 import { renderSections } from './sections';
 import { loadParams, mountTuning, type LabParams } from './tuning';
 
@@ -19,7 +19,6 @@ const TEMPLATE = `
   <div id="wash" aria-hidden="true"></div>
   <div id="scrim" aria-hidden="true"></div>
   <main id="stage"></main>
-  <button id="next" type="button" class="next" inert></button>
   <div id="spacer" aria-hidden="true"></div>
   <nav id="stops" aria-label="Stops"></nav>
   <p id="hud" aria-live="off"></p>
@@ -61,7 +60,6 @@ export function mountClub(options: MountOptions = {}) {
   const wash = $<HTMLElement>('wash');
   const scrim = $<HTMLElement>('scrim');
   const stage = $<HTMLElement>('stage');
-  const next = $<HTMLButtonElement>('next');
   const spacer = $<HTMLElement>('spacer');
   const stops = $<HTMLElement>('stops');
   const hud = $<HTMLElement>('hud');
@@ -249,51 +247,48 @@ export function mountClub(options: MountOptions = {}) {
   applyMotion();
   window.scrollTo(0, 0);
 
-  // ---- "Next" label: mid-road is never blank ----
-  let direction = 1;
-  let lastRoad = 0;
-  let nextStop = -1;
-  next.addEventListener('click', () => {
-    if (nextStop >= 0) motion.goTo(nextStop);
-  });
-
-  function applyNext(road: number, textShown: number) {
-    if (Math.abs(road - lastRoad) > 1e-4) direction = Math.sign(road - lastRoad);
-    lastRoad = road;
-    const last = labels.length - 1;
-    const target = motion.jumpTarget ?? Math.min(last, Math.max(0, direction > 0 ? Math.ceil(road - 1e-3) : Math.floor(road + 1e-3)));
-    if (target !== nextStop) {
-      nextStop = target;
-      next.textContent = `Next: ${labels[target]}`;
-    }
-    const opacity = Math.max(0, 1 - textShown * 2);
-    next.style.opacity = String(opacity);
-    next.style.visibility = opacity > 0 ? 'visible' : 'hidden';
-    const usable = opacity > 0.5;
-    if (next.inert === usable) next.inert = !usable;
-  }
-
   // ---- text: one section shows at a time; the rest are hidden and inert ----
+  // The road decides whose text it is: the stop left behind until halfway, then the one ahead.
+  // The swap itself is a short fade in time, so text is on screen everywhere on the road, and
+  // wherever the page comes to rest, one section is fully shown and usable.
   let shownStop = -1;
+  let owner = 0;
+  const levels: number[] = sections.map((_, i) => (i === 0 ? 1 : 0));
+  /** Seconds for the outgoing text to clear, and for the incoming one to arrive. */
+  const SWAP_OUT = 0.14;
+  const SWAP_IN = 0.2;
+  /** The incoming text waits until the outgoing one is at most this visible: never two readable at once. */
+  const OVERLAP = 0.3;
+  let swapAt = performance.now();
   let washHeight = 0;
   /** Soft bottom edge of the phone wash, px. */
   const WASH_EDGE = 56;
   function applyStage(y: number, road: number) {
-    const jumping = motion.jumpTarget;
     const phone = narrow.matches;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - swapAt) / 1000);
+    swapAt = now;
+    // On a stop jump, the stops passed on the way never take the text: it goes from the stop
+    // left to the stop chosen, at the jump's halfway point.
+    const next = motion.jumpTarget !== null && motion.jumpFrom !== null
+      ? (Math.abs(road - motion.jumpFrom) <= Math.abs(road - motion.jumpTarget) ? motion.jumpFrom : motion.jumpTarget)
+      : handoff(road, owner);
+    owner = next;
+    const instant = reduced.matches;
+    const othersClear = levels.every((level, i) => i === owner || level <= OVERLAP);
+    levels.forEach((level, i) => {
+      if (i === owner) levels[i] = instant ? 1 : othersClear ? Math.min(1, level + dt / SWAP_IN) : level;
+      else levels[i] = instant ? 0 : Math.max(0, level - dt / SWAP_OUT);
+    });
     let shown = 0;
     let intro = 0;
     let textBottom = 0;
     sections.forEach((section, i) => {
       const view = sectionView(layout, i, y);
-      // On a stop jump, the stops passed on the way keep their text hidden.
-      const passing = jumping !== null && i !== jumping && i !== motion.jumpFrom && !view.active;
-      const level = passing ? 0 : view.opacity;
+      const level = levels[i];
       shown = Math.max(shown, level);
       if (i === 0) intro = level;
-      // Phone: the text clears before the wash behind it does, and comes back
-      // only once the wash is solid again, so text never sits over a visible car.
-      const opacity = phone ? Math.min(1, Math.max(0, (level - 0.5) * 2)) : level;
+      const opacity = level;
       const centre = !phone && heights[i] < available ? (available - heights[i]) / 2 : 0;
       const drift = reduced.matches ? 0 : view.drift * DRIFT_PX;
       const top = padTop + centre - view.inner + drift;
@@ -301,7 +296,9 @@ export function mountClub(options: MountOptions = {}) {
       section.style.transform = `translate3d(0, ${top}px, 0)`;
       section.style.opacity = String(opacity);
       section.style.visibility = opacity > 0 ? 'visible' : 'hidden';
-      if (section.inert === view.active) section.inert = !view.active;
+      // Usable only while it is the road's text and fully in.
+      const usable = i === owner && level >= 1;
+      if (section.inert === usable) section.inert = !usable;
     });
     const washLevel = phone ? Math.min(1, shown * 2) : 1;
     const flat = document.documentElement.classList.contains('no-webgl');
@@ -324,7 +321,6 @@ export function mountClub(options: MountOptions = {}) {
       washHeight = 0;
       wash.style.height = '';
     }
-    applyNext(road, shown);
     const stop = Math.round(road);
     if (stop !== shownStop) {
       shownStop = stop;
@@ -453,7 +449,6 @@ export function mountClub(options: MountOptions = {}) {
       inert: sections.map((section) => section.inert),
       wash: Number(wash.style.opacity),
       washHeight,
-      next: { text: next.textContent, opacity: Number(next.style.opacity), inert: next.inert },
       canvas: [canvas.width, canvas.height],
       beat: pulse.beat,
     }),
