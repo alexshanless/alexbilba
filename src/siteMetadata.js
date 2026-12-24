@@ -30,14 +30,14 @@ const WEBSITE = {
 
 export const PAGES = {
   '/': {
-    title: 'Alex Bilba — Technical Product Manager',
+    title: 'Alex Bilba | Technical Product Manager',
     description: 'Technical Product Manager with over seven years of experience connecting business requirements, design, and technology to deliver digital products.',
     image: '/images/sharing/home.png',
     imageAlt: 'Portrait of Alex Bilba, Technical Product Manager. From business problems to working software.',
     label: 'Home',
   },
   '/work': {
-    title: 'Selected work — Alex Bilba',
+    title: 'Selected work | Alex Bilba',
     description: 'Selected projects across product development, technical leadership, and digital experiences, from business websites to operational platforms.',
     image: '/images/sharing/work.png',
     imageAlt: 'Alex Bilba’s selected software and digital work, with logos for JNA Group, C.S. Media, and EMBR Solar.',
@@ -45,7 +45,7 @@ export const PAGES = {
     parent: '/',
   },
   [BUILDCORE_PATH]: {
-    title: 'BuildCore case study — Alex Bilba',
+    title: 'BuildCore case study | Alex Bilba',
     description: 'A product case study about how a procurement brief became an internal construction and property operations platform.',
     image: '/images/sharing/buildcore.png',
     imageAlt: 'BuildCore case study from procurement to operations, with a dashboard screenshot containing fictional data.',
@@ -54,7 +54,7 @@ export const PAGES = {
     headline: 'BuildCore: From procurement to an integrated business operations platform',
   },
   [MIGRATION_PATH]: {
-    title: 'BuildCore AWS migration case study — Alex Bilba',
+    title: 'BuildCore AWS migration case study | Alex Bilba',
     description: 'A technical deep dive into planning, implementing, and validating a reversible migration from Supabase to serverless AWS for BuildCore.',
     image: '/images/sharing/migration.png',
     imageAlt: 'BuildCore AWS migration case study, with a diagram showing changes mirrored from Supabase to DynamoDB.',
@@ -133,7 +133,7 @@ export function getPageHead(pathname, preview = false) {
   const page = Object.hasOwn(PAGES, path) ? PAGES[path] : undefined;
   if (!page) {
     return {
-      title: 'Page unavailable — Alex Bilba',
+      title: 'Page not found | Alex Bilba',
       tags: [['meta', { name: 'robots', content: 'noindex' }]],
     };
   }
@@ -181,7 +181,7 @@ export const PARTY_ROUTES = CLASSIC_HOME ? ['/party'] : ['/', '/party'];
 
 export function getStaticPages({ person, sections }) {
   return {
-    '/simple': { title: person.name + ' — Just the text', description: person.tagline },
-    '/clean': { title: person.name + ' — Designed version', description: sections[0].lede },
+    '/simple': { title: person.name + ' | Portfolio in plain text', description: person.tagline },
+    '/clean': { title: person.name + ' | Technical Product Manager portfolio', description: sections[0].lede },
   };
 }

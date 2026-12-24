@@ -139,9 +139,20 @@ if (!CLASSIC_HOME) assert.equal(hallwayHtml['/'], hallwayHtml['/party'], '/ and 
   console.log('/party loads at most ' + bytes + ' bytes in ' + files.size + ' files (hallway, then the club).');
 }
 
-// Labs stay out of the build.
+// Inspect every emitted page and keep lab files out of the build.
 {
   const all = await readdir('dist', { recursive: true });
+  for (const file of all.filter(name => name.endsWith('.html'))) {
+    const html = await readFile('dist/' + file, 'utf8');
+    const title = html.match(/<title>([^<]+)<\/title>/i)?.[1];
+    assert(title, 'Missing title in ' + file);
+    assert.doesNotMatch(title, /—|Designed version/i, file);
+    for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+      if (/\b(?:name|property)=["'](?:og|twitter):title["']/i.test(tag)) {
+        assert.equal(tag.match(/\bcontent=["']([^"']*)["']/i)?.[1], title, file);
+      }
+    }
+  }
   assert(!all.some((file) => /(^|\/)lab(\/|$)/.test(file)), 'A lab page reached dist');
   for (const file of all.filter((name) => name.endsWith('.js'))) {
     const source = await readFile('dist/' + file, 'utf8');
@@ -252,6 +263,17 @@ try {
     for (const role of site.roles) {
       assert(!html.includes(role.title) && !clean.includes(role.title));
       for (const field of Object.values(role)) assert(withHistory.includes(field));
+    }
+    if (route === '/clean') {
+      const { ERAS } = await server.ssrLoadModule('/src/world/eras.ts');
+      const sections = [...html.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)];
+      assert.equal(sections.length, 6);
+      sections.forEach(([, body], i) => {
+        assert.equal([...body.matchAll(/<figure class="art">\s*<svg\b/g)].length, 1, sectionIds[i]);
+        assert(body.includes('<figcaption>' + ERAS[i].year), sectionIds[i]);
+      });
+      assert.equal([...html.matchAll(/<h3>Services<\/h3>/g)].length, 1);
+      assert.match(html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '', /light-dark\(|prefers-color-scheme\s*:\s*dark/);
     }
     await verifyStaticPayload(route, html, route === '/simple' ? 50_000 : 200_000);
     routes.push(route);
