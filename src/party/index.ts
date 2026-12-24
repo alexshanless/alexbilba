@@ -50,6 +50,8 @@ export function mountParty(party: Party) {
   // ---- project discs and Stack faders: the sound, the LED wall and the display ----
   const projects = site.sections.flatMap((section) => (section.id === 'projects' ? section.projects : []));
   const groups = site.sections.flatMap((section) => (section.id === 'stack' ? section.groups : []));
+  const faderNames = groups.map((group) => group.name);
+  const steps = site.sections.flatMap((section) => (section.id === 'approach' ? section.steps.map((step) => step.name) : []));
   let disc: number | null = null;
   const faders = groups.map(() => 1);
   /** Re-record the scratch loop once things settle: never mid-scratch (the deck waits for release). */
@@ -65,7 +67,7 @@ export function mountParty(party: Party) {
     groups.forEach((group, i) => engine.setTrim(group.stems, faders[i]));
   }
   function applyShow() {
-    lab?.world?.setShow({ disc: disc === null ? null : { index: disc, label: projects[disc].name }, faders });
+    lab?.world?.setShow({ disc: disc === null ? null : { index: disc, label: projects[disc].name }, faders, faderNames, steps });
     bar.setDisc(disc === null ? null : projects[disc].name);
   }
   function setDisc(id: string | null) {
@@ -105,6 +107,7 @@ export function mountParty(party: Party) {
     void buildToys();
   });
 
+  let shownEra = -1;
   lab = mountClub({
     driver: party.driver,
     pulse,
@@ -120,6 +123,12 @@ export function mountParty(party: Party) {
     onFrame: (state) => {
       road = state.road;
       party.engine?.setRoad(state.road, state.params.soundDepth, mixes);
+      // The bar's mini display follows the wall's era.
+      const era = lab?.world?.era?.() ?? 0;
+      if (era !== shownEra) {
+        shownEra = era;
+        bar.setEra(era);
+      }
       bar.frame();
     },
     onVisibility: (visible) => party.onVisibility(visible),

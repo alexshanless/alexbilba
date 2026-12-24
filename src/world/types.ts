@@ -15,6 +15,10 @@ export interface ShowState {
   disc: { index: number; label: string } | null;
   /** Stack fader levels, 0 to 1, one per stack group in content order. */
   faders: readonly number[];
+  /** The stack group names, for the fader meters' labels. */
+  faderNames?: readonly string[];
+  /** The project step names, for the waveform's four markers. */
+  steps?: readonly string[];
 }
 
 export interface WorldStats {

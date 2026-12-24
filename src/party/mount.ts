@@ -156,6 +156,14 @@ export function mountClub(options: MountOptions = {}) {
     } else {
       drive?.setCarScreen(0.7, 0.64);
     }
+    // The 2D fallback fills what the text, its wash and the bar leave free:
+    // right of the desktop wash, or below the phone text band and its soft edge.
+    if (drive?.setFreeArea) {
+      const barTop = bottomControls().getBoundingClientRect().top;
+      const w = canvas.clientWidth;
+      if (!narrow.matches) drive.setFreeArea(w * 0.62, 0, w, barTop);
+      else drive.setFreeArea(0, band < 1 ? stage.getBoundingClientRect().bottom + 56 : barTop * 0.5, w, barTop);
+    }
 
     if (measured) window.scrollTo(0, roadToScroll(layout, road));
     measured = true;

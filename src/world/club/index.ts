@@ -1,15 +1,15 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry,
   DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh,
-  Matrix4, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Quaternion, RGFormat, ShaderMaterial, Shape,
-  ShapeGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3,
+  Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, Quaternion, SRGBColorSpace, ShaderMaterial, Shape,
+  ShapeGeometry, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Pulse } from '../../pulse/pulse';
 import type { Skin } from '../skin';
 import type { ShowState } from '../types';
 import { buildCrowd } from './crowd';
-import { COLS, LedScreen, ROWS } from './led';
+import { LED_ASPECT, LedScreen } from './led';
 
 // The club: a room with an LED wall, speaker stacks, a crowd in silhouette, a
 // DJ booth and slow light beams, inside a plain building with a doorway.
@@ -18,7 +18,7 @@ import { COLS, LedScreen, ROWS } from './led';
 //
 // Group space: the doorway is at the origin, the room runs toward -Z, the
 // floor is y = 0. Draw calls: static shell 1, LED 1, cones 1, crowd 7,
-// beams 1, haze 1.
+// beams 1, haze 1, spill particles 1.
 
 export interface ClubView {
   position: Vector3;
@@ -30,7 +30,7 @@ const ROOM = { halfWidth: 14, depth: 30, height: 9 };
 const DOOR = { halfWidth: 2.2, height: 4.6 };
 const WALL = 0.4;
 const LED_W = 18;
-const LED_H = (LED_W * ROWS) / COLS;
+const LED_H = LED_W / LED_ASPECT;
 const LED_Y = 1.9 + LED_H / 2;
 const LED_Z = -ROOM.depth + 0.55;
 const STAGE = { front: -22.6, height: 0.5, halfWidth: 9.5 };
@@ -42,6 +42,9 @@ const BEAMS = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5];
 const SHOCK_SPEED = 14;
 /** How much harder the crowd dances at the Contact stop. */
 const CONTACT_ENERGY = 1.6;
+/** Particles that fly off the wall into the room in the last era. */
+const SPILL = 220;
+const SPILL_LIFE = 3.2;
 
 /** Camera positions for the six sections in the club-only mode. The last is also where the drive ends. */
 const VIEWS: ClubView[] = [
@@ -50,9 +53,19 @@ const VIEWS: ClubView[] = [
   { position: new Vector3(6.5, 3.1, -17.5), focus: new Vector3(-1.5, LED_Y, LED_Z) },
   // Stack: the fader meters on the wall, the left speaker stack beside them.
   { position: new Vector3(-5.6, 3.2, -9.2), focus: new Vector3(-1.2, LED_Y - 0.2, LED_Z) },
-  { position: new Vector3(2.6, 2.7, -18), focus: new Vector3(0, 1.9, BOOTH.z) },
+  // Approach: from the side, so the whole waveform and its four markers fit beside the text.
+  { position: new Vector3(8.5, 3.3, -16), focus: new Vector3(0, LED_Y - 0.5, LED_Z) },
   { position: new Vector3(0, 2.1, -8.5), focus: new Vector3(0, LED_Y - 0.4, LED_Z) },
 ];
+
+/**
+ * Phones see a narrow slice of the room. Where an era's picture is wide (the
+ * disc and its name, the waveform's four markers), step back to frame the whole wall.
+ */
+const PHONE_VIEWS: ClubView[] = VIEWS.map((view, i) =>
+  i === 2 ? { position: new Vector3(1.6, 3.3, -4.8), focus: new Vector3(0, LED_Y, LED_Z) }
+  : i === 4 ? { position: new Vector3(-0.4, 3.3, -4.8), focus: new Vector3(0, LED_Y, LED_Z) }
+  : view);
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -94,32 +107,24 @@ const at = (x: number, y: number, z: number) => new Matrix4().makeTranslation(x,
 const turn = (x: number, y: number, z: number, rx: number, ry: number, rz = 0) =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(1, 1, 1));
 
-const LED_VERTEX = /* glsl */ `
-  varying vec2 vUv;
+const SPILL_VERTEX = /* glsl */ `
+  attribute float aAlpha;
+  uniform float uSize;
+  varying float vAlpha;
   void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vAlpha = aAlpha;
+    vec4 view = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = uSize / -view.z;
+    gl_Position = projectionMatrix * view;
   }`;
 
-const LED_FRAGMENT = /* glsl */ `
-  uniform sampler2D uGrid;
-  uniform vec2 uSize;
-  uniform vec3 uBack;
-  uniform vec3 uOff;
-  uniform vec3 uLit;
-  uniform vec3 uPeak;
-  varying vec2 vUv;
+const SPILL_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vAlpha;
   void main() {
-    vec2 g = vec2(vUv.x, 1.0 - vUv.y) * uSize;
-    vec2 cell = floor(g);
-    vec2 t = texture2D(uGrid, (cell + 0.5) / uSize).rg;
-    float d = length(fract(g) - 0.5);
-    float aa = max(fwidth(d), 0.02);
-    // Far away the dots blur into their average instead of shimmering.
-    float blur = smoothstep(0.08, 0.3, aa);
-    float dotMask = mix(1.0 - smoothstep(0.34 - aa, 0.34 + aa, d), 0.36, blur);
-    vec3 led = mix(mix(uOff, uLit, t.r), uPeak, t.g);
-    gl_FragColor = vec4(mix(uBack, led, dotMask), 1.0);
+    vec2 c = gl_PointCoord - 0.5;
+    float a = smoothstep(0.5, 0.0, length(c)) * vAlpha;
+    gl_FragColor = vec4(uColor * a, 1.0);
     #include <colorspace_fragment>
   }`;
 
@@ -174,11 +179,21 @@ export function createClub(initialSkin: Skin) {
   const group = new Group();
   group.name = 'club';
   const led = new LedScreen();
-  const gridTexture = new DataTexture(led.data, COLS, ROWS, RGFormat);
-  gridTexture.magFilter = NearestFilter;
-  gridTexture.minFilter = NearestFilter;
-  gridTexture.generateMipmaps = false;
-  gridTexture.unpackAlignment = 1;
+  led.setSkin(initialSkin);
+  const gridTexture = new CanvasTexture(led.canvas);
+  gridTexture.colorSpace = SRGBColorSpace;
+  gridTexture.anisotropy = 4;
+  // Spill particles: position, velocity and age on the CPU, one draw call.
+  const spillPositions = new Float32Array(SPILL * 3);
+  const spillAlpha = new Float32Array(SPILL);
+  const spillVelocity = new Float32Array(SPILL * 3);
+  const spillAge = new Float32Array(SPILL).fill(SPILL_LIFE);
+  let spillNext = 0;
+  let spillSeed = 99;
+  const spillRandom = () => {
+    spillSeed = (spillSeed * 1664525 + 1013904223) >>> 0;
+    return spillSeed / 4294967296;
+  };
 
   let skin = initialSkin;
   let parts: ReturnType<typeof build> | null = null;
@@ -279,19 +294,8 @@ export function createClub(initialSkin: Skin) {
     const staticMesh = new Mesh(mergeGeometries(pieces.map((g) => (g.index ? g.toNonIndexed() : g))), new MeshBasicMaterial({ vertexColors: true }));
     pieces.forEach((g) => g.dispose());
 
-    // ---- LED wall ----
-    const ledMaterial = new ShaderMaterial({
-      vertexShader: LED_VERTEX,
-      fragmentShader: LED_FRAGMENT,
-      uniforms: {
-        uGrid: { value: gridTexture },
-        uSize: { value: new Vector2(COLS, ROWS) },
-        uBack: { value: ink.clone().multiplyScalar(0.3) },
-        uOff: { value: dim.clone().multiplyScalar(0.45) },
-        uLit: { value: lit.clone() },
-        uPeak: { value: peak.clone() },
-      },
-    });
+    // ---- LED wall: the era picture, as drawn; it is its own light ----
+    const ledMaterial = new MeshBasicMaterial({ map: gridTexture, toneMapped: false, fog: false });
     const ledMesh = new Mesh(new PlaneGeometry(LED_W, LED_H), ledMaterial);
     ledMesh.position.set(0, LED_Y, LED_Z);
 
@@ -326,7 +330,7 @@ export function createClub(initialSkin: Skin) {
     };
     const crowdParts = buildCrowd(
       { xMin: -ROOM.halfWidth + 2.6, xMax: ROOM.halfWidth - 2.6, zMin: STAGE.front + 0.7, zMax: -5.4 },
-      VIEWS,
+      [...VIEWS, ...PHONE_VIEWS],
       seeded(606),
       (geometry) => piece(geometry, new Matrix4(), rim),
       { x: 0, z: BOOTH.z - 0.95, base: STAGE.height },
@@ -375,8 +379,24 @@ export function createClub(initialSkin: Skin) {
     haze.renderOrder = 2;
     beams.renderOrder = 3;
 
-    group.add(staticMesh, ledMesh, cones, ...crowd, haze, beams);
-    return { staticMesh, ledMesh, ledMaterial, cones, coneSpots, crowd, crowdParts, beams, beamMaterial, haze, hazeMaterial };
+    // ---- spill: light that leaves the wall and drifts into the room ----
+    const spillGeometry = new BufferGeometry();
+    spillGeometry.setAttribute('position', new BufferAttribute(spillPositions, 3).setUsage(DynamicDrawUsage));
+    spillGeometry.setAttribute('aAlpha', new BufferAttribute(spillAlpha, 1).setUsage(DynamicDrawUsage));
+    const spillMaterial = new ShaderMaterial({
+      vertexShader: SPILL_VERTEX,
+      fragmentShader: SPILL_FRAGMENT,
+      uniforms: { uColor: { value: peak.clone() }, uSize: { value: 70 } },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    const spill = new Points(spillGeometry, spillMaterial);
+    spill.frustumCulled = false;
+    spill.renderOrder = 4;
+
+    group.add(staticMesh, ledMesh, cones, ...crowd, haze, beams, spill);
+    return { staticMesh, ledMesh, ledMaterial, cones, coneSpots, crowd, crowdParts, beams, beamMaterial, haze, hazeMaterial, spill, spillGeometry };
   }
 
   const m = new Matrix4();
@@ -394,9 +414,10 @@ export function createClub(initialSkin: Skin) {
     const still = dt <= 0;
     led.setSection(section);
     led.update(pulse, dt, still);
-    const wantEnergy = led.scene === 'show' ? CONTACT_ENERGY : 1;
+    const wantEnergy = led.era === 'flow' ? CONTACT_ENERGY : 1;
     energy = still ? wantEnergy : energy + (wantEnergy - energy) * (1 - Math.exp(-dt / 1.5));
     gridTexture.needsUpdate = true;
+    updateSpill(Math.max(0, dt), still);
 
     const target = 0.3 + 0.7 * pulse.level;
     glow = still ? target : glow + (target - glow) * (1 - Math.exp(-dt / 1.2));
@@ -429,8 +450,35 @@ export function createClub(initialSkin: Skin) {
     });
     parts.beams.instanceMatrix.needsUpdate = true;
     // Contact: the beams sweep the same, a little brighter. Steady, never strobing.
-    parts.beamMaterial.uniforms.uStrength.value = (0.07 + 0.03 * glow) * (1 + 0.5 * (energy - 1));
-    parts.hazeMaterial.uniforms.uStrength.value = 0.8 + 0.3 * glow;
+    // The last era's light spills off the wall: more beam and haze, smoothly.
+    parts.beamMaterial.uniforms.uStrength.value = (0.07 + 0.03 * glow) * (1 + 0.5 * (energy - 1)) * (1 + 0.5 * led.spill);
+    parts.hazeMaterial.uniforms.uStrength.value = 0.8 + 0.3 * glow + 0.7 * led.spill;
+  }
+
+  /** Particles that left the wall's picture carry on into the room, then fade. */
+  function updateSpill(dt: number, still: boolean) {
+    if (!parts) return;
+    for (const exit of led.exits) {
+      if (still) break;
+      const i = spillNext;
+      spillNext = (spillNext + 1) % SPILL;
+      spillPositions[i * 3] = (exit.u - 0.5) * LED_W;
+      spillPositions[i * 3 + 1] = LED_Y + (0.5 - exit.v) * LED_H;
+      spillPositions[i * 3 + 2] = LED_Z + 0.15;
+      spillVelocity[i * 3] = exit.dx * LED_W * 0.5 + (spillRandom() - 0.5) * 0.6;
+      spillVelocity[i * 3 + 1] = -exit.dy * LED_H * 0.5 + (spillRandom() - 0.3) * 0.5;
+      spillVelocity[i * 3 + 2] = 1.2 + spillRandom() * 2.2;
+      spillAge[i] = 0;
+    }
+    led.exits.length = 0;
+    for (let i = 0; i < SPILL; i++) {
+      const age = (spillAge[i] = Math.min(SPILL_LIFE, spillAge[i] + dt));
+      for (let k = 0; k < 3; k++) spillPositions[i * 3 + k] += spillVelocity[i * 3 + k] * dt;
+      // Fade in fast, out slowly: no particle pops.
+      spillAlpha[i] = age >= SPILL_LIFE ? 0 : Math.min(1, age / 0.25) * (1 - age / SPILL_LIFE) * 0.8;
+    }
+    parts.spillGeometry.attributes.position.needsUpdate = true;
+    parts.spillGeometry.attributes.aAlpha.needsUpdate = true;
   }
 
   function disposeParts() {
@@ -454,6 +502,7 @@ export function createClub(initialSkin: Skin) {
 
   function setSkin(next: Skin) {
     skin = next;
+    led.setSkin(next);
     disposeParts();
     parts = build();
   }
@@ -465,8 +514,8 @@ export function createClub(initialSkin: Skin) {
     update,
     setSkin,
     shockwave,
-    /** The current LED scene, for the readout. */
-    scene: () => (led.scene === 'show' ? `show:${led.showing}` : led.scene),
+    /** The LED wall's era, for the readout. */
+    scene: () => led.era,
     /** The section the camera is at; the LED scene follows on a beat. */
     setSection(index: number) {
       section = index;
@@ -474,9 +523,10 @@ export function createClub(initialSkin: Skin) {
     setShow(show: ShowState) {
       led.setShow(show);
     },
-    /** The LED grid, for the 2D fallback. */
+    /** The LED wall's picture. */
     led,
     views: VIEWS,
+    phoneViews: PHONE_VIEWS,
     /** Centre of the doorway at floor level, group space. */
     door: new Vector3(0, 0, 0),
     doorHeight: DOOR.height,

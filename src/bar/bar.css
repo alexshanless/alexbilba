@@ -94,7 +94,7 @@
 /* Keep an empty flight destination at the LCD edge without adding a flex gap. */
 .stereo-disc:empty { position: absolute; width: 44px; height: 44px; pointer-events: none; }
 .stereo-lcd strong { flex: 1; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stereo-lcd canvas { width: clamp(32px, 4vw, 64px); height: 24px; image-rendering: pixelated; }
+.stereo-lcd canvas { width: clamp(32px, 4vw, 64px); height: 24px; }
 
 .stereo-slot { min-width: 44px; min-height: 44px; }
 .stereo-picker { position: relative; }

@@ -1,21 +1,22 @@
 import type { Pulse } from '../pulse/pulse';
-import { COLS, LedScreen, ROWS } from './club/led';
+import { LedScreen } from './club/led';
 import { COBALT, type Skin } from './skin';
 import type { ShowState, World, WorldParams, WorldStats } from './types';
 
-// No WebGL: the club's LED wall on a 2D canvas, the prototype's dot-matrix
-// scenes. Same scenes, same beat landing and phosphor fade, so the same flash
-// limits hold. It sits where the room's focus would, beside or below the text.
+// No WebGL: the club's LED wall eras on a 2D canvas, filling the part of the
+// page no text, wash or bar covers. Same eras, same beat landing and mosaic,
+// so the same flash limits hold.
 
-/** Share of the canvas width the wall may take: beside the text on desktop, full width on phones. */
-const WIDE_SHARE = 0.5;
-const PHONE_SHARE = 0.94;
+/** Gap between the picture and the free area's edges, CSS px. */
+const MARGIN = 12;
+/** Most picture pixels drawn per frame: keeps big screens smooth. */
+const MAX_PIXELS = 1_200_000;
 
 export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], initial: WorldParams): World {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2D canvas');
   const g = context;
-  const led = new LedScreen();
+  const led = new LedScreen(64, 64);
   const last = Math.max(0, stopLabels.length - 1);
   let skin: Skin = COBALT;
   let params = { ...initial };
@@ -26,9 +27,21 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
   let target = 0;
   let instant = true;
   let reduced = false;
-  let compact = false;
   let fps = 60;
-  const subject = { x: 0.7, y: 0.6 };
+  // The free area, CSS px. Until the page reports one, the right part (desktop) or bottom half.
+  let area: [number, number, number, number] | null = null;
+  const box = { x: 0, y: 0, w: 1, h: 1 };
+
+  function layout() {
+    const [left, top, right, bottom] = area ?? (width >= 900 ? [width * 0.62, 0, width, height] : [0, height * 0.5, width, height]);
+    box.x = Math.round(left + MARGIN);
+    box.y = Math.round(top + MARGIN);
+    box.w = Math.max(16, Math.round(right - left - MARGIN * 2));
+    box.h = Math.max(16, Math.round(bottom - top - MARGIN * 2));
+    // Draw at device pixels, unless that is a lot of pixels.
+    const scale = Math.min(ratio, Math.sqrt(MAX_PIXELS / (box.w * box.h)));
+    led.resize(box.w * scale, box.h * scale);
+  }
 
   function render(pulse: Pulse, dt: number) {
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
@@ -38,35 +51,11 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
     position = Math.min(last, Math.max(0, position));
     led.setSection(Math.round(position));
     led.update(pulse, dt, dt <= 0);
-
-    const share = compact ? PHONE_SHARE : WIDE_SHARE;
-    const cell = Math.max(2, Math.floor(Math.min((width * share) / COLS, (height * 0.6) / ROWS)));
-    const w = cell * COLS;
-    const h = cell * ROWS;
-    const x0 = Math.round(Math.min(width - w - cell, Math.max(cell, subject.x * width - w / 2)));
-    const y0 = Math.round(Math.min(height - h - cell, Math.max(cell, subject.y * height - h / 2)));
+    led.exits.length = 0;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.fillStyle = skin.background;
     g.fillRect(0, 0, width, height);
-    g.fillStyle = skin.ink;
-    g.fillRect(x0 - cell, y0 - cell, w + cell * 2, h + cell * 2);
-    const dot = Math.max(1, cell - 1);
-    // Three passes, one fill color each: off, lit (two levels) and peak.
-    const passes: [string, (v: number, p: number) => boolean][] = [
-      [skin.dim, (v) => v < 90],
-      [skin.lit, (v, p) => v >= 90 && p < 128],
-      [skin.peak, (v, p) => v >= 90 && p >= 128],
-    ];
-    for (const [color, test] of passes) {
-      g.fillStyle = color;
-      for (let i = 0; i < COLS * ROWS; i++) {
-        const v = led.data[i * 2];
-        if (!test(v, led.data[i * 2 + 1])) continue;
-        g.globalAlpha = v < 90 ? 0.5 : 0.55 + (0.45 * v) / 255;
-        g.fillRect(x0 + (i % COLS) * cell, y0 + Math.floor(i / COLS) * cell, dot, dot);
-      }
-    }
-    g.globalAlpha = 1;
+    g.drawImage(led.canvas, box.x, box.y, box.w, box.h);
   }
 
   const stats = (): WorldStats => ({
@@ -77,7 +66,7 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
     position,
     speed: 0,
     fov: 0,
-    scene: `2d:${led.scene === 'show' ? `show:${led.showing}` : led.scene}`,
+    scene: `2d:${led.era}`,
   });
 
   return {
@@ -89,13 +78,15 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
     setParams(next) {
       params = { ...next };
     },
-    setCarScreen(x, y) {
-      subject.x = x;
-      subject.y = y;
+    setCarScreen() {},
+    setCompact() {},
+    setFreeArea(left, top, right, bottom) {
+      const next = [left, top, right, bottom].map(Math.round) as [number, number, number, number];
+      if (area && next.every((v, i) => v === area![i])) return;
+      area = next;
+      layout();
     },
-    setCompact(on) {
-      compact = on;
-    },
+    era: () => led.index,
     setReducedMotion(on) {
       reduced = on;
       instant = true;
@@ -106,11 +97,13 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
       ratio = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
+      layout();
     },
     render,
     stats,
     setSkin(next) {
       skin = next;
+      led.setSkin(next);
     },
     // Pads still sound; the flat wall has no crowd to send a wave through.
     shockwave() {},

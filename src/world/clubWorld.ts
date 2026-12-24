@@ -30,7 +30,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   scene.add(club.group);
   let lastShock = -Infinity;
   let clock = 0;
-  const views = club.views;
+  let views = club.views;
   const last = Math.min(stopLabels.length, views.length) - 1;
 
   const camera = new PerspectiveCamera(BASE_FOV, 1, 0.1, 200);
@@ -144,7 +144,9 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     },
     setCompact(on) {
       compact = on;
+      views = on ? club.phoneViews : club.views;
     },
+    era: () => club.led.index,
     setReducedMotion(on) {
       reduced = on;
       instant = true;

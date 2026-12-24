@@ -1,10 +1,9 @@
-import type { ShowMode } from '../world/club/led';
 import type { Skin } from '../world/skin';
 
 // INTERFACE. Jobs may read this file but not change it.
 //
-// A skin changes the 3D worlds, the stereo bar, /clean and the visualizer
-// style (SPEC 6). One token set per skin feeds all of them.
+// A skin changes the colors of the 3D worlds and the stereo bar (SPEC 6).
+// The LED wall's shapes come from its era (src/world/eras.ts), not the skin.
 
 export type SkinId = 'cobalt' | 'tangerine' | 'jade' | 'blackout';
 export const SKIN_IDS: readonly SkinId[] = ['cobalt', 'tangerine', 'jade', 'blackout'];
@@ -31,8 +30,6 @@ export interface SkinCss {
 export interface SkinTokens {
   id: SkinId;
   name: string;
-  /** The skin's own visualizer style (SPEC 6 table). */
-  visualizer: ShowMode;
   /** Colors for the 3D worlds. */
   world: Skin;
   css: SkinCss;

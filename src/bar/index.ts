@@ -1,4 +1,5 @@
 import { createKnob } from './knob';
+import type { Pulse } from '../pulse/pulse';
 import type { MountStereoBar, SoundState } from './types';
 import type { SkinId } from '../skins/types';
 import './bar.css';
@@ -25,6 +26,92 @@ function button(text: string, click: () => void) {
   return el;
 }
 
+/**
+ * The mini display in the style of the wall's era (src/world/eras.ts):
+ * coarse dots, square pixels, a ring, glass tubes, a flat wave, smooth ribbons.
+ */
+function drawMini(g: CanvasRenderingContext2D, w: number, h: number, era: number, pulse: Pulse, color: string, time: number) {
+  const levels = pulse.levels;
+  const level = (i: number, n: number) => levels[Math.floor((i / n) * levels.length * 0.85)];
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = color;
+  g.strokeStyle = color;
+  if (era <= 1) {
+    // 2000: round dots, 8 by 3 per bar. 2002: square pixels with gaps.
+    const cell = era === 0 ? h / 5 : h / 9;
+    const cols = Math.floor(w / cell);
+    const rows = Math.floor(h / cell);
+    for (let x = 0; x < cols; x++) {
+      const lit = Math.round(level(era === 0 ? Math.floor(x / 2) : x, era === 0 ? cols / 2 : cols) * rows);
+      for (let y = 0; y < rows; y++) {
+        g.globalAlpha = rows - y <= lit ? 1 : 0.18;
+        if (era === 0) {
+          if (x % 3 === 2) continue;
+          g.beginPath();
+          g.arc((x + 0.5) * cell, (y + 0.5) * cell, cell * 0.36, 0, Math.PI * 2);
+          g.fill();
+        } else g.fillRect(x * cell, y * cell, cell * 0.8, cell * 0.8);
+      }
+    }
+  } else if (era === 2) {
+    // 2004: a small ring of bars around a disc.
+    const cx = w / 2;
+    const cy = h / 2;
+    const r = h * 0.22;
+    g.lineWidth = 2;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + time * 0.4;
+      const len = 2 + level(i < 12 ? i : 23 - i, 12) * h * 0.26;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      g.lineTo(cx + Math.cos(a) * (r + len), cy + Math.sin(a) * (r + len));
+      g.stroke();
+    }
+    g.globalAlpha = 0.5;
+    g.beginPath();
+    g.arc(cx, cy, r * 0.75, 0, Math.PI * 2);
+    g.fill();
+  } else if (era === 3) {
+    // 2008: four rounded glass tubes with a shine.
+    const tw = w / 9;
+    for (let i = 0; i < 4; i++) {
+      const x = tw * (1 + i * 2);
+      const fill = (0.2 + 0.8 * level(i * 2, 8)) * h * 0.86;
+      g.globalAlpha = 0.25;
+      g.beginPath();
+      g.roundRect(x, h * 0.07, tw, h * 0.86, tw / 2);
+      g.fill();
+      g.globalAlpha = 1;
+      g.beginPath();
+      g.roundRect(x, h * 0.93 - fill, tw, fill, tw / 2);
+      g.fill();
+    }
+  } else if (era === 4) {
+    // 2014: one sharp line and a playhead.
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 2) {
+      const i = Math.floor((x / w) * pulse.wave.length);
+      g.lineTo(x, h / 2 + pulse.wave[i] * h * 0.4);
+    }
+    g.stroke();
+    g.fillRect(((pulse.beat % 16) / 16) * w, 0, 2, h);
+  } else {
+    // Today: smooth overlapping ribbons.
+    g.lineWidth = 1.5;
+    for (let k = 0; k < 3; k++) {
+      g.globalAlpha = 0.45 + 0.2 * k;
+      g.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const u = x / w;
+        g.lineTo(x, h / 2 + Math.sin(u * 6 + time * (1 + k * 0.4) + k * 2) * h * (0.15 + 0.25 * pulse.level));
+      }
+      g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+}
+
 export const mountStereoBar: MountStereoBar = (host, options) => {
   const element = group('Stereo controls', 'stereo-bar');
   const knob = createKnob(options.onVolume);
@@ -33,8 +120,8 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
   const title = document.createElement('strong');
   title.setAttribute('aria-live', 'polite');
   const mini = document.createElement('canvas');
-  mini.width = 48;
-  mini.height = 16;
+  mini.width = 128;
+  mini.height = 48;
   mini.setAttribute('aria-hidden', 'true');
   const disc = document.createElement('div');
   disc.className = 'stereo-disc';
@@ -187,7 +274,7 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
     still = false;
   }
   let era = 0;
-  void era;
+  let spin = 0;
   function setEra(index: number) {
     era = index;
     still = false;
@@ -196,14 +283,7 @@ export const mountStereoBar: MountStereoBar = (host, options) => {
     if (!ctx || document.hidden || phone.matches || (reduced.matches && still)) return;
     still = reduced.matches;
     color ||= getComputedStyle(mini).color;
-    ctx.clearRect(0, 0, mini.width, mini.height);
-    ctx.fillStyle = color;
-    const levels = options.pulse.levels;
-    for (let i = 0; i < 12; i++) {
-      const level = levels[Math.floor(i * levels.length / 12)];
-      const height = Math.max(1, Math.round(level * mini.height));
-      ctx.fillRect(i * 4, mini.height - height, 3, height);
-    }
+    drawMini(ctx, mini.width, mini.height, era, options.pulse, color, still ? 0 : (spin += 1 / 60));
   }
 
   function setSound(state: SoundState) {
