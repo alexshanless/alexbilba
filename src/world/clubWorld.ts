@@ -454,6 +454,9 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       pendingShow = show;
       club?.setShow(show);
     },
+    setStack(stack) {
+      club?.setStack(stack);
+    },
     shockwave(strength) {
       if (clock - lastShock < 1 / SHOCK_PER_SECOND) return;
       if (!club) return;

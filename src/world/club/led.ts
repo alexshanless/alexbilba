@@ -1,7 +1,7 @@
 import { BAND_COUNT, type Pulse } from '../../pulse/pulse';
 import { ERAS, type EraId } from '../eras';
 import { COBALT, type Skin } from '../skin';
-import type { ShowState } from '../types';
+import type { ShowState, StackLights } from '../types';
 
 // The LED wall's picture: a trip through equalizer history, one era per
 // section (src/world/eras.ts). Each era draws a whole frame on a 2D canvas at
@@ -60,6 +60,8 @@ interface Frame {
   dt: number;
   still: boolean;
   show: ShowState;
+  /** The Stack groups' live state, when the page sends it. */
+  stack: StackLights | null;
   paint: Paint;
   exits: Exit[];
   /** The part of the wall the camera shows, 0 to 1 across: on a phone the edges are off screen. */
@@ -439,7 +441,7 @@ function glassEra(): EraPainter {
     g.roundRect(x, y, w, h, r);
   };
   return {
-    draw({ g, w, h, u, pulse, dt, still, show, paint, visible }) {
+    draw({ g, w, h, u, pulse, dt, still, show, stack, paint, visible }) {
       // Four tall glass meters across the part of the wall on screen, a glossy floor under them.
       const floor = h * 0.84;
       const sky = g.createLinearGradient(0, 0, 0, floor);
@@ -462,13 +464,21 @@ function glassEra(): EraPainter {
       for (let i = 0; i < 4; i++) {
         const [a, b] = TUBE_BANDS[i];
         const fader = show.faders[i] ?? 1;
-        meters[i] = follow(meters[i], fader * (0.2 + 0.8 * bandLevel(pulse.levels, a, b)), dt, still, 0.06, 0.4);
+        // The group's own stems when the page sends them; else its part of the spectrum.
+        const sound = stack ? stack.sound[i] : bandLevel(pulse.levels, a, b);
+        meters[i] = follow(meters[i], fader * (0.2 + 0.8 * sound), dt, still, 0.06, 0.4);
         caps[i] = still ? meters[i] : Math.max(meters[i], caps[i] - 0.25 * dt);
       }
+      // Each tube in its group's color: dimmer at rest, full in focus, the others a little down.
+      const colorOf = (i: number): Rgb => (stack ? hex(stack.colors[i]) : paint.glow);
+      const shadeOf = (i: number) => (stack ? 0.45 + 0.55 * Math.min(1, stack.light[i]) : 1);
       const tube = (i: number, reflection: boolean) => {
         const x = m + i * (tw + gap);
+        const c = colorOf(i);
+        const k = shadeOf(i);
+        const focus = stack?.focus[i] ?? 0;
         panel(g, x, top, tw, th, r);
-        g.fillStyle = rgba(paint.glow, 0.08);
+        g.fillStyle = rgba(c, 0.06 + 0.06 * focus);
         g.fill();
         g.save();
         panel(g, x, top, tw, th, r);
@@ -477,9 +487,10 @@ function glassEra(): EraPainter {
         const level = meters[i] * th;
         const surface = top + th - level;
         const liquid = g.createLinearGradient(0, surface, 0, top + th);
-        liquid.addColorStop(0, rgba(paint.lit));
-        liquid.addColorStop(0.06, rgba(paint.glow));
-        liquid.addColorStop(1, rgba(mix(paint.glow, paint.deep, 0.6)));
+        const dark: Rgb = [0, 0, 0];
+        liquid.addColorStop(0, rgba(mix(mix(c, [255, 255, 255], 0.35), dark, 1 - k)));
+        liquid.addColorStop(0.06, rgba(mix(c, dark, 1 - k)));
+        liquid.addColorStop(1, rgba(mix(mix(c, paint.deep, 0.6), dark, 1 - k)));
         g.fillStyle = liquid;
         g.fillRect(x, surface, tw, level);
         // Scale ticks etched in the glass.
@@ -498,8 +509,8 @@ function glassEra(): EraPainter {
         panel(g, x + tw * 0.05, top + r * 0.4, tw * 0.9, th - r * 0.8, r * 0.8);
         g.fillStyle = shine;
         g.fill();
-        g.lineWidth = Math.max(1, h * 0.006);
-        g.strokeStyle = rgba(paint.lit, 0.55);
+        g.lineWidth = Math.max(1, h * (0.006 + 0.006 * focus));
+        g.strokeStyle = rgba(mix(paint.lit, c, 0.5 + 0.5 * focus), 0.55 + 0.4 * focus);
         panel(g, x, top, tw, th, r);
         g.stroke();
       };
@@ -766,6 +777,7 @@ export class LedScreen {
   private lastChange = -Infinity;
   private lastBeat = NaN;
   private show: ShowState = { disc: null, faders: [1, 1, 1, 1] };
+  private stack: StackLights | null = null;
   private paint = paintOf(COBALT);
   private readonly painters: EraPainter[] = [matrixEra(), pixelEra(), playerEra(), glassEra(), flatEra(), flowEra()];
   // The mosaic between eras: a frozen copy of the old picture, the new one
@@ -820,6 +832,13 @@ export class LedScreen {
     this.held = -1;
   }
 
+  /** The Stack groups' colors, light and focus, for the meters. A held (paused) picture redraws when they change. */
+  setStack(stack: StackLights) {
+    const last = this.stack;
+    this.stack = stack;
+    if (this.held >= 0 && (!last || stack.light.some((v, i) => Math.abs(v - last.light[i]) > 0.01) || stack.focus.some((v, i) => Math.abs(v - last.focus[i]) > 0.01))) this.held = -1;
+  }
+
   /**
    * `still`: reduced motion, a still frame. `rest`: how far the scene has come to rest since the
    * music was paused, 0 to 1. Pausing, the wall cross-fades from whatever it showed (mid-change
@@ -859,7 +878,7 @@ export class LedScreen {
       this.lastChange = still || resting ? -Infinity : beat;
     }
     if (still) this.morph = 1;
-    const frame: Frame = { g: this.g, w, h, u: Math.min(h, w / 2.2), pulse, dt, still, show: this.show, paint: this.paint, exits: this.exits, visible: this.visible };
+    const frame: Frame = { g: this.g, w, h, u: Math.min(h, w / 2.2), pulse, dt, still, show: this.show, stack: this.stack, paint: this.paint, exits: this.exits, visible: this.visible };
     if (this.restPulse) {
       frame.pulse = this.restPulse;
       frame.dt = 0;

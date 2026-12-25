@@ -11,6 +11,8 @@ export const mountFaderBank: MountFaderBank = (host, options) => {
   const channels = options.groups.map((group, index) => {
     const strip = document.createElement('div');
     strip.className = 'fader-strip';
+    const color = options.colors?.[index];
+    if (color) strip.style.setProperty('--fd-accent', color);
     const input = document.createElement('input');
     input.type = 'range';
     input.min = '0';
@@ -38,7 +40,7 @@ export const mountFaderBank: MountFaderBank = (host, options) => {
     }, { signal: listeners.signal });
     strip.append(label, input, value, stems);
     element.append(strip);
-    return { input, showValue };
+    return { input, showValue, strip, label, name: group.name };
   });
 
   function setValues(values: readonly number[]) {
@@ -58,10 +60,33 @@ export const mountFaderBank: MountFaderBank = (host, options) => {
   element.append(reset);
   setValues(options.values);
   host.append(element);
+
+  // Phones: each fader under its own group, flat. Desktop: all four in the console.
+  const narrow = matchMedia('(max-width: 899px)');
+  function place() {
+    const flat = narrow.matches && channels.every((_, i) => options.places?.[i]);
+    channels.forEach(({ input, strip, label, name }, i) => {
+      const home = flat ? options.places![i]! : element;
+      if (flat) home.append(strip);
+      else element.insertBefore(strip, reset);
+      strip.classList.toggle('is-flat', flat);
+      input.setAttribute('aria-orientation', flat ? 'horizontal' : 'vertical');
+      // Under its own heading the strip says what it sets; the fader keeps the group's name.
+      label.textContent = flat ? 'Level' : name;
+      if (flat) input.setAttribute('aria-label', `${name} level`);
+      else input.removeAttribute('aria-label');
+    });
+    element.classList.toggle('is-split', flat);
+  }
+  place();
+  narrow.addEventListener('change', place, { signal: listeners.signal });
   return {
     element, setValues,
+    strips: channels.map((c) => c.strip),
+    inputs: channels.map((c) => c.input),
     destroy() {
       listeners.abort();
+      channels.forEach((c) => c.strip.remove());
       element.remove();
     },
   };

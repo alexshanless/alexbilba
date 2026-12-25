@@ -1,4 +1,5 @@
 import type { Section, SiteContent } from '../content/types';
+import { STACK_COLORS } from '../stack/colors';
 
 // Plain DOM rendering of the content for the lab. The real party UI comes later.
 
@@ -30,8 +31,17 @@ function body(section: Section, content: SiteContent): Node[] {
       return [el('div', { className: 'disc-host' })];
     case 'stack':
       return [
-        el('div', { className: 'grid' }, ...section.groups.map((group) =>
-          el('div', {}, el('h3', {}, group.name), el('p', {}, group.tools.join(', '))))),
+        // Each group in its color (the heading's line, its fader, meter and lights); its skills stay white
+        // and glow together, never one by one. On phones its fader moves into the group's own slot.
+        el('div', { className: 'grid stack-groups' }, ...section.groups.map((group, i) => {
+          const node = el('div', { className: 'stack-group' },
+            el('h3', {}, group.name),
+            el('ul', { className: 'tools' }, ...group.tools.map((tool) => el('li', {}, tool))),
+            el('div', { className: 'fader-place' }));
+          node.dataset.group = String(i);
+          node.style.setProperty('--g', STACK_COLORS[i] ?? '#ffffff');
+          return node;
+        })),
         // The mixer faders mount here (src/faders).
         el('div', { className: 'fader-host' }),
       ];

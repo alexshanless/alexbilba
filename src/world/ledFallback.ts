@@ -1,7 +1,7 @@
 import type { Pulse } from '../pulse/pulse';
 import { LED_ASPECT, LedScreen } from './club/led';
 import { COBALT, type Skin } from './skin';
-import type { ShowState, World, WorldParams, WorldStats } from './types';
+import type { ShowState, StackLights, World, WorldParams, WorldStats } from './types';
 
 // No WebGL: the club's LED wall eras on a 2D canvas, filling the part of the
 // page no text, wash or bar covers. Same eras, same beat landing and mosaic,
@@ -118,6 +118,9 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
     shockwave() {},
     setShow(show: ShowState) {
       led.setShow(show);
+    },
+    setStack(stack: StackLights) {
+      led.setStack(stack);
     },
     dispose() {},
     gl() {

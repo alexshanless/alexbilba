@@ -28,6 +28,21 @@ export interface ShowState {
   tint?: string | null;
 }
 
+/**
+ * The Stack section's four groups, live, in content order. The page writes it every frame;
+ * the LED wall's meters and one pair of stage lights per group follow it.
+ */
+export interface StackLights {
+  /** One color per group, CSS hex. */
+  colors: readonly string[];
+  /** How lit the group's lights and meter are: 0 out (fader at 0), about 0.35 at rest, 1 in focus. */
+  light: readonly number[];
+  /** 0 to 1: the group is being changed or pointed at. */
+  focus: readonly number[];
+  /** 0 to 1: the group's own stems, as heard now (still while paused). */
+  sound: readonly number[];
+}
+
 export interface WorldStats {
   fps: number;
   calls: number;
@@ -118,6 +133,8 @@ export interface World {
   shockwave(strength: number): void;
   /** The loaded disc and the fader levels. Scenes change on the next beat. */
   setShow(show: ShowState): void;
+  /** The Stack groups' live state, every frame while the page runs. */
+  setStack?(stack: StackLights): void;
   dispose(): void;
   /** For lab measurements only. */
   gl(): WebGLRenderingContext | WebGL2RenderingContext;

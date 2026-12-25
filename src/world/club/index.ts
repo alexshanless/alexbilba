@@ -7,7 +7,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Pulse } from '../../pulse/pulse';
 import type { Skin } from '../skin';
-import type { ShowState } from '../types';
+import type { ShowState, StackLights } from '../types';
 import { isPhoneDevice, loadClubAssets } from './assets';
 import baked from './baked.json';
 import { buildCrowd } from './crowd';
@@ -294,6 +294,10 @@ export function createClub(initialSkin: Skin) {
   applySkin();
   /** Where the camera is between sections, for the light mood. */
   let moodAt = 0;
+  /** The Stack groups' live state from the page: each group has a pair of stage heads at the Stack section. */
+  let stack: StackLights | null = null;
+  const stackTints = [0, 1, 2, 3].map(() => new Color());
+  const groupTint = new Color();
   const mood = { rig: 1, warm: 1, warmBeams: 0, beams: 1 };
   const moodRig = new Color();
   const moodTint = new Color();
@@ -571,6 +575,7 @@ export function createClub(initialSkin: Skin) {
     // Beams: a slow sweep over four bars, steady brightness. No strobes.
     // At Projects the site on the wall stays clear: the stage beams, which cross it, dim.
     const keepOff = screenOn * Math.max(0, 1 - Math.abs(moodAt - 2) / 0.7);
+    const stackOn = Math.max(0, 1 - Math.abs(moodAt - 3) / 0.7);
     beamSources.forEach((b, i) => {
       const sweep = Math.sin((beat / 16) * Math.PI * 2 + i * 0.9) * (i % 2 ? -1 : 1);
       const at = b.pivot;
@@ -596,6 +601,13 @@ export function createClub(initialSkin: Skin) {
       beams.setMatrixAt(i, m);
       const warmBeam = (i % 4) / 4 < mood.warmBeams - 0.01;
       const tint = beamTints[i].copy(warmBeam ? warm : i % 3 === 1 ? white.value : rig).multiplyScalar(b.row === 0 ? 1 - 0.75 * keepOff : 0.6);
+      // At Stack, the stage truss's eight heads are four pairs, one per group, left to right as on the
+      // wall: each pair in its group's color, as lit as the group (out at 0, up while its fader is held).
+      if (stack && b.row === 0 && stackOn > 0) {
+        const g = Math.max(0, Math.min(3, Math.floor((at.x + 16) / 8)));
+        groupTint.copy(stackTints[g]).multiplyScalar(3 * stack.light[g]);
+        tint.lerp(groupTint, stackOn);
+      }
       beams.setColorAt(i, tint);
       heads.setColorAt(i, moodTint.copy(tint).multiplyScalar(0.4 + 0.6 * lights.ready.value));
     });
@@ -680,6 +692,11 @@ export function createClub(initialSkin: Skin) {
     },
     /** Two opposite corners of the LED wall, group space. */
     ledCorners: [v3(LED_X - LED_W / 2, LED_Y - LED_H / 2, LED_Z), v3(LED_X + LED_W / 2, LED_Y + LED_H / 2, LED_Z)],
+    setStack(next: StackLights) {
+      if (next.colors !== stack?.colors) next.colors.forEach((c, i) => stackTints[i]?.set(c));
+      stack = next;
+      led.setStack(next);
+    },
     setShow(show: ShowState) {
       led.setShow(show);
       if (show.tint) brand.copy(linear(show.tint));

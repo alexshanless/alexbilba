@@ -9,6 +9,8 @@ import { mountDiscShelf } from '../discs';
 import { CLUB_PROJECTS } from '../projects/data';
 import { mountWallScreen } from '../projects/screen';
 import { mountFaderBank } from '../faders';
+import { STACK_COLORS } from '../stack/colors';
+import { mountStackGlow } from '../stack/glow';
 import { mountClub } from './mount';
 import type { World } from '../world/types';
 
@@ -139,6 +141,8 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   });
 
   let lastFrame = 0;
+  let lastStack = 0;
+  let stackFrame: ((state: { road: number; reduced: boolean }) => void) | null = null;
   lab = mountClub({
     existing,
     driver: party.driver,
@@ -155,6 +159,7 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     scratch: () => deck?.offsetBeats ?? 0,
     onFrame: (state) => {
       road = state.road;
+      stackFrame?.(state);
       const now = performance.now();
       const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
       lastFrame = now;
@@ -188,9 +193,12 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   });
   const shelf = discHost ? mountDiscShelf(discHost, { projects, slot: bar.slots.disc, crateFooter: wall ? wallPause : undefined, onChange: setDisc }) : null;
   const faderHost = document.querySelector<HTMLElement>('#stack .fader-host');
+  const groupNodes = [...document.querySelectorAll<HTMLElement>('#stack .stack-group')];
   const bank = faderHost ? mountFaderBank(faderHost, {
     groups,
     values: faders,
+    colors: STACK_COLORS,
+    places: groupNodes.map((node) => node.querySelector<HTMLElement>('.fader-place')),
     onChange(index, value) {
       faders[index] = value;
       party.engine?.setTrim(groups[index].stems, value);
@@ -198,6 +206,25 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       rerecordSoon();
     },
   }) : null;
+  // The groups light with their faders (and the faders, meters and lights with the groups).
+  const stackStop = site.sections.findIndex((section) => section.id === 'stack');
+  const stackMix = site.sections[stackStop]?.mix;
+  const glow = bank && stackMix && groupNodes.length === groups.length ? mountStackGlow({
+    groups: groupNodes,
+    strips: bank.strips,
+    inputs: bank.inputs,
+    stems: groups.map((group) => group.stems),
+    mix: stackMix,
+    colors: STACK_COLORS,
+    levels: faders,
+  }) : null;
+  stackFrame = (state) => {
+    if (!glow) return;
+    const now = performance.now();
+    const dt = lastStack ? Math.min(0.1, (now - lastStack) / 1000) : 0;
+    lastStack = now;
+    lab?.world?.setStack?.(glow.frame(pulse, dt, { here: Math.abs(state.road - stackStop) < 0.35, reduced: state.reduced }));
+  };
   applyShow();
   if (party.engine) {
     soundApplied = true;
