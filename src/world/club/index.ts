@@ -499,7 +499,23 @@ export function createClub(initialSkin: Skin) {
   // Smoothed overall level for the beams and haze: slow, so they breathe, never blink.
   let glow = 0.4;
 
-  function readLed(dt: number) {
+  /** The wall's average color, read back at most READ_EVERY seconds apart (a read stalls the GPU). */
+  const ledTarget = new Color();
+  let ledTargetSet = false;
+  let sinceRead = Infinity;
+  const READ_EVERY = 0.1;
+  function readLed(dt: number, drew: boolean) {
+    sinceRead += Math.max(0, dt);
+    if (drew && (sinceRead >= READ_EVERY || dt <= 0)) {
+      sinceRead = 0;
+      sampleLed();
+    }
+    if (!ledTargetSet) return;
+    // Eased every frame: the room follows the wall's picture without flicker.
+    const k = dt <= 0 ? 1 : 1 - Math.exp(-dt / 0.35);
+    ledAverage.lerp(ledTarget, k);
+  }
+  function sampleLed() {
     if (!probeContext) return;
     probeContext.drawImage(led.canvas, 0, 0, probe.width, probe.height);
     const d = probeContext.getImageData(0, 0, probe.width, probe.height).data;
@@ -512,10 +528,8 @@ export function createClub(initialSkin: Skin) {
       b += d[i + 2];
     }
     const n = (d.length / 4) * 255;
-    const target = new Color().setRGB(r / n, g / n, b / n, SRGBColorSpace);
-    // Eased: the room follows the wall's picture without flicker.
-    const k = dt <= 0 ? 1 : 1 - Math.exp(-dt / 0.35);
-    ledAverage.lerp(target, k);
+    ledTarget.setRGB(r / n, g / n, b / n, SRGBColorSpace);
+    ledTargetSet = true;
   }
 
   function update(pulse: Pulse, dt: number) {
@@ -527,9 +541,10 @@ export function createClub(initialSkin: Skin) {
     const moving = Math.max(0, dt) * calm;
     clock += moving;
     led.setSection(section);
-    led.update(pulse, still ? dt : moving, still, pulse.rest);
-    ledTexture.needsUpdate = true;
-    readLed(dt);
+    // Uploaded only when the picture changed: a held (paused) picture costs nothing.
+    const drew = led.update(pulse, still ? dt : moving, still, pulse.rest);
+    if (drew) ledTexture.needsUpdate = true;
+    readLed(dt, drew);
     const wantEnergy = led.era === 'flow' ? CONTACT_ENERGY : 1;
     energy = still ? wantEnergy : energy + (wantEnergy - energy) * (1 - Math.exp(-dt / 1.5));
     updateSpill(moving, still);

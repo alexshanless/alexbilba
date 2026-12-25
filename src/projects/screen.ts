@@ -202,6 +202,11 @@ export function mountWallScreen(after: Element, projects: readonly ClubProject[]
         for (const src of [projects[upcoming].shots.desk, projects[upcoming].shots.phone]) new Image().src = src;
       }
       fade = still ? 1 : Math.min(1, fade + step / FADE);
+      // Away from Projects the screen is hidden: nothing to scroll or paint.
+      if (!quad || level <= 0.001) {
+        if (element.style.visibility !== 'hidden') element.style.visibility = 'hidden';
+        return;
+      }
       for (const shot of shots) if (level > 0) shot.time += halt ? 0 : step;
       shots[front].root.style.zIndex = '2';
       shots[1 - front].root.style.zIndex = '1';

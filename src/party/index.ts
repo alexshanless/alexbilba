@@ -130,6 +130,8 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   }
   let soundApplied = false;
   party.onChange(() => {
+    // Sound on, off or paused: the room starts moving again, or eases to rest.
+    lab?.wake();
     bar.setSound(party.soundState());
     bar.setVolume(party.volume);
     // Discs and faders set before sound started take effect when it does.
@@ -157,6 +159,8 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       },
     },
     scratch: () => deck?.offsetBeats ?? 0,
+    // The Stack glow easing or sweeping, a scratch in progress: keep drawing.
+    busy: () => (glow?.busy() ?? false) || (deck?.offsetBeats ?? 0) !== 0,
     onFrame: (state) => {
       road = state.road;
       stackFrame?.(state);

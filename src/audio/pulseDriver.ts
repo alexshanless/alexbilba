@@ -33,6 +33,8 @@ export class AudioPulseDriver implements PulseDriver {
 
   /** True when the last update came from the audio clock. */
   live = false;
+  /** Visuals at rest while the music plays on (long idle): the room eases to a stop as when paused. */
+  sleep = false;
 
   update(pulse: Pulse, nowSeconds: number) {
     const engine = this.engine();
@@ -44,8 +46,8 @@ export class AudioPulseDriver implements PulseDriver {
       this.fake.update(pulse, nowSeconds);
       return;
     }
-    this.live = engine.running;
-    if (!engine.running) {
+    this.live = engine.running && !this.sleep;
+    if (!engine.running || this.sleep) {
       // Paused or hidden: ease to a stop from wherever the picture was.
       if (this.restStart === null) {
         this.restStart = nowSeconds;

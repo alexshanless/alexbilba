@@ -75,6 +75,7 @@ async function start3d() {
     hall.classList.add('three');
     placeAll();
     requestAnimationFrame(() => worldCanvas?.classList.add('up'));
+    wakeHall(FADE_MS);
     ready();
   } catch (error) {
     // No WebGL or the assets failed: still renders of the same hallway.
@@ -194,6 +195,8 @@ function torch(x: number, y: number) {
   }
   if (!leaving) party.engine?.setHallway(near);
   world?.entrance?.aim(x, y);
+  // The beam follows the pointer: smooth at 60 while it moves (unseen before the switch: no frame then).
+  if (lit) wakeHall(250, true);
 }
 
 // ---- the switch ----
@@ -212,6 +215,7 @@ function lights() {
 function flipNow() {
   if (lit || flipping) return;
   flipping = true;
+  wakeHall(0, true);
   clearTimeout(idleTimer);
   void loadClub();
   const box = switchButton.getBoundingClientRect();
@@ -302,6 +306,7 @@ let transition: HTMLStyleElement | null = null;
 async function enterParty() {
   if (leaving) return;
   leaving = 'party';
+  schedule();
   hall.classList.add('go3d');
   // Sound may not be on yet if the door was reached by keyboard before the switch. Unlock inside the click.
   const engine = party.engine ?? party.unlock();
@@ -357,6 +362,7 @@ let filling = false;
 function enterSimple() {
   if (leaving) return;
   leaving = 'simple';
+  schedule();
   hall.classList.add('go3d');
   const dark = cleanIsDark();
   // The new page's background, exactly: /clean's --bg in its theme.
@@ -423,16 +429,57 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- per frame ----
+// Frame budget (battery). Before the switch the hallway is still: drawn at 30 a second while it
+// fades up, then only when something changes (resize). The flip plays at 60. After it, 60 while
+// the flashlight moves and 30 when it is still (dust, the porthole and the sign keep the beat).
+// The walk through a door runs at 60. Never more than 60, 30 when the window loses focus, and
+// nothing while the tab is hidden. Time is real time between drawn frames.
 let stopped = false;
 let readoutAt = 0;
-let lastFrame = 0;
+let lastDrawn = 0;
 let shown = false;
-function frame(now: number) {
-  if (stopped) return;
+let scheduled = false;
+/** Draw at least until then (ms): the fade-in, a resize, a flip. */
+let drawUntil = 0;
+/** 60 a second until then (ms): the flashlight moving, the flip. */
+let fastUntil = 0;
+let focused = document.hasFocus();
+/** The 3D hallway's fade-in: the canvas's opacity transition. */
+const FADE_MS = 1500;
+
+function schedule() {
+  if (scheduled || stopped || document.hidden) return;
+  scheduled = true;
   requestAnimationFrame(frame);
-  const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
-  lastFrame = now;
+}
+/** Draw for `ms` more; `fast` at 60 a second. */
+function wakeHall(ms: number, fast = false) {
+  const now = performance.now();
+  drawUntil = Math.max(drawUntil, now + ms);
+  if (fast) fastUntil = Math.max(fastUntil, now + ms);
+  schedule();
+}
+
+function frame(now: number) {
+  scheduled = false;
+  if (stopped || document.hidden) return;
+  // Lit (dust and the beat move), walking out, or flipping: keep drawing. Before the switch: only when asked.
+  const live = lit || flipping || leaving !== null;
+  const fast = leaving !== null || (flipping && !lit) || now < fastUntil;
+  const fps = fast && focused ? 60 : 30;
+  if (!live && now >= drawUntil) return;
+  if (lastDrawn && now - lastDrawn < 1000 / fps - 2) {
+    schedule();
+    return;
+  }
+  const dt = lastDrawn && now - lastDrawn < 250 ? Math.min(0.1, (now - lastDrawn) / 1000) : 1 / fps;
+  lastDrawn = now;
+  party.driver.frozenBeat = calm.matches ? 17.4 : null;
+  party.driver.update(pulse, now / 1000);
+  // Before the switch there is no sound: the light under the party door holds still instead of keeping a beat no one hears.
+  if (!lit && !flipping && !leaving) pulse.kick = 0.5;
   if (world) {
+    world.setFrameBudget?.(fps);
     world.render(pulse, dt);
     if (mode === 'three' && !leaving) placeAll();
     const progress = world.entrance?.progress() ?? 0;
@@ -444,13 +491,26 @@ function frame(now: number) {
     // Most of the way through the simple door: the light becomes the page's background.
     if (leaving === 'simple' && progress >= 0.7) startFill(0.42);
   }
-  party.driver.frozenBeat = calm.matches ? 17.4 : null;
-  party.driver.update(pulse, now / 1000);
   if (debug && now - readoutAt > 250) {
     readoutAt = now;
-    readout.textContent = `${party.status()}\nnear ${near.toFixed(2)} · beat ${pulse.beat.toFixed(1)} · ${mode}`;
+    readout.textContent = `${party.status()}\nnear ${near.toFixed(2)} · beat ${pulse.beat.toFixed(1)} · ${mode} · ${fps}/s`;
   }
+  schedule();
 }
+
+addEventListener('focus', () => {
+  focused = true;
+  wakeHall(100);
+});
+addEventListener('blur', () => {
+  focused = false;
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    lastDrawn = 0;
+    wakeHall(300);
+  }
+});
 
 // Back from /party to /: the hallway again, from the start.
 addEventListener('popstate', () => {
@@ -460,8 +520,8 @@ addEventListener('popstate', () => {
 addEventListener('resize', () => {
   world?.resize(innerWidth, innerHeight);
   placeAll();
+  wakeHall(300);
 });
-requestAnimationFrame(frame);
 
 // ---- start: the words are on screen already; the hallway loads now ----
 const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;

@@ -41,6 +41,8 @@ export interface MountOptions {
   pulse?: Pulse;
   /** Jog wheel offset in beats, read every frame: nudges every beat-driven visual. */
   scratch?: () => number;
+  /** True while something outside the scene still needs frames (the page keeps drawing). */
+  busy?: () => boolean;
   /** A world already running on its own canvas (the hallway's walk in): mounted as is. */
   existing?: { world: World; canvas: HTMLCanvasElement };
 }
@@ -310,11 +312,54 @@ export function mountClub(options: MountOptions) {
   }
 
   // ---- one loop: motion, clock, world, text, HUD ----
-  let last = performance.now();
+  // Frame budget (battery): at most 60 frames a second, 30 once the window loses focus or after
+  // IDLE_SLOW without input. Nothing is drawn once the room is still: paused, reduced motion, or
+  // (music on) visuals rested after IDLE_REST without input. Scroll, pointer, keys, resize and
+  // the page's own controls wake it. Time is real time between drawn frames, so speeds and the
+  // beat do not change with the rate.
+  const IDLE_SLOW = 20_000;
+  const IDLE_REST = 180_000;
+  /** After an input, keep drawing this long for things that ease on their own (text, glow, camera). */
+  const AWAKE_MS = 3000;
+  /** After the room has come to rest, a few more frames for the LED wall's held picture. */
+  const REST_TAIL_MS = 600;
+  let lastDrawn = 0;
   let hudAt = 0;
-  let running = true;
+  let running = !document.hidden;
   let manual = false;
   let road = 0;
+  let scheduled = false;
+  let lastInput = performance.now();
+  let awakeUntil = performance.now() + AWAKE_MS;
+  let stillSince = -1;
+  let focused = document.hasFocus();
+  const restDriver = driver as PulseDriver & { sleep?: boolean };
+
+  function schedule() {
+    if (scheduled || !running || manual) return;
+    scheduled = true;
+    requestAnimationFrame(frame);
+  }
+  /** Any input or control change: draw again now, for at least AWAKE_MS. */
+  function wake() {
+    const now = performance.now();
+    lastInput = now;
+    awakeUntil = Math.max(awakeUntil, now + AWAKE_MS);
+    if (restDriver.sleep) restDriver.sleep = false;
+    stillSince = -1;
+    schedule();
+  }
+  for (const type of ['scroll', 'wheel', 'pointerdown', 'pointermove', 'keydown', 'touchstart', 'input', 'resize'] as const) {
+    addEventListener(type, wake, { passive: true, capture: true });
+  }
+  addEventListener('focus', () => {
+    focused = true;
+    wake();
+  });
+  addEventListener('blur', () => {
+    focused = false;
+  });
+  reduced.addEventListener('change', wake);
 
   function tick(now: number, dt: number) {
     motion.update(now);
@@ -332,11 +377,38 @@ export function mountClub(options: MountOptions) {
     options.onFrame?.({ road, reduced: reduced.matches, params });
   }
 
+  /** Something still moving on its own: the camera, a text swap, a scroll settling, the room easing to rest. */
+  function busy(now: number) {
+    if (now < awakeUntil || motion.mode !== 'idle') return true;
+    if (levels.some((level) => level > 0 && level < 1)) return true;
+    const s = drive?.stats();
+    if (s && (s.speed > 1e-3 || Math.abs(s.position - (reduced.matches ? Math.round(road) : road)) > 1e-3)) return true;
+    // Music (or the fake clock) moving the room: draw. At rest (paused, rested or reduced motion): a short tail, then stop.
+    const moving = !reduced.matches && pulse.rest < 0.999;
+    if (moving || options.busy?.()) {
+      stillSince = -1;
+      return true;
+    }
+    if (stillSince < 0) stillSince = now;
+    return now - stillSince < REST_TAIL_MS;
+  }
+
   function frame(now: number) {
+    scheduled = false;
     if (!running || manual) return;
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
+    const idle = now - lastInput;
+    // Long idle with the music on: the visuals come to rest; the music carries on.
+    if (idle > IDLE_REST && !restDriver.sleep) restDriver.sleep = true;
+    const fps = !focused || idle > IDLE_SLOW ? 30 : 60;
+    // A frame early by less than 2 ms counts (refresh timing jitters).
+    if (lastDrawn && now - lastDrawn < 1000 / fps - 2) {
+      schedule();
+      return;
+    }
+    // After a pause in drawing, step from one frame ago, not from the last drawn frame.
+    const dt = Math.min(0.1, (lastDrawn && now - lastDrawn < 250 ? now - lastDrawn : 1000 / fps) / 1000);
+    lastDrawn = now;
+    drive?.setFrameBudget?.(fps);
     tick(now, dt);
 
     if (debug && now - hudAt > 250) {
@@ -348,19 +420,20 @@ export function mountClub(options: MountOptions) {
           (options.hudExtra ? `\n${options.hudExtra()}` : '')
         : 'WebGL unavailable';
     }
+    if (busy(now)) schedule();
   }
 
-  // Stop rendering while the tab is hidden.
+  // Nothing is drawn while the tab is hidden.
   document.addEventListener('visibilitychange', () => {
     running = !document.hidden;
     options.onVisibility?.(running);
-    if (running && !manual) {
-      last = performance.now();
-      requestAnimationFrame(frame);
+    if (running) {
+      lastDrawn = 0;
+      wake();
     }
   });
 
-  requestAnimationFrame(frame);
+  schedule();
 
   // ---- lab-only hooks for automated checks ----
   const linear = Array.from({ length: 256 }, (_, v) => {
@@ -411,8 +484,8 @@ export function mountClub(options: MountOptions) {
     }
     manual = false;
     drive.setAdaptive(true);
-    last = performance.now();
-    requestAnimationFrame(frame);
+    lastDrawn = 0;
+    wake();
     return frames;
   }
 
@@ -432,9 +505,15 @@ export function mountClub(options: MountOptions) {
       canvas: [canvas.width, canvas.height],
       beat: pulse.beat,
     }),
-    goTo: (stop: number) => motion.goTo(stop),
+    goTo: (stop: number) => {
+      motion.goTo(stop);
+      wake();
+    },
+    /** Draw again: for the page's own controls (sound, faders, discs, skins). */
+    wake,
     /** Open on a stop without travel, as a deep link does. */
     jumpTo: (stop: number) => {
+      wake();
       window.scrollTo(0, roadToScroll(layout, stop));
       drive?.setTarget(stop, true);
     },

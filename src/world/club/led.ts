@@ -846,7 +846,8 @@ export class LedScreen {
    * and holds it; a new section's era shows at once, also still. Playing again, it carries on live
    * from that picture.
    */
-  update(pulse: Pulse, dt: number, still: boolean, rest = 0) {
+  update(pulse: Pulse, dt: number, still: boolean, rest = 0): boolean {
+    let drew = true;
     const w = this.canvas.width;
     const h = this.canvas.height;
     const beat = Math.floor(pulse.beat);
@@ -894,7 +895,7 @@ export class LedScreen {
         if (this.held !== this.index) {
           clean(this.g);
           this.painters[this.index].draw(frame);
-        }
+        } else drew = false;
         this.held = this.index;
       } else {
         const next = this.next.getContext('2d')!;
@@ -919,6 +920,8 @@ export class LedScreen {
     if (this.exits.length > 64) this.exits.splice(0, this.exits.length - 64);
     const goal = this.era === 'flow' && this.morph >= 1 ? 0.35 + 0.65 * pulse.level : 0;
     this.spill = follow(this.spill, goal, dt, still, 0.4, 0.8);
+    /** False when the held picture stood as it was: nothing to upload. */
+    return drew;
   }
 
   /** The old picture breaks into blocks; the new one forms from blocks. */

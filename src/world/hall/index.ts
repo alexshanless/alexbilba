@@ -2,7 +2,7 @@ import {
   AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide,
   Group, HemisphereLight, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, Object3D, PlaneGeometry,
   type PerspectiveCamera, PointLight, Points, Ray, SRGBColorSpace, ShaderMaterial, SphereGeometry, SpotLight, type Texture,
-  TextureLoader, Vector3,
+  TextureLoader, Vector3, type Material,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { isPhoneDevice } from '../club/assets';
@@ -423,6 +423,9 @@ export function createHall() {
   let aimX = 0.5;
   let aimY = 0.45;
   let clock = 0;
+  /** What the shadow map last saw: the torch, where it points, the doors and the toggle. */
+  const shadowKey = new Float32Array(10).fill(NaN);
+  const nextKey = new Float32Array(10);
   /** Seconds since the switch was flipped; -1 before. */
   let flipped = -1;
   let toggleAngle = 0.42;
@@ -485,8 +488,9 @@ export function createHall() {
     /**
      * Per frame: the torch follows the aim from the camera's hip; the door opens
      * by `open` (0 shut, 1 wide); the porthole and sign pulse with the kick.
+     * Returns true when the flashlight's shadows need drawing again (the light or a door moved).
      */
-    update(camera: PerspectiveCamera, dt: number, kick: number, open: number, light = 1) {
+    update(camera: PerspectiveCamera, dt: number, kick: number, open: number, light = 1): boolean {
       clock += Math.max(0, dt);
       // The switch, the bulb and the flashlight.
       let torchLevel = 0;
@@ -535,19 +539,35 @@ export function createHall() {
       // the sign and the light under the door keep the beat.
       doorGlow.intensity = 1.2 + 6 * open;
       (pool.material as ShaderMaterial).uniforms.uStrength.value = 0.35 * (0.75 + 0.5 * kick) * (1 - open);
+      // Shadows: only the flashlight casts them, so they change only when it, its aim or a door moves.
+      // Off (before the switch) it casts nothing that shows.
+      nextKey.set([torchAt.x, torchAt.y, torchAt.z, hit.x, hit.y, hit.z, open, calmOpen, calmLever, light > 0 ? toggleAngle : 0]);
+      let moved = false;
+      for (let i = 0; i < nextKey.length; i++) if (!(Math.abs(nextKey[i] - shadowKey[i]) < 1e-5)) moved = true;
+      if (moved) shadowKey.set(nextKey);
+      return moved;
     },
     /** The doors' corners in group space, for placing their buttons on screen. */
     doors: {
       party: baked.party.map((p) => new Vector3(...(p as [number, number, number]))),
       simple: baked.simple.map((p) => new Vector3(...(p as [number, number, number]))),
     },
+    /** Frees everything the hallway put on the GPU: geometry, materials, their textures, the shadow map. */
     dispose() {
+      const textures = new Set<Texture>();
       group.traverse((object) => {
         const mesh = object as Mesh;
         mesh.geometry?.dispose();
-        (mesh.material as MeshStandardMaterial | undefined)?.dispose?.();
+        for (const material of ([] as Material[]).concat(mesh.material ?? [])) {
+          for (const value of Object.values(material)) if ((value as Texture)?.isTexture) textures.add(value as Texture);
+          for (const u of Object.values((material as ShaderMaterial).uniforms ?? {})) if ((u.value as Texture)?.isTexture) textures.add(u.value as Texture);
+          material.dispose();
+        }
       });
+      for (const texture of textures) texture.dispose();
       torch.shadow.map?.dispose();
+      torch.shadow.map = null;
+      group.clear();
     },
   };
 }

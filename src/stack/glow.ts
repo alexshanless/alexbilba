@@ -136,6 +136,13 @@ export function mountStackGlow(options: StackGlowOptions) {
   }
 
   return {
+    /** True while something here still changes on its own: a glow easing, a hold running out, the sweep. */
+    busy() {
+      const t = now();
+      if (!Number.isNaN(sweepBeat) || !Number.isNaN(sweepTime) || (arrivedAt >= 0 && !swept)) return true;
+      for (let i = 0; i < n; i++) if (t < until[i] || (focus[i] > 0.002 && focus[i] < 0.998)) return true;
+      return false;
+    },
     /** Per frame: updates the page's colors and returns the state for the meters and lights. */
     frame(pulse: Pulse, dt: number, state: FrameState): StackLights {
       const t = now();

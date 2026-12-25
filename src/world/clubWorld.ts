@@ -61,7 +61,12 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     composer?.setPixelRatio(renderer.getPixelRatio());
     composer?.setSize(width, height);
   }
-  const adaptive = createAdaptiveDpr(renderer, sizeAll);
+  // Development only: ?dpr=2&samples=4 renders as before, for side-by-side checks.
+  const lab = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
+  const adaptive = createAdaptiveDpr(renderer, sizeAll, lab?.has('dpr') ? Number(lab.get('dpr')) : undefined);
+  /** Antialiasing samples for the desktop composer: 2 renders the same as 4 here (checked side by side).
+   * The glow needs no change: UnrealBloomPass already works at half the canvas size. */
+  const SAMPLES = lab?.has('samples') ? Number(lab.get('samples')) : 2;
   let club: Club | null = null;
   let clubLoad: Promise<void> | null = null;
   let pendingShow: Parameters<Club['setShow']>[0] | null = null;
@@ -192,6 +197,9 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     scene.add(hall.group);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
+    // Drawn only when the flashlight or a door moves (hall.update says so).
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
   }
   const walkAt = new Vector3();
   const walkLook = new Vector3();
@@ -286,7 +294,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     camera.updateMatrixWorld();
     if (hall) {
       if (phase === 'leave') hall.setCalm(reduced ? 1 : ease(0.06, 0.5, t), ease(0, 0.12, t), leaveDark);
-      hall.update(camera, reduced ? 0 : dt, pulse.kick, 0, phase === 'leave' ? 1 - ease(0.25, 0.7, t) : 1);
+      if (hall.update(camera, reduced ? 0 : dt, pulse.kick, 0, phase === 'leave' ? 1 - ease(0.25, 0.7, t) : 1)) renderer.shadowMap.needsUpdate = true;
     }
     if (phase === 'leave' && t >= 1) {
       walkDone?.();
@@ -379,10 +387,12 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       offY *= hand;
       // Steps: a small bob while walking.
       if (phase === 'walk' && !reduced) camera.position.y += 0.025 * Math.sin(walkTime * Math.PI * 3.6) * (1 - hand);
-      hall.update(camera, reduced ? 0 : dt, pulse.kick, ease(0.06, 0.34, t), 1 - ease(0.4, 0.62, t));
+      if (hall.update(camera, reduced ? 0 : dt, pulse.kick, ease(0.06, 0.34, t), 1 - ease(0.4, 0.62, t))) renderer.shadowMap.needsUpdate = true;
       if (t >= 1) {
         phase = 'done';
-        hall.group.visible = false;
+        // The hallway is behind us for good: out of the scene and off the GPU.
+        scene.remove(hall.group);
+        hall.dispose();
         renderer.shadowMap.enabled = false;
         walkDone?.();
         walkDone = null;
@@ -467,7 +477,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       compact = on;
       if (club) views = on ? club.phoneViews : club.views;
       if (!on && !composer) {
-        const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+        const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: SAMPLES });
         composer = new EffectComposer(renderer, target);
         composer.addPass(new RenderPass(scene, camera));
         bloom = new UnrealBloomPass(new Vector2(width, height), 0.55, 0.6, phase === 'done' ? BLOOM_CLUB : BLOOM_HALL);
@@ -504,6 +514,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     },
     gl: () => renderer.getContext(),
     setAdaptive: (on) => adaptive.setEnabled(on),
+    setFrameBudget: (fps) => adaptive.setBudget(fps),
     /** Lab only: the scene graph, for checks that hide parts one at a time. */
     debug: {
       scene,
