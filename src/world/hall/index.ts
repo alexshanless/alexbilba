@@ -376,9 +376,10 @@ export function createHall() {
       m.vertexColors = true;
       // Roughness is baked into the albedo's alpha.
       m.onBeforeCompile = (shader) => {
-        // Never mirror-sharp: small lights would leave pin-point highlights.
+        // Matte: at the old floor of 0.4 the flashlight, held beside the eye, glazed every face turned
+        // toward it, and the dark red door frames and rail read as flat grey bands.
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(roughness * texture2D(roughnessMap, vRoughnessMapUv).a, 0.4);')
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(roughness * texture2D(roughnessMap, vRoughnessMapUv).a, 0.85);')
           .replace('#include <color_fragment>', '')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.r;');
       };
