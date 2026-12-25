@@ -776,6 +776,12 @@ export class LedScreen {
   private readonly nextSmall = document.createElement('canvas');
   private morph = 1;
   private oldDirty = false;
+  /** Pausing: the music as it was when it stopped, for the still picture the wall settles on. */
+  private restPulse: Pulse | null = null;
+  private lastRest = 0;
+  /** At rest, the still picture is drawn once and held (some eras sparkle at random even when still);
+   * it is drawn again when the era, the skin, the show or the size changes. */
+  private held = -1;
 
   constructor(width = WALL_WIDTH, height = WALL_HEIGHT) {
     this.canvas = document.createElement('canvas');
@@ -795,11 +801,13 @@ export class LedScreen {
       c.width = w;
       c.height = h;
     }
+    this.held = -1;
     this.painters.forEach((p) => p.resize?.(w, h));
   }
 
   setSkin(skin: Skin) {
     this.paint = paintOf(skin);
+    this.held = -1;
   }
 
   /** The section the camera is at, 0 to 5. The era follows on a beat. */
@@ -809,19 +817,36 @@ export class LedScreen {
 
   setShow(show: ShowState) {
     this.show = show;
+    this.held = -1;
   }
 
   /**
-   * `still`: reduced motion, a still frame. `resting`: the music is paused and the scene has
-   * come to rest; the picture holds where it stopped (pass dt 0), and a new section's era
-   * shows at once instead of waiting for a beat that will not come.
+   * `still`: reduced motion, a still frame. `rest`: how far the scene has come to rest since the
+   * music was paused, 0 to 1. Pausing, the wall cross-fades from whatever it showed (mid-change
+   * included) to its era's composed still frame, drawn with the music as it was when it stopped,
+   * and holds it; a new section's era shows at once, also still. Playing again, it carries on live
+   * from that picture.
    */
-  update(pulse: Pulse, dt: number, still: boolean, resting = false) {
+  update(pulse: Pulse, dt: number, still: boolean, rest = 0) {
     const w = this.canvas.width;
     const h = this.canvas.height;
     const beat = Math.floor(pulse.beat);
     const onBeat = beat !== this.lastBeat;
     this.lastBeat = beat;
+    const settling = rest > 0 && rest >= this.lastRest && !still;
+    if (settling && !this.restPulse) {
+      // The picture as it is now, to fade from; and the levels that made it.
+      this.old.getContext('2d')!.drawImage(this.canvas, 0, 0);
+      this.oldDirty = true;
+      this.restPulse = { ...pulse, levels: pulse.levels.slice(), bands: pulse.bands.slice(), wave: pulse.wave.slice(), kick: 0 };
+      this.morph = 1;
+    }
+    if (!settling) {
+      this.restPulse = null;
+      this.held = -1;
+    }
+    this.lastRest = rest;
+    const resting = rest > 0.99;
     // A still frame (reduced motion) changes at once; otherwise on a beat, spaced out.
     if (this.wanted !== this.index && (still || resting || (onBeat && Math.abs(beat - this.lastChange) >= ERA_GAP))) {
       if (!still && !resting) {
@@ -835,7 +860,36 @@ export class LedScreen {
     }
     if (still) this.morph = 1;
     const frame: Frame = { g: this.g, w, h, u: Math.min(h, w / 2.2), pulse, dt, still, show: this.show, paint: this.paint, exits: this.exits, visible: this.visible };
-    if (this.morph >= 1) {
+    if (this.restPulse) {
+      frame.pulse = this.restPulse;
+      frame.dt = 0;
+      frame.still = true;
+      const k = rest * rest * (3 - 2 * rest);
+      // On black: eras that leave trails would otherwise keep a ghost of the picture before.
+      const clean = (g: Ctx) => {
+        g.globalAlpha = 1;
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, w, h);
+      };
+      if (k >= 1 || resting) {
+        if (this.held !== this.index) {
+          clean(this.g);
+          this.painters[this.index].draw(frame);
+        }
+        this.held = this.index;
+      } else {
+        const next = this.next.getContext('2d')!;
+        clean(next);
+        frame.g = next;
+        this.painters[this.index].draw(frame);
+        const g = this.g;
+        g.globalAlpha = 1;
+        g.drawImage(this.old, 0, 0);
+        g.globalAlpha = k;
+        g.drawImage(this.next, 0, 0);
+        g.globalAlpha = 1;
+      }
+    } else if (this.morph >= 1) {
       this.painters[this.index].draw(frame);
     } else {
       this.morph = Math.min(1, this.morph + dt / MORPH);

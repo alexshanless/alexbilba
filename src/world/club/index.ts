@@ -523,7 +523,7 @@ export function createClub(initialSkin: Skin) {
     const moving = Math.max(0, dt) * calm;
     clock += moving;
     led.setSection(section);
-    led.update(pulse, still ? dt : moving, still, pulse.rest > 0.99);
+    led.update(pulse, still ? dt : moving, still, pulse.rest);
     ledTexture.needsUpdate = true;
     readLed(dt);
     const wantEnergy = led.era === 'flow' ? CONTACT_ENERGY : 1;

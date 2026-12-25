@@ -52,6 +52,10 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   // Desktop: bloom on the bright parts only (the wall, lenses, beam cores). Phones skip it.
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
+  /** The club's bloom threshold, and the hallway's: in the hallway only the lit sign, porthole and the
+   * light under the party door get past it, never the switch, its lamp or a wall in the flashlight. */
+  const BLOOM_CLUB = 0.82;
+  const BLOOM_HALL = 4;
   function sizeAll() {
     renderer.setSize(width, height, false);
     composer?.setPixelRatio(renderer.getPixelRatio());
@@ -191,6 +195,8 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   }
   const walkAt = new Vector3();
   const walkLook = new Vector3();
+  /** Lab only: shifts the camera in the hallway, for checks with a moving camera. */
+  const hallNudge = new Vector3();
   const corner = new Vector3();
   /** The LED wall's corners on screen after the last frame, for the page's site screen. */
   let wallQuad: number[] | null = null;
@@ -229,7 +235,6 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     },
     openClub,
     flip: (instant = false) => hall.flip(instant || reduced),
-    beckon: (on) => hall.beckon(on, reduced),
     flipSeconds: FLIP_SECONDS,
     aim(x, y) {
       hall.aim(x / Math.max(1, width), y / Math.max(1, height));
@@ -275,7 +280,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       walkAt.copy(start.position);
       walkLook.copy(start.focus);
     }
-    camera.position.copy(walkAt);
+    camera.position.copy(walkAt).add(hallNudge);
     camera.lookAt(walkLook);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -287,6 +292,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       walkDone?.();
       walkDone = null;
     }
+    if (bloom) bloom.threshold = BLOOM_HALL;
     if (composer && !compact) composer.render(dt);
     else renderer.render(scene, camera);
   }
@@ -342,6 +348,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
 
     /** 0 while the hallway owns the camera, 1 once the first view has it. */
     let handOver = 1;
+    if (bloom) bloom.threshold = BLOOM_CLUB;
     if (hall && phase !== 'done') {
       // The hallway owns the camera; at the end of the walk it hands over to the first view, framing included.
       let t = 0;
@@ -359,10 +366,12 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       }
       const hand = ease(0.7, 1, t);
       handOver = hand;
+      // Through the door, the club's bloom comes up as the hallway falls behind.
+      if (bloom) bloom.threshold = BLOOM_HALL + (BLOOM_CLUB - BLOOM_HALL) * ease(0.3, 0.6, t);
       walkAt.lerp(p, hand);
       walkLook.lerp(look, hand);
       camera.clearViewOffset();
-      camera.position.copy(walkAt);
+      camera.position.copy(walkAt).add(hallNudge);
       camera.lookAt(walkLook);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -458,7 +467,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
         const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
         composer = new EffectComposer(renderer, target);
         composer.addPass(new RenderPass(scene, camera));
-        bloom = new UnrealBloomPass(new Vector2(width, height), 0.55, 0.6, 0.82);
+        bloom = new UnrealBloomPass(new Vector2(width, height), 0.55, 0.6, phase === 'done' ? BLOOM_CLUB : BLOOM_HALL);
         composer.addPass(bloom);
         composer.addPass(new OutputPass());
         sizeAll();
@@ -495,6 +504,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     /** Lab only: the scene graph, for checks that hide parts one at a time. */
     debug: {
       scene,
+      hallNudge,
       get club() {
         return club;
       },

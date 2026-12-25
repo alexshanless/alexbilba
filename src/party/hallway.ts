@@ -98,22 +98,15 @@ function ready() {
   if (flippedEarly) setTimeout(flipNow, calm.matches ? 0 : 900);
 }
 
-// ---- before the flip: the hint sits by the switch, and after 5 quiet seconds its lamp beckons ----
+// ---- before the flip: the hint sits by the switch; after 5 quiet seconds it brightens, once, and stays ----
+// Nothing in the picture pulses for attention: a light that swells pushes the wall in and out of bloom.
 let idleTimer = 0;
-let beckoning = false;
-function beckon(on: boolean) {
-  if (beckoning === on) return;
-  beckoning = on;
-  world?.entrance?.beckon(on);
-  hall.classList.toggle('beckon', on);
-}
 /** Restarts the 5 seconds: on load, and on any tap, click or key before the flip. */
 function idle() {
   clearTimeout(idleTimer);
-  beckon(false);
-  if (lit || flipping || flippedEarly || leaving) return;
+  if (lit || flipping || flippedEarly || leaving || hint.classList.contains('noticed')) return;
   idleTimer = window.setTimeout(() => {
-    if (!lit && !flipping && !flippedEarly && !leaving) beckon(true);
+    if (!lit && !flipping && !flippedEarly && !leaving) hint.classList.add('noticed');
   }, 5000);
 }
 
@@ -220,7 +213,6 @@ function flipNow() {
   if (lit || flipping) return;
   flipping = true;
   clearTimeout(idleTimer);
-  beckon(false);
   void loadClub();
   const box = switchButton.getBoundingClientRect();
   let wait = calm.matches ? 0 : 1000;
@@ -237,7 +229,7 @@ function flipNow() {
     hall.classList.add('lit');
     stillLit?.classList.add('up');
     torch(box.left + box.width / 2, box.top + box.height * 0.6);
-    hint.classList.remove('by-switch');
+    hint.classList.remove('by-switch', 'noticed');
     hint.removeAttribute('style');
     hint.textContent = 'Bulb’s dead. Take the flashlight and pick a door.';
     // Keyboard and mouse: focus moves on to the doors. Touch has no focus to follow, and the ring would show.
