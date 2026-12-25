@@ -28,7 +28,6 @@ function Alias({ id }) {
   return <span id={id} className={styles.alias} />;
 }
 
-const ASCII_RULE = '─'.repeat(120);
 const UPWORK = 'https://www.upwork.com/freelancers/~01905f084be42da06a?mp_source=share';
 const LINKEDIN = 'https://www.linkedin.com/in/alex-bilba-643898190/';
 const AVAILABILITY = 'Open to full-time and project opportunities';
@@ -57,7 +56,7 @@ const APPROACH = [
 ];
 
 function Rule() {
-  return <div className={styles.ascii}>{ASCII_RULE}</div>;
+  return <div className={styles.ascii} aria-hidden="true" />;
 }
 
 export default function RedesignHome() {
@@ -84,7 +83,7 @@ export default function RedesignHome() {
           <a className={`${styles.navLink} ${styles.party}`} href="/party">full on party</a>
           <a className={`${styles.simpleLink} ${styles.desktopOnly}`} href="/simple">plain text</a>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
+          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="Email me" copiedLabel="✓ copied" />
           <button
             type="button"
             className={styles.menuButton}

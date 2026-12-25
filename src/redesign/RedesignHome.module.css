@@ -85,14 +85,12 @@
   gap: 16px;
 }
 
-/* horizontal ascii section divider */
+/* section divider: a 1px line exactly as wide as the content, on the
+   same 22px rhythm the old text rule used */
 .ascii {
-  white-space: pre;
-  overflow: hidden;
-  color: var(--rule);
-  /* a margin, not padding: the line is clipped at the text edge, not the screen edge */
+  height: 21.7px;
   margin: 0 32px;
-  user-select: none;
+  background: linear-gradient(var(--rule), var(--rule)) 0 50% / 100% 1px no-repeat;
 }
 
 /* ---------- top bar ---------- */

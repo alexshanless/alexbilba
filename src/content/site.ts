@@ -64,7 +64,7 @@ export const site: SiteContent = {
         { name: 'Workflow', stems: ['kick', 'hat', 'clap'], tools: ['Figma', 'Linear', 'Notion', 'Claude Code', 'Cursor'] },
         { name: 'Frontend', stems: ['lead', 'arp'], tools: ['TypeScript', 'React', 'Next.js', 'Tailwind', 'Webflow'] },
         { name: 'Backend', stems: ['bass'], tools: ['AWS Lambda', 'DynamoDB', 'Cognito', 'S3', 'API Gateway', 'CDK', 'Supabase', 'Neon'] },
-        { name: 'Automation', stems: ['pad'], tools: ['Make.com', 'Zapier', 'webhooks', 'Postmark', 'SES'] },
+        { name: 'Automation', stems: ['pad'], tools: ['Make.com', 'Zapier', 'Webhooks', 'Postmark', 'SES'] },
       ],
       // Every fader's group is in the mix here, so each one is heard.
       mix: mix(1, 1, 1, 0.6, 0.7, 0.8, 0.5),
@@ -77,7 +77,7 @@ export const site: SiteContent = {
         { name: 'Understand', summary: 'Find the business problem, the people it affects, how they work today and what limits us.' },
         { name: 'Evaluate', summary: 'Compare solutions and ways to build them, with the trade-offs in plain view.' },
         { name: 'Prioritize', summary: 'Define the first version, clear up requirements and set a realistic roadmap.' },
-        { name: 'Deliver', summary: 'Build it or coordinate the build, check it does the job, then adapt.' },
+        { name: 'Deliver', summary: 'Build it or coordinate the build, confirm it works, then adapt.' },
       ],
       mix: mix(0, 0.6, 0.5, 0, 1, 1, 0),
     },

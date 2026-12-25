@@ -4,7 +4,7 @@ import { PROFESSIONAL_TITLE } from './redesign/portfolioContent.js';
 export const SITE_ORIGIN = 'https://alexbilba.com';
 
 /** The share image for the hallway and the pages behind its doors: a frame of the 3D hallway with the name. */
-export const SHARE_IMAGE = '/images/sharing/hallway.png';
+export const SHARE_IMAGE = '/images/sharing/hallway-music.png';
 const SHARE_ALT = 'Alex Bilba, Technical Product Manager, over a dark hallway with two doors: Keep it simple and Full on party.';
 
 /** /party serves the hallway too, then the club. Its own title and description; search engines are pointed at /. */
@@ -42,7 +42,7 @@ export const PAGES = {
   '/': {
     title: 'Alex Bilba | Technical Product Manager',
     description: 'Technical Product Manager with over seven years of experience connecting business requirements, design, and technology to deliver digital products.',
-    image: '/images/sharing/hallway.png',
+    image: '/images/sharing/hallway-music.png',
     imageAlt: SHARE_ALT,
     label: 'Home',
   },

@@ -45,6 +45,17 @@ const CONTACT_ENERGY = 1.6;
 const SPILL = 220;
 const SPILL_LIFE = 3.2;
 const BEAM_LENGTH = 26;
+/** How far a stage-truss beam swings either side, at floor level. */
+const BEAM_SWEEP = 9;
+/** The line arrays (bake_club.py): hung at z -35, inner edge 15.4 from centre; kept clear by 0.6. */
+const ARRAY_Z = -35;
+const ARRAY_CLEAR = 14.8;
+/** The widest floor x a stage beam may aim at, from its pivot, without crossing a line array. */
+function beamReach(at: Vector3): number {
+  // Worst case is the deepest aim (z -17): the beam crosses the arrays' plane furthest out.
+  const f = (ARRAY_Z - at.z) / (-17 - at.z);
+  return Math.abs(at.x) + (ARRAY_CLEAR - Math.abs(at.x)) / f;
+}
 /** The warm accent: a spot raking in from the right of the Intro view (bake_club.py's "amber"). */
 const WARM_FROM = new Vector3(15, 11.5, -27);
 const WARM_TO = new Vector3(-2.5, 0.4, -10);
@@ -541,7 +552,15 @@ export function createClub(initialSkin: Skin) {
     beamSources.forEach((b, i) => {
       const sweep = Math.sin((beat / 16) * Math.PI * 2 + i * 0.9) * (i % 2 ? -1 : 1);
       const at = b.pivot;
-      if (b.row === 0) aim.set(at.x * 1.3 + 9 * sweep, 0, -12 - 5 * Math.sin((beat / 32) * Math.PI * 2 + i));
+      if (b.row === 0) {
+        // The outer heads would swing through the hanging line arrays (and draw a hard disc where
+        // the cone meets the cabinet): their sweep narrows so it never leaves the gap. The fan
+        // keeps its shape; the inner heads are unchanged.
+        const reach = beamReach(at);
+        const amp = Math.min(BEAM_SWEEP, (reach - Math.abs(at.x)) / 2);
+        const centre = Math.sign(at.x) * Math.min(Math.abs(at.x) * 1.3, reach - amp);
+        aim.set(centre + amp * sweep, 0, -12 - 5 * Math.sin((beat / 32) * Math.PI * 2 + i));
+      }
       else aim.set(at.x + 4 * sweep, 0, at.z + 6);
       aim.sub(at).normalize();
       q.setFromUnitVectors(down, aim);
