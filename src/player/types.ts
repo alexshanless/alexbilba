@@ -8,7 +8,7 @@ import type { SkinId, SkinTokens } from '../skins/types';
 // `element`'s top. Opening the Deck or the section list never moves that top.
 
 /** What the play button does. 'locked': sound not started yet. */
-export type SoundState = 'locked' | 'on' | 'muted' | 'failed';
+export type SoundState = 'locked' | 'on' | 'paused' | 'failed';
 
 export interface PlayerDisc {
   name: string;

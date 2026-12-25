@@ -62,6 +62,8 @@ interface Frame {
   show: ShowState;
   paint: Paint;
   exits: Exit[];
+  /** The part of the wall the camera shows, 0 to 1 across: on a phone the edges are off screen. */
+  visible: readonly [number, number];
 }
 
 interface EraPainter {
@@ -437,8 +439,8 @@ function glassEra(): EraPainter {
     g.roundRect(x, y, w, h, r);
   };
   return {
-    draw({ g, w, h, u, pulse, dt, still, show, paint }) {
-      // Four tall glass meters across the whole wall, a glossy floor under them.
+    draw({ g, w, h, u, pulse, dt, still, show, paint, visible }) {
+      // Four tall glass meters across the part of the wall on screen, a glossy floor under them.
       const floor = h * 0.84;
       const sky = g.createLinearGradient(0, 0, 0, floor);
       sky.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.55)));
@@ -448,9 +450,12 @@ function glassEra(): EraPainter {
       g.fillStyle = rgba(mix(paint.ink, [0, 0, 0], 0.5));
       g.fillRect(0, floor, w, h - floor);
 
-      const m = w * 0.035;
-      const gap = w * 0.024;
-      const tw = (w - 2 * m - 3 * gap) / 4;
+      const edge = w * 0.035;
+      const m = Math.max(edge, visible[0] * w + w * 0.025);
+      const right = Math.min(w - edge, visible[1] * w - w * 0.025);
+      const span = Math.max(w * 0.3, right - m);
+      const gap = span * 0.026;
+      const tw = (span - 3 * gap) / 4;
       const top = h * 0.07;
       const th = floor - top - h * 0.015;
       const r = Math.min(tw * 0.2, th * 0.18);
@@ -754,6 +759,8 @@ export class LedScreen {
   readonly exits: Exit[] = [];
   /** How much the picture lights the room: 0 to 1, smoothed. */
   spill = 0;
+  /** The part of the wall on screen, 0 to 1 across. The host sets it as the camera moves. */
+  visible: [number, number] = [0, 1];
   private readonly g: Ctx;
   private wanted = 0;
   private lastChange = -Infinity;
@@ -804,24 +811,30 @@ export class LedScreen {
     this.show = show;
   }
 
-  update(pulse: Pulse, dt: number, still: boolean) {
+  /**
+   * `still`: reduced motion, a still frame. `resting`: the music is paused and the scene has
+   * come to rest; the picture holds where it stopped (pass dt 0), and a new section's era
+   * shows at once instead of waiting for a beat that will not come.
+   */
+  update(pulse: Pulse, dt: number, still: boolean, resting = false) {
     const w = this.canvas.width;
     const h = this.canvas.height;
     const beat = Math.floor(pulse.beat);
     const onBeat = beat !== this.lastBeat;
     this.lastBeat = beat;
     // A still frame (reduced motion) changes at once; otherwise on a beat, spaced out.
-    if (this.wanted !== this.index && (still || (onBeat && Math.abs(beat - this.lastChange) >= ERA_GAP))) {
-      if (!still) {
+    if (this.wanted !== this.index && (still || resting || (onBeat && Math.abs(beat - this.lastChange) >= ERA_GAP))) {
+      if (!still && !resting) {
         this.old.getContext('2d')!.drawImage(this.canvas, 0, 0);
         this.oldDirty = true;
         this.morph = 0;
       }
+      if (resting) this.morph = 1;
       this.index = this.wanted;
-      this.lastChange = still ? -Infinity : beat;
+      this.lastChange = still || resting ? -Infinity : beat;
     }
     if (still) this.morph = 1;
-    const frame: Frame = { g: this.g, w, h, u: Math.min(h, w / 2.2), pulse, dt, still, show: this.show, paint: this.paint, exits: this.exits };
+    const frame: Frame = { g: this.g, w, h, u: Math.min(h, w / 2.2), pulse, dt, still, show: this.show, paint: this.paint, exits: this.exits, visible: this.visible };
     if (this.morph >= 1) {
       this.painters[this.index].draw(frame);
     } else {

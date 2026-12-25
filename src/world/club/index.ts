@@ -516,14 +516,19 @@ export function createClub(initialSkin: Skin) {
 
   function update(pulse: Pulse, dt: number) {
     const still = dt <= 0;
-    clock += Math.max(0, dt);
+    // Paused: everything that moves on its own clock slows to a stop with the music
+    // (pulse.rest), and the lights come down a little. The LED wall, fully at rest,
+    // holds its picture but still changes era with the sections while paused.
+    const calm = 1 - pulse.rest;
+    const moving = Math.max(0, dt) * calm;
+    clock += moving;
     led.setSection(section);
-    led.update(pulse, dt, still);
+    led.update(pulse, still ? dt : moving, still, pulse.rest > 0.99);
     ledTexture.needsUpdate = true;
     readLed(dt);
     const wantEnergy = led.era === 'flow' ? CONTACT_ENERGY : 1;
     energy = still ? wantEnergy : energy + (wantEnergy - energy) * (1 - Math.exp(-dt / 1.5));
-    updateSpill(Math.max(0, dt), still);
+    updateSpill(moving, still);
     const target = 0.3 + 0.7 * pulse.level;
     glow = still ? target : glow + (target - glow) * (1 - Math.exp(-dt / 1.2));
     const beat = pulse.beat;
@@ -542,9 +547,9 @@ export function createClub(initialSkin: Skin) {
     // A record's color: over about a second, never a jump.
     brandMix = still ? brandWant : brandMix + (brandWant - brandMix) * (1 - Math.exp(-Math.max(0, dt) / 0.45));
     if (brandMix > 0.001) rig.lerp(brand, 0.85 * brandMix);
-    lights.rig.value.copy(rig).multiplyScalar((0.8 + 0.35 * glow) * mood.rig);
+    lights.rig.value.copy(rig).multiplyScalar((0.8 + 0.35 * glow) * mood.rig * (1 - 0.18 * pulse.rest));
     lights.warm.value.copy(warm).multiplyScalar(1.1 * mood.warm);
-    ledLevel.value = 1.4;
+    ledLevel.value = 1.4 * (1 - 0.12 * pulse.rest);
 
     // Cones: the woofers push out on the kick.
     const thump = shockAge < 0.3 ? shockStrength * Math.exp(-shockAge * 12) : 0;
@@ -605,7 +610,7 @@ export function createClub(initialSkin: Skin) {
     beams.setColorAt(last, beamTints[last].copy(warm).multiplyScalar(0.9 * Math.min(1.5, mood.warm)));
     beams.instanceMatrix.needsUpdate = true;
     beams.instanceColor!.needsUpdate = true;
-    beamMaterial.uniforms.uStrength.value = (0.3 + 0.1 * glow) * mood.beams * (1 + 0.5 * (energy - 1)) * (1 + 0.5 * led.spill) * lights.ready.value;
+    beamMaterial.uniforms.uStrength.value = (0.3 + 0.1 * glow) * mood.beams * (1 + 0.5 * (energy - 1)) * (1 + 0.5 * led.spill) * lights.ready.value * (1 - 0.25 * pulse.rest);
     beamMaterial.uniforms.uTime.value = clock;
 
     hazeSpots.forEach((h, i) => {
@@ -613,7 +618,7 @@ export function createClub(initialSkin: Skin) {
       haze.setColorAt(i, hazeTint.copy(source).multiplyScalar(h.k));
     });
     haze.instanceColor!.needsUpdate = true;
-    hazeMaterial.uniforms.uStrength.value = (0.8 + 0.3 * glow + 0.7 * led.spill) * lights.ready.value;
+    hazeMaterial.uniforms.uStrength.value = (0.8 + 0.3 * glow + 0.7 * led.spill) * lights.ready.value * (1 - 0.15 * pulse.rest);
     hazeMaterial.uniforms.uTime.value = clock;
   }
 

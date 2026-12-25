@@ -1,32 +1,33 @@
-import type { StemMix } from '../content/types';
+import { STEMS, type StemMix } from '../content/types';
+import stems from './stems.json';
 
-// The player's waveform: one shape per section, measured from the music that
-// section plays. Each section's mix is rendered offline (one loop, low sample
-// rate, no user gesture needed) and its loudness taken in even slices.
+// The player's waveform: one shape per section, from the music that section plays.
+// Each stem's loudness over one loop was measured from the real synth
+// (art/waveforms/measure.cjs, into stems.json); a section's shape is its own mix of
+// those. The kick, the same in nearly every section, is left out so what sets each
+// section apart (the lead's phrases, the arp's runs, the pad's swells) shows.
 
 /** Slices per section. */
 export const BINS = 64;
 
-export async function measureSections(mixes: readonly StemMix[]): Promise<Float32Array[]> {
-  const [{ AudioEngine }, { SynthSource }] = await Promise.all([import('../audio/engine'), import('../audio/synthSource')]);
-  const shapes: Float32Array[] = [];
-  for (const mix of mixes) {
-    // One at a time, yielding between them, so the page never stalls.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const samples = await AudioEngine.renderSection(new SynthSource(), mix);
+/** How much each stem counts toward the shape. */
+const WEIGHT: Record<(typeof STEMS)[number], number> = { kick: 0, bass: 0.5, hat: 0.45, clap: 0.7, pad: 0.7, arp: 0.9, lead: 1.1 };
+
+export function sectionShapes(mixes: readonly StemMix[]): Float32Array[] {
+  const env = stems as Record<string, number[]>;
+  const raw = mixes.map((mix) => {
     const shape = new Float32Array(BINS);
-    const per = Math.floor(samples.length / BINS);
-    for (let b = 0; b < BINS; b++) {
-      let sum = 0;
-      for (let i = b * per; i < (b + 1) * per; i++) sum += samples[i] * samples[i];
-      shape[b] = Math.sqrt(sum / per);
+    for (const stem of STEMS) {
+      const e = env[stem];
+      if (!e) continue;
+      for (let b = 0; b < BINS; b++) shape[b] += mix[stem] * WEIGHT[stem] * (e[b] ?? 0);
     }
-    shapes.push(shape);
-  }
-  // One scale for all six, so a quiet section looks quieter; a square root so soft parts still show.
-  const peak = Math.max(1e-6, ...shapes.map((s) => Math.max(...s)));
-  for (const shape of shapes) for (let b = 0; b < BINS; b++) shape[b] = Math.sqrt(shape[b] / peak);
-  return shapes;
+    return shape;
+  });
+  // One scale for all six, so a sparse section reads lower than a full one; a curve so peaks stand out.
+  const peak = Math.max(1e-6, ...raw.map((s) => Math.max(...s)));
+  for (const shape of raw) for (let b = 0; b < BINS; b++) shape[b] = 0.1 + 0.9 * (shape[b] / peak) ** 1.6;
+  return raw;
 }
 
 export interface WaveState {
@@ -64,7 +65,14 @@ export function drawWave(g: CanvasRenderingContext2D, width: number, height: num
     const count = Math.max(1, Math.floor(seg.w / STEP));
     for (let k = 0; k < count; k++) {
       const x = seg.x + k * STEP + (seg.w - count * STEP) / 2;
-      const at = shape ? shape[Math.min(BINS - 1, Math.floor((k / count) * BINS))] : 0.3;
+      // The loudest slice this bar covers, so no peak falls between bars.
+      let at = 0.3;
+      if (shape) {
+        const from = Math.floor((k / count) * BINS);
+        const to = Math.max(from + 1, Math.floor(((k + 1) / count) * BINS));
+        at = 0;
+        for (let j = from; j < to && j < BINS; j++) at = Math.max(at, shape[j]);
+      }
       // Gentle movement while playing: a slow ripple, stronger with the music.
       const ripple = 1 + s.motion * 0.16 * Math.sin(s.time * 2.4 + k * 0.45 + i * 1.3);
       const h = Math.max(2, height * Math.min(1, at * ripple));

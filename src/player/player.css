@@ -50,6 +50,7 @@
 
 /* ---- play/pause: a tray, or the loaded record ---- */
 .pl-disc { position: relative; display: flex; align-items: center; flex: none; }
+/* No record: an empty tray, a round well with the ring a disc would sit in and the spindle. */
 .pl-play {
   position: relative;
   display: grid;
@@ -59,8 +60,17 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, #1b1d23 0 34%, #0a0b0e 35% 100%);
-  box-shadow: inset 0 2px 5px #000, inset 0 0 0 1px rgb(255 255 255 / .14);
+  background:
+    radial-gradient(circle, #2a2d34 0 9%, transparent 10%),
+    radial-gradient(circle, transparent 0 72%, rgb(255 255 255 / .16) 73% 75%, transparent 76%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / .025) 0 1px, transparent 1px 3px),
+    radial-gradient(circle at 50% 35%, #15171c, #07080a 80%);
+  box-shadow:
+    inset 0 3px 7px #000,
+    inset 0 -1px 0 rgb(255 255 255 / .1),
+    0 0 0 1.5px #2b2f36,
+    0 0 0 2.5px rgb(255 255 255 / .1),
+    0 1px 0 3px rgb(0 0 0 / .4);
   cursor: pointer;
 }
 .pl-play:disabled { cursor: default; opacity: .6; }
@@ -75,26 +85,34 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5);
 }
 .has-disc .pl-glyph { width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: #0b0c10; box-shadow: 0 0 0 1px rgb(255 255 255 / .25); }
-.is-playing.has-disc .pl-art { animation: pl-spin 3.2s linear infinite; }
+/* Paused, the record stops where it is (no jump back to the start). */
+.has-disc .pl-art { animation: pl-spin 3.2s linear infinite paused; }
+.is-playing.has-disc .pl-art { animation-play-state: running; }
 @keyframes pl-spin { to { transform: rotate(1turn); } }
 
-/* Eject: beside the record, shown on hover and on focus (and always in the Deck). */
+/* Eject: floats just above the record on hover and focus (and is always in the Deck).
+   It takes no room in the bar; a strip under it keeps the hover while the pointer moves up. */
 .pl-eject {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  margin-left: 2px;
   padding: 11px;
   border: 0;
   border-radius: 50%;
   background: var(--pl-graphite);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 2px 5px rgb(0 0 0 / .5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 0 0 1px rgb(255 255 255 / .08), 0 6px 14px rgb(0 0 0 / .6);
   opacity: 0;
-  transition: opacity .15s;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity .15s, transform .15s;
   cursor: pointer;
 }
-.pl-disc:hover .pl-eject, .pl-eject:focus-visible, .pl-disc:focus-within .pl-eject { opacity: 1; }
+.pl-eject::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 14px; }
+.pl-disc:hover .pl-eject, .pl-disc:has(:focus-visible) .pl-eject { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 
 /* ---- the section name ---- */
 .pl-name {
@@ -290,6 +308,11 @@
 .pl-list-n { width: 1.2em; color: var(--skin-peak, #d6f4ff); font-size: 13px; }
 .pl-list-item[aria-current='true'] { background: rgb(255 255 255 / .1); font-weight: 700; }
 
+/* Touch screens have no keys to press: the pads drop their letters. */
+@media (hover: none) and (pointer: coarse) {
+  .pl-pads .toy-pad-grid kbd { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pl-art { animation: none !important; }
   .pl-eject { transition: none; }
@@ -311,8 +334,9 @@
   .pl-step { display: grid; place-items: center; order: 1; flex: none; width: 44px; height: 44px; padding: 11px; border: 0; background: none; cursor: pointer; }
   .pl-step:disabled { opacity: .35; cursor: default; }
   .pl-disc { order: 2; }
-  .pl-next { order: 3; }
+  /* Phones: eject lives in the Deck only (a tap would otherwise raise it after every play). */
   .pl-eject { display: none; }
+  .pl-next { order: 3; }
   .pl-play { width: 46px; height: 46px; }
   .pl-name { order: 4; flex: 1 1 0; width: auto; min-width: 0; margin-left: 4px; column-gap: 4px; }
   .pl-kicker { display: none; }

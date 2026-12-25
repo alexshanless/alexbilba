@@ -96,7 +96,7 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
 }
 
 /* Controls in the text sit on the room like the text does: dark glass, not solid panels. */
-#stage .fader-strip, #stage .fader-bank button, #stage .disc-shelf button {
+#stage .disc-shelf button {
   background: color-mix(in srgb, #010104 72%, transparent);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);

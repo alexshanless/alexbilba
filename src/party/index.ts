@@ -160,7 +160,8 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       lastFrame = now;
       // The site on the wall: fully there at Projects, gone half a stop away.
       const level = Math.max(0, Math.min(1, 1 - (Math.abs(state.road - projectsStop) - 0.15) / 0.45));
-      wall?.frame(lab?.world?.screenQuad?.() ?? null, level, dt, state.reduced);
+      // Paused, the sites on the wall slow to a stop with the rest of the room.
+      wall?.frame(lab?.world?.screenQuad?.() ?? null, level, dt * (1 - pulse.rest), state.reduced);
       party.engine?.setRoad(state.road, state.params.soundDepth, mixes);
       bar.setRoad(state.road);
       bar.frame();

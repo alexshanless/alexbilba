@@ -1,6 +1,6 @@
 import type { SkinId } from '../skins/types';
 import type { Player, PlayerDisc, PlayerOptions, SoundState } from './types';
-import { drawWave, measureSections, playheadX, segments, type WaveState } from './wave';
+import { drawWave, playheadX, sectionShapes, segments, type WaveState } from './wave';
 import './player.css';
 
 // The player: play/pause and the section on the left, the six sections as one
@@ -282,10 +282,12 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions): Player {
     const now = performance.now() / 1000;
     const dt = lastTime ? Math.min(0.1, now - lastTime) : 0;
     lastTime = now;
-    const moving = sound === 'on' && !reduced.matches && !document.hidden;
+    // The bars ripple with the music and, paused, settle with the room (pulse.rest).
+    const calm = 1 - options.pulse.rest;
+    const moving = (sound === 'on' || sound === 'paused') && calm > 0.001 && !reduced.matches && !document.hidden;
     if (moving) {
-      state.time += dt;
-      state.motion = 0.35 + 0.65 * options.pulse.level;
+      state.time += dt * calm;
+      state.motion = (0.35 + 0.65 * options.pulse.level) * calm;
       dirty = true;
     } else if (state.motion !== 0) {
       state.motion = 0;
@@ -420,14 +422,8 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions): Player {
   const heightObserver = new ResizeObserver(reportHeight);
   heightObserver.observe(element);
 
-  // The waveform's shapes, from the music, once the page is idle.
-  const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 600));
-  idle(() => {
-    measureSections(options.mixes).then((shapes) => {
-      state.shapes = shapes;
-      dirty = true;
-    }).catch((error) => console.warn('waveform', error));
-  });
+  // The waveform's shapes, from each section's mix of the measured stems.
+  state.shapes = sectionShapes(options.mixes);
 
   layout();
   setStop(0);
@@ -460,6 +456,8 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions): Player {
       if (state.accent === color) return;
       state.accent = color;
       element.style.setProperty('--pl-accent', color);
+      // The page's other controls (the Stack faders) light in the same color.
+      root.style.setProperty('--room-accent', color);
       dirty = true;
     },
     frame,
@@ -468,6 +466,7 @@ export function mountPlayer(host: HTMLElement, options: PlayerOptions): Player {
       heightObserver.disconnect();
       element.remove();
       root.style.removeProperty('--bar-height');
+      root.style.removeProperty('--room-accent');
     },
   };
 }

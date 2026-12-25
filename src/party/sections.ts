@@ -8,7 +8,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return node;
 }
 
-function body(section: Section): Node[] {
+function body(section: Section, content: SiteContent): Node[] {
   switch (section.id) {
     case 'intro':
       return [
@@ -42,6 +42,12 @@ function body(section: Section): Node[] {
       return [
         el('a', { className: 'mail', href: `mailto:${section.email}` }, section.email),
         el('p', { className: 'lede' }, section.lede),
+        // LinkedIn and Upwork, from the person's profiles (the same as the site's metadata).
+        el('div', { className: 'actions' }, ...content.person.social.map((link) => {
+          const a = el('a', { className: 'btn alt', href: link.href, target: '_blank', rel: 'noopener' }, link.label);
+          a.setAttribute('aria-label', `${link.label} (opens in a new tab)`);
+          return a;
+        })),
       ];
   }
 }
@@ -52,7 +58,7 @@ export function renderSections(root: HTMLElement, content: SiteContent) {
       el('div', { className: 'copy' },
         el('p', { className: 'kicker' }, `${i + 1} / ${section.track}`),
         el('h2', {}, section.title),
-        ...body(section)));
+        ...body(section, content)));
     node.setAttribute('aria-label', section.track);
     return node;
   });

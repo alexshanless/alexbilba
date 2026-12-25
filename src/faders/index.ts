@@ -28,6 +28,8 @@ export const mountFaderBank: MountFaderBank = (host, options) => {
     value.setAttribute('aria-hidden', 'true');
     function showValue() {
       value.textContent = input.value + '%';
+      // The lit part of the groove.
+      input.style.setProperty('--v', input.value + '%');
       input.setAttribute('aria-valuetext', input.value + ' percent');
     }
     input.addEventListener('input', () => {

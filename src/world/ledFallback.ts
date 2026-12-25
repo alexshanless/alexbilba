@@ -50,7 +50,8 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
     instant = false;
     position = Math.min(last, Math.max(0, position));
     led.setSection(Math.round(position));
-    led.update(pulse, dt, dt <= 0);
+    // Paused: the picture slows to a stop with the music, then holds a still frame.
+    led.update(pulse, dt <= 0 ? dt : dt * (1 - pulse.rest), dt <= 0, pulse.rest > 0.99);
     led.exits.length = 0;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.fillStyle = skin.background;

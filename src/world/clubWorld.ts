@@ -391,6 +391,14 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     camera.setViewOffset(width, height, offX, offY, width, height);
     camera.updateProjectionMatrix();
     wallQuad = projectWall(club!.ledCorners);
+    // How much of the wall is on screen across its middle (phones crop the sides):
+    // the meters on it keep inside that part.
+    if (wallQuad) {
+      const left = (wallQuad[0] + wallQuad[6]) / 2;
+      const right = (wallQuad[2] + wallQuad[4]) / 2;
+      const across = Math.max(1, right - left);
+      club!.led.visible = [Math.min(0.4, Math.max(0, -left / across)), Math.max(0.6, Math.min(1, (width - left) / across))];
+    }
 
     club!.setSection(Math.round(position));
     club!.setMood(position);
