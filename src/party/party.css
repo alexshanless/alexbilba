@@ -41,11 +41,6 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
 .btn { min-height: 46px; padding: 0 18px; display: inline-flex; align-items: center; font-weight: 600; text-decoration: none; background: var(--ink); color: var(--bg); border: 0; cursor: pointer; }
 .btn.alt { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px currentColor; }
-.projects { margin-top: 24px; border-top: 2px solid var(--peak); }
-.projects a { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 2px 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
-.projects b { font-size: 21px; font-weight: 600; }
-.projects .summary { grid-column: 2; color: var(--peak); }
-.projects a:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 26px; }
 .grid p { color: var(--peak); }
 .mail { display: inline-block; margin-top: 20px; font-size: clamp(22px, 3vw, 38px); font-weight: 600; overflow-wrap: anywhere; text-underline-offset: .14em; }
@@ -76,8 +71,6 @@ h3 { font-size: 19px; font-weight: 600; border-top: 2px solid var(--peak); paddi
   #stage { padding-top: max(36px, 10vh - 44px); }
   h2 { font-size: clamp(26px, min(3.4vw, 5.2vh), 46px); }
   .kicker { margin-bottom: 12px; }
-  .projects { margin-top: 14px; }
-  .projects a { padding: 8px 0; }
   .grid { margin-top: 18px; }
 }
 

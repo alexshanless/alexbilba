@@ -192,6 +192,18 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   const walkAt = new Vector3();
   const walkLook = new Vector3();
   const corner = new Vector3();
+  /** The LED wall's corners on screen after the last frame, for the page's site screen. */
+  let wallQuad: number[] | null = null;
+  function projectWall([a, b]: Vector3[]): number[] | null {
+    const out: number[] = [];
+    // Top left, top right, bottom right, bottom left.
+    for (const [x, y] of [[a.x, b.y], [b.x, b.y], [b.x, a.y], [a.x, a.y]]) {
+      corner.set(x, y, a.z).project(camera);
+      if (corner.z <= -1 || corner.z >= 1) return null;
+      out.push(((corner.x + 1) / 2) * width, ((1 - corner.y) / 2) * height);
+    }
+    return out;
+  }
   function screenRect(points: Vector3[]): ScreenRect {
     // The door's plane: its four corners from two opposite ones.
     const [a, b] = points;
@@ -378,6 +390,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     }
     camera.setViewOffset(width, height, offX, offY, width, height);
     camera.updateProjectionMatrix();
+    wallQuad = projectWall(club!.ledCorners);
 
     club!.setSection(Math.round(position));
     club!.setMood(position);
@@ -444,6 +457,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       }
     },
     era: () => club?.led.index ?? 0,
+    screenQuad: () => (club && phase === 'done' ? wallQuad : null),
     setFreeArea(left, top, right, bottom) {
       free.left = left;
       free.top = top;

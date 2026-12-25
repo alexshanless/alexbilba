@@ -19,6 +19,13 @@ export interface ShowState {
   faderNames?: readonly string[];
   /** The project step names, for the waveform's four markers. */
   steps?: readonly string[];
+  /**
+   * The Projects scene's picture: a small canvas showing the site on the wall. The page lays the
+   * sharp site over the wall itself; this lights the room and stands in while it fades.
+   */
+  screen?: CanvasImageSource | null;
+  /** The loaded record's brand color, CSS. The rig's lights move to it. Null: the skin's colors. */
+  tint?: string | null;
 }
 
 export interface WorldStats {
@@ -95,6 +102,11 @@ export interface World {
   setFreeArea?(left: number, top: number, right: number, bottom: number): void;
   /** The LED wall's current era, by index into ERAS. */
   era?(): number;
+  /**
+   * The LED wall's four corners on screen, CSS px: top left, top right, bottom right, bottom left,
+   * as of the last frame. Null when the wall is not drawn or is partly behind the camera.
+   */
+  screenQuad?(): number[] | null;
   setReducedMotion(on: boolean): void;
   resize(width: number, height: number): void;
   render(pulse: Pulse, dt: number): void;

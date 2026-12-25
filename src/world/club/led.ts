@@ -319,6 +319,18 @@ function playerEra(): EraPainter {
       trail.height = h;
     },
     draw({ g, w, h, u, pulse, dt, still, show, paint }) {
+      if (show.screen) {
+        // Projects: the site the page shows on the wall, at its own shape (the 2D fallback's
+        // picture can be taller than the wall), dark around it.
+        const src = show.screen as { width: number; height: number };
+        const scale = Math.min(w / src.width, h / src.height);
+        const dw = src.width * scale;
+        const dh = src.height * scale;
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, w, h);
+        g.drawImage(show.screen, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        return;
+      }
       if (trail.width !== w || trail.height !== h) {
         trail.width = w;
         trail.height = h;
@@ -398,13 +410,14 @@ function playerEra(): EraPainter {
         g.stroke();
         g.restore();
       }
+      if (!show.disc) return;
       const size = u * 0.075;
       const tx = wide ? cx + ring + reach + w * 0.04 : w * 0.08;
       const ty = wide ? h * 0.46 : cy + ring + reach + size * 2.6;
       g.textAlign = 'left';
       g.textBaseline = 'alphabetic';
-      label(g, show.disc ? 'Now playing' : 'No disc', tx, ty - size * 1.4, size * 0.6, rgba(paint.glow), 400);
-      label(g, show.disc ? show.disc.label : 'Pick a disc', tx, ty, size, rgba(paint.lit));
+      label(g, 'Now playing', tx, ty - size * 1.4, size * 0.6, rgba(paint.glow), 400);
+      label(g, show.disc.label, tx, ty, size, rgba(paint.lit));
     },
   };
 }

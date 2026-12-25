@@ -297,6 +297,12 @@ export function createClub(initialSkin: Skin) {
   const mood = { rig: 1, warm: 1, warmBeams: 0, beams: 1 };
   const moodRig = new Color();
   const moodTint = new Color();
+  /** The loaded record's brand light, and how far the rig has moved to it (eased, 0 to 1). */
+  const brand = new Color();
+  let brandWant = 0;
+  let brandMix = 0;
+  /** 1 while the Projects picture is on the wall: the stage beams stay low so they keep off it. */
+  let screenOn = 0;
   function applyMood() {
     const i = Math.min(MOODS.length - 2, Math.floor(moodAt));
     const f = Math.min(1, Math.max(0, moodAt - i));
@@ -525,8 +531,17 @@ export function createClub(initialSkin: Skin) {
     // Fade the room in once it has loaded.
     if (loaded) lights.ready.value = still ? 1 : Math.min(1, lights.ready.value + dt / 0.9);
     // Live light: the wall by its picture, the rig breathing with the music.
-    lights.led.value.copy(ledAverage).multiplyScalar(3.2 * (1 + 0.6 * led.spill));
+    // A site on the wall is mostly white: it lights the room less than the eras do, so the
+    // room keeps its dark and the record's color reads.
+    const near = screenOn * Math.max(0, 1 - Math.abs(moodAt - 2) / 0.7);
+    lights.led.value.copy(ledAverage);
+    // With a record loaded, the wall's light leans to its brand color too.
+    if (brandMix > 0.001) lights.led.value.lerp(brand, 0.6 * brandMix * near);
+    lights.led.value.multiplyScalar(3.2 * (1 + 0.6 * led.spill) * (1 - 0.72 * near));
     applyMood();
+    // A record's color: over about a second, never a jump.
+    brandMix = still ? brandWant : brandMix + (brandWant - brandMix) * (1 - Math.exp(-Math.max(0, dt) / 0.45));
+    if (brandMix > 0.001) rig.lerp(brand, 0.85 * brandMix);
     lights.rig.value.copy(rig).multiplyScalar((0.8 + 0.35 * glow) * mood.rig);
     lights.warm.value.copy(warm).multiplyScalar(1.1 * mood.warm);
     ledLevel.value = 1.4;
@@ -549,6 +564,8 @@ export function createClub(initialSkin: Skin) {
     } : undefined, energy);
 
     // Beams: a slow sweep over four bars, steady brightness. No strobes.
+    // At Projects the site on the wall stays clear: the stage beams, which cross it, dim.
+    const keepOff = screenOn * Math.max(0, 1 - Math.abs(moodAt - 2) / 0.7);
     beamSources.forEach((b, i) => {
       const sweep = Math.sin((beat / 16) * Math.PI * 2 + i * 0.9) * (i % 2 ? -1 : 1);
       const at = b.pivot;
@@ -573,7 +590,7 @@ export function createClub(initialSkin: Skin) {
       m.compose(lensAt, q, s);
       beams.setMatrixAt(i, m);
       const warmBeam = (i % 4) / 4 < mood.warmBeams - 0.01;
-      const tint = beamTints[i].copy(warmBeam ? warm : i % 3 === 1 ? white.value : rig).multiplyScalar(b.row === 0 ? 1 : 0.6);
+      const tint = beamTints[i].copy(warmBeam ? warm : i % 3 === 1 ? white.value : rig).multiplyScalar(b.row === 0 ? 1 - 0.75 * keepOff : 0.6);
       beams.setColorAt(i, tint);
       heads.setColorAt(i, moodTint.copy(tint).multiplyScalar(0.4 + 0.6 * lights.ready.value));
     });
@@ -660,6 +677,9 @@ export function createClub(initialSkin: Skin) {
     ledCorners: [v3(LED_X - LED_W / 2, LED_Y - LED_H / 2, LED_Z), v3(LED_X + LED_W / 2, LED_Y + LED_H / 2, LED_Z)],
     setShow(show: ShowState) {
       led.setShow(show);
+      if (show.tint) brand.copy(linear(show.tint));
+      brandWant = show.tint ? 1 : 0;
+      screenOn = show.screen ? 1 : 0;
     },
     /** The LED wall's picture. */
     led,

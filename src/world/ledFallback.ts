@@ -1,5 +1,5 @@
 import type { Pulse } from '../pulse/pulse';
-import { LedScreen } from './club/led';
+import { LED_ASPECT, LedScreen } from './club/led';
 import { COBALT, type Skin } from './skin';
 import type { ShowState, World, WorldParams, WorldStats } from './types';
 
@@ -87,6 +87,14 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
       layout();
     },
     era: () => led.index,
+    screenQuad() {
+      // The wall's shape, centred in the picture box.
+      const w = Math.min(box.w, box.h * LED_ASPECT);
+      const h = w / LED_ASPECT;
+      const x = box.x + (box.w - w) / 2;
+      const y = box.y + (box.h - h) / 2;
+      return [x, y, x + w, y, x + w, y + h, x, y + h];
+    },
     setReducedMotion(on) {
       reduced = on;
       instant = true;

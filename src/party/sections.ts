@@ -26,15 +26,8 @@ function body(section: Section): Node[] {
           el('a', { className: i ? 'btn alt' : 'btn', href: link.href }, link.label))),
       ];
     case 'projects':
-      return [
-        el('ul', { className: 'projects' }, ...section.projects.map((project) =>
-        el('li', {}, el('a', { href: project.href },
-          el('span', { className: 'year' }, String(project.year)),
-          el('b', {}, project.name),
-          el('span', { className: 'summary' }, project.summary))))),
-        // The project discs mount here (src/discs). The list above stays readable without them.
-        el('div', { className: 'disc-host' }),
-      ];
+      // The project records mount here (src/discs): sleeves, then the picked one's details.
+      return [el('div', { className: 'disc-host' })];
     case 'stack':
       return [
         el('div', { className: 'grid' }, ...section.groups.map((group) =>

@@ -6,6 +6,8 @@ import { applySkinCss, getSkin, loadSkinId, saveSkinId, SKIN_IDS, type SkinId } 
 import { createPadKit, createScratchDeck, mountJogWheel, mountPadPanel } from '../toys';
 import type { PadKit, ScratchDeck } from '../toys/types';
 import { mountDiscShelf } from '../discs';
+import { CLUB_PROJECTS } from '../projects/data';
+import { mountWallScreen } from '../projects/screen';
 import { mountFaderBank } from '../faders';
 import { mountClub } from './mount';
 import type { World } from '../world/types';
@@ -49,7 +51,9 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     },
   });
   // ---- project discs and Stack faders: the sound, the LED wall and the display ----
-  const projects = site.sections.flatMap((section) => (section.id === 'projects' ? section.projects : []));
+  const projects = CLUB_PROJECTS;
+  const projectsStop = site.sections.findIndex((section) => section.id === 'projects');
+  let wall: ReturnType<typeof mountWallScreen> | null = null;
   const groups = site.sections.flatMap((section) => (section.id === 'stack' ? section.groups : []));
   const faderNames = groups.map((group) => group.name);
   const steps = site.sections.flatMap((section) => (section.id === 'approach' ? section.steps.map((step) => step.name) : []));
@@ -68,12 +72,20 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     groups.forEach((group, i) => engine.setTrim(group.stems, faders[i]));
   }
   function applyShow() {
-    lab?.world?.setShow({ disc: disc === null ? null : { index: disc, label: projects[disc].name }, faders, faderNames, steps });
+    lab?.world?.setShow({
+      disc: disc === null ? null : { index: disc, label: projects[disc].name },
+      faders,
+      faderNames,
+      steps,
+      screen: wall?.canvas ?? null,
+      tint: disc === null ? null : projects[disc].brand.light,
+    });
     bar.setDisc(disc === null ? null : projects[disc].name);
   }
   function setDisc(id: string | null) {
     const index = id === null ? -1 : projects.findIndex((project) => project.id === id);
     disc = index < 0 ? null : index;
+    wall?.setLoaded(disc);
     applySound();
     applyShow();
     rerecordSoon();
@@ -109,6 +121,7 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   });
 
   let shownEra = -1;
+  let lastFrame = 0;
   lab = mountClub({
     existing,
     driver: party.driver,
@@ -124,6 +137,12 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     scratch: () => deck?.offsetBeats ?? 0,
     onFrame: (state) => {
       road = state.road;
+      const now = performance.now();
+      const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
+      lastFrame = now;
+      // The site on the wall: fully there at Projects, gone half a stop away.
+      const level = Math.max(0, Math.min(1, 1 - (Math.abs(state.road - projectsStop) - 0.15) / 0.45));
+      wall?.frame(lab?.world?.screenQuad?.() ?? null, level, dt, state.reduced);
       party.engine?.setRoad(state.road, state.params.soundDepth, mixes);
       // The bar's mini display follows the wall's era.
       const era = lab?.world?.era?.() ?? 0;
@@ -137,6 +156,9 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     hudExtra: () => party.status(),
   });
   lab.world?.setSkin(getSkin(skin).world);
+  // The site screen sits just above the scene's canvas and its scrim, under the text.
+  const under = document.getElementById('scrim') ?? document.getElementById('world');
+  if (under && lab.world) wall = mountWallScreen(under, projects);
   const discHost = document.querySelector<HTMLElement>('#projects .disc-host');
   const shelf = discHost ? mountDiscShelf(discHost, { projects, slot: bar.slots.disc, onChange: setDisc }) : null;
   const faderHost = document.querySelector<HTMLElement>('#stack .fader-host');
