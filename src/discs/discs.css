@@ -106,6 +106,33 @@
 .record-tools li + li::before { content: '·'; margin: 0 .6em; }
 .record-details .actions { margin-top: 22px; }
 .record-nav { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
+/* The turning wall's pause button, under the sleeves. */
+.wall-pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, #010104 72%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wall-pause::before {
+  content: '';
+  width: 12px;
+  height: 14px;
+  background: linear-gradient(90deg, currentColor 0 4px, transparent 4px 8px, currentColor 8px);
+}
+.wall-pause.is-paused::before { background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.wall-pause:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.wall-pause[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .wall-pause { display: none; } }
 .record-step {
   min-width: 44px;
   min-height: 44px;
@@ -121,42 +148,6 @@
 .record-step:first-child { padding-left: 0; }
 .record-count { color: var(--peak); font-size: 14px; }
 
-/* ---- the eject control, in the player ---- */
-.disc-tray {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(var(--skin-line, #7f9bff), var(--skin-line, #7f9bff)) center / 32px 3px no-repeat;
-}
-.disc-tray button:not([hidden]) {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 2px;
-  box-sizing: border-box;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--skin-line, #7f9bff);
-  border-radius: 4px;
-  background: var(--skin-surface, #07106e);
-  color: var(--skin-text, #fff);
-  font: 600 11px/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-.disc-tray button[hidden] { display: none; }
-.disc-tray button::before {
-  content: '';
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--skin-line, #7f9bff);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--skin-surface, #07106e) 18%, var(--skin-accent, #ff5a3c) 20% 54%, var(--skin-line, #7f9bff) 56%);
-}
-.disc-tray button:focus-visible { outline: 3px solid var(--skin-focus, #d6f4ff); outline-offset: -4px; }
-
 /* ---- phones: the sleeves in a row you swipe ---- */
 @media (max-width: 899px) {
   .crate {
@@ -171,6 +162,7 @@
   }
   .crate::-webkit-scrollbar { display: none; }
   .crate > li { flex: 0 0 40%; scroll-snap-align: start; }
+  .record-details .record-title + .actions { margin: 14px 0 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .record-disc { transition: none; }

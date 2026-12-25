@@ -8,7 +8,7 @@ import type { World, WorldFactory } from '../world/types';
 import { ScrollMotion } from './motion';
 import { buildLayout, handoff, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
 import { renderSections } from './sections';
-import { loadParams, mountTuning, type LabParams } from './tuning';
+import { loadParams, type LabParams } from './tuning';
 
 // The party page: the club behind the text, scroll moving the camera between
 // six stops. Mounted into the current page so the hallway can hand over to it
@@ -20,10 +20,7 @@ const TEMPLATE = `
   <div id="scrim" aria-hidden="true"></div>
   <main id="stage"></main>
   <div id="spacer" aria-hidden="true"></div>
-  <nav id="stops" aria-label="Stops"></nav>
-  <p id="hud" aria-live="off"></p>
-  <button id="tune-toggle" type="button" aria-expanded="false" aria-controls="tune">Tune</button>
-  <form id="tune" hidden aria-label="Tuning"></form>
+  <p id="hud" aria-live="off" hidden></p>
   <div id="probe-svh" class="probe" aria-hidden="true"></div>
   <div id="probe-lvh" class="probe" aria-hidden="true"></div>`;
 
@@ -36,12 +33,10 @@ export interface MountOptions {
   world?: WorldFactory;
   /** An extra line for the readout, such as the audio state. */
   hudExtra?: () => string;
-  /** Extra controls for the bar beside the stops, such as volume and mute. */
-  controls?: HTMLElement[];
   /** Called when the tab hides or shows, after rendering stops or starts. */
   onVisibility?: (visible: boolean) => void;
-  /** A stereo bar to use in place of the stop row: told the current stop, measured for layout. */
-  bar?: { element: HTMLElement; setStop(stop: number): void };
+  /** The player at the bottom: told the current stop, measured for layout. Text and scene stay above it. */
+  bar: { element: HTMLElement; setStop(stop: number): void };
   /** The beat state to write each frame, when something else (the stereo bar) reads it too. */
   pulse?: Pulse;
   /** Jog wheel offset in beats, read every frame: nudges every beat-driven visual. */
@@ -50,7 +45,7 @@ export interface MountOptions {
   existing?: { world: World; canvas: HTMLCanvasElement };
 }
 
-export function mountClub(options: MountOptions = {}) {
+export function mountClub(options: MountOptions) {
   document.body.insertAdjacentHTML('beforeend', TEMPLATE);
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -61,10 +56,7 @@ export function mountClub(options: MountOptions = {}) {
   const scrim = $<HTMLElement>('scrim');
   const stage = $<HTMLElement>('stage');
   const spacer = $<HTMLElement>('spacer');
-  const stops = $<HTMLElement>('stops');
   const hud = $<HTMLElement>('hud');
-  const tuneToggle = $<HTMLButtonElement>('tune-toggle');
-  const tunePanel = $<HTMLFormElement>('tune');
   const probeSmall = $<HTMLElement>('probe-svh');
   const probeLarge = $<HTMLElement>('probe-lvh');
 
@@ -115,17 +107,9 @@ export function mountClub(options: MountOptions = {}) {
     }
   }
 
-  // ---- the stop 1 to 6 control, plus any extra controls ----
-  const stopButtons = labels.map((label, i) => {
-    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: String(i + 1) });
-    button.setAttribute('aria-label', `Stop ${i + 1}: ${label}`);
-    button.addEventListener('click', () => motion.goTo(i));
-    return button;
-  });
-  stops.append(...stopButtons, ...(options.controls ?? []));
-  document.documentElement.classList.toggle('has-bar', !!options.bar);
-  /** What the text and the scene must stay above: the stereo bar, or the stop row. */
-  const bottomControls = () => options.bar?.element ?? stops;
+  document.documentElement.classList.add('has-bar');
+  /** What the text and the scene must stay above: the player. */
+  const bottomControls = () => options.bar.element;
   stage.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-to]');
     if (button) motion.goTo(ids.indexOf(button.dataset.to as (typeof ids)[number]));
@@ -146,7 +130,9 @@ export function mountClub(options: MountOptions = {}) {
     // Phone: a world can keep the text to a band at the top of the screen.
     const band = narrow.matches ? (drive?.phoneTextBand ?? 1) : 1;
     stage.style.bottom = band < 1 ? 'auto' : '';
-    stage.style.height = band < 1 ? `${Math.round(band * small)}px` : '';
+    // The band never reaches under the player (it grows while the Deck is open on phones).
+    const room = bottomControls().getBoundingClientRect().top - 12;
+    stage.style.height = band < 1 ? `${Math.round(Math.min(band * small, room))}px` : '';
     const style = getComputedStyle(stage);
     padTop = parseFloat(style.paddingTop);
     padBottom = parseFloat(style.paddingBottom);
@@ -206,7 +192,7 @@ export function mountClub(options: MountOptions = {}) {
     measure();
   });
   new ResizeObserver(() => measure()).observe(stage);
-  if (options.bar) new ResizeObserver(() => measure()).observe(options.bar.element);
+  new ResizeObserver(() => measure()).observe(options.bar.element);
   sections.forEach((section) => new ResizeObserver(() => measure()).observe(section));
   document.fonts?.ready.then(() => measure());
 
@@ -232,13 +218,8 @@ export function mountClub(options: MountOptions = {}) {
   // The lab readout and tuning panel: off unless the address has ?debug.
   const debug = new URLSearchParams(location.search).has('debug');
   hud.hidden = !debug;
-  tuneToggle.hidden = !debug;
-  if (debug) mountTuning(tunePanel, params, applyParams);
-  tuneToggle.addEventListener('click', () => {
-    const open = tunePanel.hidden;
-    tunePanel.hidden = !open;
-    tuneToggle.setAttribute('aria-expanded', String(open));
-  });
+  // The tuning panel is for development only: production builds leave it out entirely.
+  if (import.meta.env.DEV && debug) void import('./tuningPanel').then(({ mountTuningPanel }) => mountTuningPanel(params, applyParams));
   reduced.addEventListener('change', applyMotion);
   narrow.addEventListener('change', () => measure());
 
@@ -324,8 +305,7 @@ export function mountClub(options: MountOptions = {}) {
     const stop = Math.round(road);
     if (stop !== shownStop) {
       shownStop = stop;
-      stopButtons.forEach((button, i) => button.setAttribute('aria-current', String(i === stop)));
-      options.bar?.setStop(stop);
+      options.bar.setStop(stop);
     }
   }
 

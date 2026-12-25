@@ -1,0 +1,14 @@
+/* The tuning panel (?debug, development only). */
+#tune-toggle { position: fixed; z-index: 3; top: 86px; right: 10px; min-height: 40px; padding: 0 14px; border: 0; background: var(--ink); color: var(--bg); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#tune { position: fixed; z-index: 3; top: 134px; right: 10px; width: 300px; max-height: calc(100svh - 154px); overflow-y: auto; padding: 14px; background: var(--panel); font: 13px/1.4 system-ui, sans-serif; display: grid; gap: 10px; }
+#tune .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+#tune input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--peak); }
+#tune output { font-family: ui-monospace, monospace; }
+#tune .buttons { display: flex; gap: 8px; }
+#tune button { flex: 1; min-height: 40px; border: 0; background: var(--ink); color: var(--bg); font: 600 13px system-ui, sans-serif; cursor: pointer; }
+#tune textarea { width: 100%; font: 12px ui-monospace, monospace; }
+@media (max-width: 899px) {
+  #tune-toggle { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); right: 6px; min-height: 34px; }
+  #tune { top: auto; bottom: calc(108px + env(safe-area-inset-bottom)); right: 0; left: 0; width: auto; max-height: 50svh; }
+  .has-bar #tune { bottom: calc(var(--bar-height, 116px) + 48px); }
+}

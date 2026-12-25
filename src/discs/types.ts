@@ -9,11 +9,12 @@ import type { ClubProject } from '../projects/data';
 export interface DiscShelfOptions {
   projects: readonly ClubProject[];
   /**
-   * The player's disc slot. A picked disc flies here; the crate puts the loaded
-   * disc's eject control inside it. The slot may be off screen or hidden: then
-   * the disc loads without flying.
+   * The player's play button, where a picked disc flies to (the player owns eject).
+   * It may be off screen or hidden: then the disc loads without flying.
    */
   slot: HTMLElement;
+  /** Shown under the sleeves (not with a record's details): the wall's pause button. */
+  crateFooter?: HTMLElement;
   /** A record was loaded (its project id) or ejected (null). Not called by load()/eject() from the page. */
   onChange(projectId: string | null): void;
 }

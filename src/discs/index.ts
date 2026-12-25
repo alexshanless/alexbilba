@@ -74,22 +74,20 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
   next.type = 'button';
   nav.append(prev, count, next);
   details.append(meta, title, body, tools, actions, nav);
-  element.append(crate, details);
+  element.append(crate, ...(options.crateFooter ? [options.crateFooter] : []), details);
   host.append(element);
-
-  // ---- the eject control, in the player ----
-  const tray = el('div', 'disc-tray');
-  const ejectButton = el('button', '', 'Eject');
-  ejectButton.type = 'button';
-  ejectButton.hidden = true;
-  tray.append(ejectButton);
-  options.slot.append(tray);
 
   let loaded: number | null = null;
   let copy: HTMLElement | null = null;
   const listeners = new AbortController();
   const { signal } = listeners;
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Phones: Visit site right under the name, so it shows without scrolling.
+  // The node moves (not just the paint), so the tab order matches what you see.
+  const phone = matchMedia('(max-width: 899px)');
+  const placeActions = () => (phone.matches ? title.after(actions) : tools.after(actions));
+  placeActions();
+  phone.addEventListener('change', placeActions, { signal });
 
   function clearCopy() {
     copy?.getAnimations().forEach((animation) => animation.cancel());
@@ -115,6 +113,7 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
   /** The details in place of the sleeves, or the sleeves back. */
   function view(showDetails: boolean, focus: boolean) {
     crate.hidden = showDetails;
+    if (options.crateFooter) options.crateFooter.hidden = showDetails;
     details.hidden = !showDetails;
     if (!focus) return;
     if (showDetails) title.focus({ preventScroll: true });
@@ -153,8 +152,6 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
     loaded = index;
     buttons[index].setAttribute('aria-pressed', 'true');
     element.dataset.loaded = projects[index].id;
-    ejectButton.setAttribute('aria-label', `Eject ${projects[index].name}`);
-    ejectButton.hidden = false;
     fill(index);
     view(true, !fromPage);
   }
@@ -166,7 +163,6 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
     const was = loaded;
     loaded = null;
     delete element.dataset.loaded;
-    ejectButton.hidden = true;
     view(false, false);
     if (focus) buttons[was].focus({ preventScroll: true });
   }
@@ -190,10 +186,6 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
   };
   prev.addEventListener('click', () => step(-1), { signal });
   next.addEventListener('click', () => step(1), { signal });
-  ejectButton.addEventListener('click', () => {
-    eject(true);
-    options.onChange(null);
-  }, { signal });
 
   return {
     element,
@@ -205,7 +197,6 @@ export const mountDiscShelf: MountDiscShelf = (host, options) => {
     destroy() {
       listeners.abort();
       clearCopy();
-      tray.remove();
       element.remove();
     },
   };

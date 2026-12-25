@@ -1,4 +1,4 @@
-import type { SoundState } from '../bar/types';
+import type { SoundState } from '../player/types';
 import type { StemMix } from '../content/types';
 import { AudioEngine } from './engine';
 import { AudioPulseDriver } from './pulseDriver';

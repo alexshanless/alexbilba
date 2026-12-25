@@ -1,4 +1,4 @@
-import { mountStereoBar } from '../bar';
+import { mountPlayer } from '../player';
 import { site } from '../content/site';
 import type { Party } from '../audio/party';
 import { createPulse } from '../pulse/pulse';
@@ -16,8 +16,8 @@ import type { World } from '../world/types';
 const PAD_SHOCK = [1, 0.7, 0.7, 0.45, 0.85, 0.8, 0.9, 0.55];
 
 // The party with sound: the audio clock drives the visuals once sound runs,
-// and the mix follows the scroll. The stereo bar carries the stops, volume,
-// sound button and skins; the jog wheel and pads join it once sound is on.
+// and the mix follows the scroll. The player carries the sections, volume,
+// the sound button and the loaded record; its Deck holds the jog wheel, pads and skins.
 // Used by /party, after the hallway.
 
 export function mountParty(party: Party, existing?: { world: World; canvas: HTMLCanvasElement }) {
@@ -32,8 +32,10 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   let kit: PadKit | null = null;
   let lab: ReturnType<typeof mountClub> | null = null;
 
-  const bar = mountStereoBar(document.body, {
-    stops: site.sections.map((section) => section.track),
+  let stop = 0;
+  const bar = mountPlayer(document.body, {
+    sections: site.sections.map((section) => section.track),
+    mixes,
     pulse,
     skins: SKIN_IDS.map(getSkin),
     skin,
@@ -48,7 +50,17 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       applySkinCss(root, getSkin(id));
       bar.setSkin(id);
       lab?.world?.setSkin(getSkin(id).world);
+      setAccent();
     },
+    onEject: () => {
+      shelf?.eject();
+      setDisc(null);
+    },
+    // The open Deck keeps off the current section's text and covers as little of the wall as it can.
+    avoid: () => ({
+      text: document.getElementById(site.sections[stop].id)?.querySelector('.copy')?.getBoundingClientRect() ?? null,
+      wall: lab?.world?.screenQuad?.() ?? null,
+    }),
   });
   // ---- project discs and Stack faders: the sound, the LED wall and the display ----
   const projects = CLUB_PROJECTS;
@@ -80,7 +92,13 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       screen: wall?.canvas ?? null,
       tint: disc === null ? null : projects[disc].brand.light,
     });
-    bar.setDisc(disc === null ? null : projects[disc].name);
+    const project = disc === null ? null : projects[disc];
+    bar.setDisc(project && { name: project.name, sleeve: project.brand.sleeve, ink: project.brand.ink });
+    setAccent();
+  }
+  /** The room's color: the skin's accent, or the loaded client's light. */
+  function setAccent() {
+    bar.setAccent(disc === null ? getSkin(skin).css.accent : projects[disc].brand.light);
   }
   function setDisc(id: string | null) {
     const index = id === null ? -1 : projects.findIndex((project) => project.id === id);
@@ -92,7 +110,7 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   }
 
   mountJogWheel(bar.slots.jog, () => deck);
-  mountPadPanel(bar.slots.pads, () => kit);
+  bar.attachPads(mountPadPanel(bar.slots.pads, () => kit));
 
   // The toys need a running engine: build them the first time sound comes on.
   let building = false;
@@ -120,7 +138,6 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     void buildToys();
   });
 
-  let shownEra = -1;
   let lastFrame = 0;
   lab = mountClub({
     existing,
@@ -128,8 +145,9 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     pulse,
     bar: {
       element: bar.element,
-      setStop(stop) {
-        bar.setStop(stop);
+      setStop(next) {
+        stop = next;
+        bar.setStop(next);
         // The mix changes with the stop: record the loop again once it has settled.
         rerecordSoon(900);
       },
@@ -144,12 +162,7 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       const level = Math.max(0, Math.min(1, 1 - (Math.abs(state.road - projectsStop) - 0.15) / 0.45));
       wall?.frame(lab?.world?.screenQuad?.() ?? null, level, dt, state.reduced);
       party.engine?.setRoad(state.road, state.params.soundDepth, mixes);
-      // The bar's mini display follows the wall's era.
-      const era = lab?.world?.era?.() ?? 0;
-      if (era !== shownEra) {
-        shownEra = era;
-        bar.setEra(era);
-      }
+      bar.setRoad(state.road);
       bar.frame();
     },
     onVisibility: (visible) => party.onVisibility(visible),
@@ -160,7 +173,19 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   const under = document.getElementById('scrim') ?? document.getElementById('world');
   if (under && lab.world) wall = mountWallScreen(under, projects);
   const discHost = document.querySelector<HTMLElement>('#projects .disc-host');
-  const shelf = discHost ? mountDiscShelf(discHost, { projects, slot: bar.slots.disc, onChange: setDisc }) : null;
+  // The turning wall can be paused (it moves on its own for more than five seconds).
+  const wallPause = document.createElement('button');
+  wallPause.type = 'button';
+  wallPause.className = 'wall-pause';
+  let wallPaused = false;
+  wallPause.textContent = 'Pause the wall';
+  wallPause.addEventListener('click', () => {
+    const paused = (wallPaused = !wallPaused);
+    wallPause.textContent = paused ? 'Play the wall' : 'Pause the wall';
+    wallPause.classList.toggle('is-paused', paused);
+    wall?.setPaused(paused);
+  });
+  const shelf = discHost ? mountDiscShelf(discHost, { projects, slot: bar.slots.disc, crateFooter: wall ? wallPause : undefined, onChange: setDisc }) : null;
   const faderHost = document.querySelector<HTMLElement>('#stack .fader-host');
   const bank = faderHost ? mountFaderBank(faderHost, {
     groups,

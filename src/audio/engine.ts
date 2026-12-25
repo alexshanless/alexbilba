@@ -212,6 +212,27 @@ export class AudioEngine implements ToyAudioHost {
     return out;
   }
 
+  /**
+   * One loop of a fresh source with this mix, rendered offline (no user gesture needed), raw.
+   * For pictures of the music, such as the player's waveform; low sample rates are fine.
+   */
+  static async renderSection(source: TrackSource, mix: StemMix, rate = 16000): Promise<Float32Array> {
+    const LEAD = 0.08;
+    const seconds = source.barsPerLoop * 4 * (60 / source.bpm);
+    const offline = new OfflineAudioContext(1, Math.ceil((seconds + LEAD) * rate), rate);
+    const engine = new AudioEngine(offline, source, { raw: true });
+    engine.place = 'room';
+    engine.wall.frequency.value = Math.min(OPEN_HZ, rate / 2 - 1);
+    engine.wall.Q.value = 0.5;
+    engine.room.gain.value = ROOM_GAIN;
+    for (const stem of STEMS) engine.buses[stem].gain.value = mix[stem];
+    engine.start();
+    engine.pump(seconds + LEAD);
+    const rendered = await offline.startRendering();
+    const from = Math.round(engine.t0 * rate);
+    return rendered.getChannelData(0).slice(from, from + Math.round(seconds * rate));
+  }
+
   get beatLength() {
     return 60 / this.source.bpm;
   }

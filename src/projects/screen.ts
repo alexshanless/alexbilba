@@ -41,6 +41,8 @@ export interface WallScreen {
   readonly canvas: HTMLCanvasElement;
   /** The loaded record, or null to turn through all of them. */
   setLoaded(index: number | null): void;
+  /** Paused: the sites stop turning and scrolling until a record is loaded or play is pressed. */
+  setPaused(paused: boolean): void;
   /**
    * Once a frame. `quad`: the wall's corners on screen, or null. `level`: how much of the
    * Projects section is showing, 0 to 1. `still`: reduced motion (no scroll, no turning).
@@ -95,6 +97,7 @@ export function mountWallScreen(after: Element, projects: readonly ClubProject[]
   let held = 0;
   let loaded: number | null = null;
   let rotation = 0;
+  let paused = false;
   let wasStill: boolean | null = null;
   let preloaded = -1;
   /** The views' placement inside the part of the wall that is on screen, eased. */
@@ -172,6 +175,9 @@ export function mountWallScreen(after: Element, projects: readonly ClubProject[]
       if (index !== null) go(index, wasStill === true);
       else rotation = Math.max(0, shots[front].project);
     },
+    setPaused(value) {
+      paused = value;
+    },
     frame(quad, level, dt, still) {
       if (wasStill !== still) {
         wasStill = still;
@@ -179,8 +185,10 @@ export function mountWallScreen(after: Element, projects: readonly ClubProject[]
         if (still) go(loaded ?? 0, true);
       }
       const step = Math.max(0, dt);
+      // The pause button holds the turning wall; a loaded record always plays.
+      const halt = still || (paused && loaded === null);
       // Turn through the sites while nothing is loaded and the section shows.
-      if (loaded === null && !still && level > 0.5) {
+      if (loaded === null && !halt && level > 0.5) {
         held += step;
         if (held > HOLD && fade >= 1) {
           rotation = (rotation + 1) % projects.length;
@@ -189,12 +197,12 @@ export function mountWallScreen(after: Element, projects: readonly ClubProject[]
       }
       // Load the next site's pictures a few seconds before it is due.
       const upcoming = (rotation + 1) % projects.length;
-      if (loaded === null && !still && held > HOLD - 3 && preloaded !== upcoming) {
+      if (loaded === null && !halt && held > HOLD - 3 && preloaded !== upcoming) {
         preloaded = upcoming;
         for (const src of [projects[upcoming].shots.desk, projects[upcoming].shots.phone]) new Image().src = src;
       }
       fade = still ? 1 : Math.min(1, fade + step / FADE);
-      for (const shot of shots) if (level > 0) shot.time += still ? 0 : step;
+      for (const shot of shots) if (level > 0) shot.time += halt ? 0 : step;
       shots[front].root.style.zIndex = '2';
       shots[1 - front].root.style.zIndex = '1';
       shots[front].root.style.opacity = String(fade);
