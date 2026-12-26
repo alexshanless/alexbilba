@@ -4,6 +4,7 @@ import { site } from '../content/site';
 import { createPulse } from '../pulse/pulse';
 import type { ScreenRect, World } from '../world/types';
 import stills from './stills.json';
+import { isSlowDevice, markSlowDevice } from '../world/slow';
 
 // The hallway at / and /party (SPEC 3). The page opens on near-black with the
 // name, tagline and links; the 3D hallway loads at once and fades up from
@@ -25,6 +26,7 @@ const readout = $('readout');
 const switchButton = $<HTMLButtonElement>('switch');
 const partyDoor = $<HTMLButtonElement>('dParty');
 const simpleDoor = $<HTMLButtonElement>('dSimple');
+const portfolio = $<HTMLAnchorElement>('portfolio');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const params = new URLSearchParams(location.search);
@@ -67,6 +69,7 @@ async function start3d() {
     world = createClubWorld(worldCanvas, site.sections.map((section) => section.track), loadParams(), { entrance: true });
     world.resize(innerWidth, innerHeight);
     world.setCompact(matchMedia('(max-width: 899px)').matches);
+    world.setTooSlow?.(hallTooSlow);
     await world.entrance!.ready;
     if (leaving) return;
     // One frame drawn before the fade starts, so it fades up on the picture, not on an empty canvas.
@@ -85,6 +88,25 @@ async function start3d() {
     world = null;
     useStills();
   }
+}
+
+/**
+ * The 3D hallway runs under 15 frames a second even at its lowest quality: the stills of the same
+ * hallway take over, switch and doors as they were. The club then starts on its 2D wall. Once the
+ * walk through the party door has begun, the club's own check decides instead.
+ */
+function hallTooSlow(): boolean {
+  if (leaving || mode !== 'three' || !world) return false;
+  markSlowDevice();
+  console.warn('The 3D hallway is too slow on this device: switching to the stills.');
+  world.dispose();
+  worldCanvas?.remove();
+  worldCanvas = null;
+  world = null;
+  hall.classList.remove('three');
+  mode = 'loading';
+  useStills();
+  return true;
 }
 
 /** The hallway is on screen: the hint, /clean fetched ahead, and a flip that came early. */
@@ -113,12 +135,25 @@ function idle() {
 
 /** Under the switch, centred on it, as wide as the wall between the doors allows (wider on phones, over the dark doors). */
 function placeHint() {
-  if (!hint.classList.contains('by-switch')) return;
   const s = switchButton.getBoundingClientRect();
+  if (!hint.classList.contains('by-switch')) {
+    // After the flip the hint goes to the bottom: the button takes its place under the switch.
+    if (mode !== 'loading') placePortfolio(s.left + s.width / 2, s.bottom + 14);
+    return;
+  }
   const gap = partyDoor.getBoundingClientRect().left - simpleDoor.getBoundingClientRect().right;
   const width = Math.min(innerWidth - 32, Math.max(240, gap - 24));
   const left = clamp(s.left + s.width / 2, 16 + width / 2, innerWidth - 16 - width / 2);
   Object.assign(hint.style, { left: `${left}px`, top: `${s.bottom + 12}px`, maxWidth: `${width}px` });
+  placePortfolio(left, hint.getBoundingClientRect().bottom + 12);
+}
+
+/** The "View portfolio" button, centred at x, its top at y, kept on screen above the bottom hint. */
+function placePortfolio(x: number, y: number) {
+  const w = portfolio.offsetWidth;
+  const left = clamp(x, 16 + w / 2, innerWidth - 16 - w / 2);
+  const top = Math.min(y, innerHeight - portfolio.offsetHeight - 72);
+  Object.assign(portfolio.style, { left: `${left}px`, top: `${top}px` });
 }
 
 function place(button: HTMLElement, r: ScreenRect, min = 0) {
@@ -162,6 +197,12 @@ function useStills() {
     hall.classList.add('stills');
     placeAll();
     stillDark!.classList.add('up');
+    // Here from a 3D hallway that was too slow, after the switch: the lit still, hint as it is.
+    if (lit) {
+      hall.classList.add('ready');
+      stillLit!.classList.add('up');
+      return;
+    }
     ready();
   }, { once: true });
 }
@@ -437,6 +478,8 @@ document.addEventListener('visibilitychange', () => {
 let stopped = false;
 let readoutAt = 0;
 let lastDrawn = 0;
+/** The next frame follows a rest: its gap was not drawing time. */
+let resumed = true;
 let shown = false;
 let scheduled = false;
 /** Draw at least until then (ms): the fade-in, a resize, a flip. */
@@ -467,12 +510,18 @@ function frame(now: number) {
   const live = lit || flipping || leaving !== null;
   const fast = leaving !== null || (flipping && !lit) || now < fastUntil;
   const fps = fast && focused ? 60 : 30;
-  if (!live && now >= drawUntil) return;
+  if (!live && now >= drawUntil) {
+    resumed = true;
+    return;
+  }
   if (lastDrawn && now - lastDrawn < 1000 / fps - 2) {
     schedule();
     return;
   }
-  const dt = lastDrawn && now - lastDrawn < 250 ? Math.min(0.1, (now - lastDrawn) / 1000) : 1 / fps;
+  // Real time since the last drawn frame (a slow device must see its slow frames, and the walk-in must
+  // finish on time); one frame's worth only for the first frame after a rest, whose gap was not drawing.
+  const dt = resumed || !lastDrawn ? 1 / fps : Math.min(1, (now - lastDrawn) / 1000);
+  resumed = false;
   lastDrawn = now;
   party.driver.frozenBeat = calm.matches ? 17.4 : null;
   party.driver.update(pulse, now / 1000);
@@ -507,7 +556,7 @@ addEventListener('blur', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
-    lastDrawn = 0;
+    resumed = true;
     wakeHall(300);
   }
 });
@@ -525,7 +574,7 @@ addEventListener('resize', () => {
 
 // ---- start: the words are on screen already; the hallway loads now ----
 const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-if (saveData || params.has('nowebgl') || typeof WebGLRenderingContext === 'undefined') useStills();
+if (saveData || params.has('nowebgl') || isSlowDevice() || typeof WebGLRenderingContext === 'undefined') useStills();
 else requestAnimationFrame(() => setTimeout(() => void start3d(), 0));
 
 // Hooks for automated checks: in dev, or with ?debug.

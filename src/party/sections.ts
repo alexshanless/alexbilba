@@ -14,6 +14,7 @@ function body(section: Section, content: SiteContent): Node[] {
     case 'intro':
       return [
         el('p', { className: 'lede' }, section.lede),
+        el('p', { className: 'why' }, section.why),
         el('div', { className: 'actions' }, ...section.jumps.map((jump, i) => {
           const button = el('button', { type: 'button', className: i ? 'btn alt' : 'btn' }, jump.label);
           button.dataset.to = jump.to;

@@ -142,9 +142,7 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     void buildToys();
   });
 
-  let lastFrame = 0;
-  let lastStack = 0;
-  let stackFrame: ((state: { road: number; reduced: boolean }) => void) | null = null;
+  let stackFrame: ((state: { road: number; reduced: boolean; dt: number }) => void) | null = null;
   lab = mountClub({
     existing,
     driver: party.driver,
@@ -164,9 +162,7 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     onFrame: (state) => {
       road = state.road;
       stackFrame?.(state);
-      const now = performance.now();
-      const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
-      lastFrame = now;
+      const dt = state.dt;
       // The site on the wall: fully there at Projects, gone half a stop away.
       const level = Math.max(0, Math.min(1, 1 - (Math.abs(state.road - projectsStop) - 0.15) / 0.45));
       // Paused, the sites on the wall slow to a stop with the rest of the room.
@@ -176,6 +172,11 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       bar.frame();
     },
     onVisibility: (visible) => party.onVisibility(visible),
+    // The 2D wall took over (the 3D was too slow): give it the skin, the record and the faders.
+    onWorld: (world) => {
+      world.setSkin(getSkin(skin).world);
+      applyShow();
+    },
     hudExtra: () => party.status(),
   });
   lab.world?.setSkin(getSkin(skin).world);
@@ -224,10 +225,7 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
   }) : null;
   stackFrame = (state) => {
     if (!glow) return;
-    const now = performance.now();
-    const dt = lastStack ? Math.min(0.1, (now - lastStack) / 1000) : 0;
-    lastStack = now;
-    lab?.world?.setStack?.(glow.frame(pulse, dt, { here: Math.abs(state.road - stackStop) < 0.35, reduced: state.reduced }));
+    lab?.world?.setStack?.(glow.frame(pulse, state.dt, { here: Math.abs(state.road - stackStop) < 0.35, reduced: state.reduced }));
   };
   applyShow();
   if (party.engine) {

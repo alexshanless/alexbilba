@@ -137,8 +137,12 @@ const GLOBE_VERTEX = /* glsl */ `
   varying float vFace;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
-    vec3 n = normalize(mat3(modelMatrix) * normal);
-    vFace = max(dot(n, normalize(cameraPosition - world.xyz)), 0.0);
+    // Guarded: at the globe's outline the facing term reaches 0, and pow(0, x) or a zero-length normal
+    // came out as NaN on some GPUs, which drew single black pixels round the rim.
+    vec3 n = mat3(modelMatrix) * normal;
+    n *= inversesqrt(max(dot(n, n), 1e-8));
+    vec3 v = cameraPosition - world.xyz;
+    vFace = clamp(dot(n, v * inversesqrt(max(dot(v, v), 1e-8))), 1e-3, 1.0);
     gl_Position = projectionMatrix * viewMatrix * world;
   }`;
 
@@ -147,7 +151,7 @@ const GLOBE_FRAGMENT = /* glsl */ `
   varying float vFace;
   void main() {
     vec3 rim = uColor * vec3(0.9, 0.62, 0.36);
-    gl_FragColor = vec4(mix(rim * 1.1, uColor * 2.3, pow(vFace, 1.2)), 1.0);
+    gl_FragColor = vec4(mix(rim * 1.1, uColor * 2.3, pow(clamp(vFace, 1e-3, 1.0), 1.2)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;

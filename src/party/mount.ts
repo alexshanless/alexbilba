@@ -4,6 +4,7 @@ import { createBandNormalizer, createPulse, type Pulse, type PulseDriver } from 
 import { FakeClock } from '../pulse/fakeClock';
 import { createClubWorld } from '../world/clubWorld';
 import { createLedWorld } from '../world/ledFallback';
+import { isSlowDevice, markSlowDevice } from '../world/slow';
 import type { World, WorldFactory } from '../world/types';
 import { ScrollMotion } from './motion';
 import { buildLayout, handoff, roadToScroll, scrollToRoad, sectionView, type RoadLayout } from './road';
@@ -28,7 +29,9 @@ export interface MountOptions {
   /** Writes the shared beat state each frame. Defaults to a fake 118 BPM clock. */
   driver?: PulseDriver & { frozenBeat?: number | null };
   /** Extra per-frame work, such as tying the sound to the road. */
-  onFrame?: (state: { road: number; reduced: boolean; params: LabParams }) => void;
+  onFrame?: (state: { road: number; reduced: boolean; params: LabParams; dt: number }) => void;
+  /** The world was replaced (the 2D wall took over from a 3D room too slow for this device). */
+  onWorld?: (world: World) => void;
   /** The 3D world to show. Defaults to the club. */
   world?: WorldFactory;
   /** An extra line for the readout, such as the audio state. */
@@ -83,7 +86,8 @@ export function mountClub(options: MountOptions) {
 
   let drive: World | null = null;
   // ?nowebgl tries the fallback on a machine that has WebGL.
-  const forceFlat = new URLSearchParams(location.search).has('nowebgl');
+  // A device already found too slow for the 3D this visit starts on the flat wall.
+  const forceFlat = new URLSearchParams(location.search).has('nowebgl') || (isSlowDevice() && !options.existing);
   if (options.existing) {
     canvas.replaceWith(options.existing.canvas);
     canvas = options.existing.canvas;
@@ -107,6 +111,41 @@ export function mountClub(options: MountOptions) {
       console.error(fallbackError);
       document.documentElement.classList.add('no-canvas');
     }
+  }
+  drive?.setTooSlow?.(() => fallBackToFlat());
+
+  /**
+   * The 3D room runs under 15 frames a second even at its lowest quality: the LED wall's 2D
+   * scenes take over in place. The section, the scroll and the music carry on as they were.
+   */
+  function fallBackToFlat() {
+    if (!drive || document.documentElement.classList.contains('no-webgl')) return;
+    markSlowDevice();
+    console.warn('The 3D room is too slow on this device: switching to the 2D wall.');
+    const old = drive;
+    const flat = document.createElement('canvas');
+    flat.id = 'world';
+    flat.setAttribute('aria-hidden', 'true');
+    canvas.replaceWith(flat);
+    canvas = flat;
+    old.dispose();
+    document.documentElement.classList.add('no-webgl');
+    try {
+      drive = createLedWorld(canvas, labels, params);
+    } catch (error) {
+      console.error(error);
+      drive = null;
+      document.documentElement.classList.add('no-canvas');
+    }
+    canvasW = 0;
+    canvasH = 0;
+    syncCanvas();
+    applyParams();
+    applyMotion();
+    drive?.setTarget(reduced.matches ? Math.round(road) : road, true);
+    if (drive) options.onWorld?.(drive);
+    resumed = true;
+    wake();
   }
 
   document.documentElement.classList.add('has-bar');
@@ -242,15 +281,11 @@ export function mountClub(options: MountOptions) {
   const SWAP_IN = 0.2;
   /** The incoming text waits until the outgoing one is at most this visible: never two readable at once. */
   const OVERLAP = 0.3;
-  let swapAt = performance.now();
   let washHeight = 0;
   /** Soft bottom edge of the phone wash, px. */
   const WASH_EDGE = 56;
-  function applyStage(y: number, road: number) {
+  function applyStage(y: number, road: number, dt: number) {
     const phone = narrow.matches;
-    const now = performance.now();
-    const dt = Math.min(0.1, (now - swapAt) / 1000);
-    swapAt = now;
     // On a stop jump, the stops passed on the way never take the text: it goes from the stop
     // left to the stop chosen, at the jump's halfway point.
     const next = motion.jumpTarget !== null && motion.jumpFrom !== null
@@ -324,6 +359,10 @@ export function mountClub(options: MountOptions) {
   /** After the room has come to rest, a few more frames for the LED wall's held picture. */
   const REST_TAIL_MS = 600;
   let lastDrawn = 0;
+  /** The next frame follows a rest: its gap was not drawing time. */
+  let resumed = true;
+  /** Longest step one frame may take, s: only a debugger stop or a frozen tab comes near it. */
+  const MAX_STEP = 1;
   let hudAt = 0;
   let running = !document.hidden;
   let manual = false;
@@ -373,8 +412,8 @@ export function mountClub(options: MountOptions) {
       drive.setTarget(reduced.matches ? Math.round(road) : road);
       drive.render(pulse, dt);
     }
-    applyStage(y, road);
-    options.onFrame?.({ road, reduced: reduced.matches, params });
+    applyStage(y, road, dt);
+    options.onFrame?.({ road, reduced: reduced.matches, params, dt });
   }
 
   /** Something still moving on its own: the camera, a text swap, a scroll settling, the room easing to rest. */
@@ -405,8 +444,11 @@ export function mountClub(options: MountOptions) {
       schedule();
       return;
     }
-    // After a pause in drawing, step from one frame ago, not from the last drawn frame.
-    const dt = Math.min(0.1, (lastDrawn && now - lastDrawn < 250 ? now - lastDrawn : 1000 / fps) / 1000);
+    // Real time since the last drawn frame, however long (slow devices must see their slow frames, and
+    // the walk-in must finish on time). Only the first frame after a rest (or a hidden tab, or the start)
+    // steps one frame's worth, since the gap there was not drawing time. MAX_STEP only guards a debugger stop.
+    const dt = resumed || !lastDrawn ? 1 / fps : Math.min(MAX_STEP, (now - lastDrawn) / 1000);
+    resumed = false;
     lastDrawn = now;
     drive?.setFrameBudget?.(fps);
     tick(now, dt);
@@ -421,6 +463,7 @@ export function mountClub(options: MountOptions) {
         : 'WebGL unavailable';
     }
     if (busy(now)) schedule();
+    else resumed = true;
   }
 
   // Nothing is drawn while the tab is hidden.
@@ -428,7 +471,7 @@ export function mountClub(options: MountOptions) {
     running = !document.hidden;
     options.onVisibility?.(running);
     if (running) {
-      lastDrawn = 0;
+      resumed = true;
       wake();
     }
   });
@@ -484,7 +527,7 @@ export function mountClub(options: MountOptions) {
     }
     manual = false;
     drive.setAdaptive(true);
-    lastDrawn = 0;
+    resumed = true;
     wake();
     return frames;
   }
@@ -518,10 +561,17 @@ export function mountClub(options: MountOptions) {
       drive?.setTarget(stop, true);
     },
     sampleLuminance,
-    world: drive,
+    get world() {
+      return drive;
+    },
     pulse,
   };
   // Hooks for automated checks: in dev, or with ?debug.
-  if (import.meta.env.DEV || debug) Object.assign(window, { __lab: { ...((window as unknown as { __lab?: object }).__lab ?? {}), ...lab } });
+  if (import.meta.env.DEV || debug) {
+    const hooks = Object.assign((window as unknown as { __lab?: object }).__lab ?? {}, { ...lab, fallBackToFlat });
+    // The world can change (2D fallback): read it live.
+    Object.defineProperty(hooks, 'world', { get: () => drive, configurable: true });
+    Object.assign(window, { __lab: hooks });
+  }
   return lab;
 }

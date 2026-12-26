@@ -515,6 +515,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     gl: () => renderer.getContext(),
     setAdaptive: (on) => adaptive.setEnabled(on),
     setFrameBudget: (fps) => adaptive.setBudget(fps),
+    setTooSlow: (handler) => adaptive.onTooSlow(handler),
     /** Lab only: the scene graph, for checks that hide parts one at a time. */
     debug: {
       scene,

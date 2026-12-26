@@ -142,6 +142,11 @@ export interface World {
   setAdaptive(on: boolean): void;
   /** The frame rate the page draws at (60, or 30 to save power), so a deliberate 30 is not taken for slow frames. */
   setFrameBudget?(fps: number): void;
+  /**
+   * Called once if the lowest quality still runs under 15 frames a second for 3 seconds. A handler
+   * that returns false cannot act yet (the walk into the club): the check starts over.
+   */
+  setTooSlow?(handler: () => boolean | void): void;
 }
 
 export type WorldFactory = (canvas: HTMLCanvasElement, stopLabels: string[], params: WorldParams, options?: { entrance?: boolean }) => World;

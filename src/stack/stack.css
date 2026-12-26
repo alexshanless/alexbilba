@@ -1,12 +1,13 @@
 /* The Stack groups (src/stack/glow.ts sets --glow, --fade, --quiet and --focus every frame).
-   At rest: white skills, the heading's line in the group's color (--g). In focus the skills take a
-   light tint of the color with a soft halo; near 0 they turn grey; while another group is in
-   focus they dim a little. Every state keeps the skills above 4.5:1. */
-.stack-group { --glow: 0; --fade: 0; --quiet: 0; --focus: 0; --g-ink: color-mix(in srgb, var(--g) 75%, #fff); }
+   At rest: white skills, the heading's line in the group's color (--g). In focus the skills turn the
+   group's color itself, at any fader level, with a soft halo that follows the level and the music;
+   near 0 they turn grey; while another group is in focus they dim a little. Every state keeps the
+   skills above 4.5:1. */
+.stack-group { --glow: 0; --fade: 0; --quiet: 0; --focus: 0; --g-ink: var(--g); }
 .stack-group h3 { border-top-color: color-mix(in srgb, #8a8d98 calc(var(--quiet) * 100%), var(--g)); }
 .stack-group .tools {
-  /* White, toward the tint as it glows, toward grey as it goes quiet or dims. */
-  color: color-mix(in srgb, #a9acb7 calc(var(--fade) * 100%), color-mix(in srgb, var(--g-ink) calc(var(--glow) * 100%), #fff));
+  /* White, toward the group's color in focus, toward grey as it goes quiet or dims. */
+  color: color-mix(in srgb, #a9acb7 calc(var(--fade) * 100%), color-mix(in srgb, var(--g-ink) calc(var(--focus) * 100%), #fff));
   text-shadow: 0 0 calc(var(--glow) * 18px) color-mix(in srgb, var(--g) calc(var(--glow) * 55%), transparent);
 }
 .stack-group .tools li { display: inline; }

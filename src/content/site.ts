@@ -27,6 +27,7 @@ export const site: SiteContent = {
       track: 'Intro',
       title: 'From business problems to working software',
       lede: 'I connect business requirements, design and technology to ship digital products. Seven-plus years, 40+ project engagements, based in Tacoma, WA.',
+      why: 'I love music, so I built my portfolio as a club night. The work is real.',
       jumps: [
         { label: 'See my work', to: 'buildcore' },
         { label: 'Get in touch', to: 'contact' },
