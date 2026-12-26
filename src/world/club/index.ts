@@ -7,7 +7,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Pulse } from '../../pulse/pulse';
 import type { Skin } from '../skin';
-import type { ShowState } from '../types';
+import type { ShowState, StackLights } from '../types';
 import { isPhoneDevice, loadClubAssets } from './assets';
 import baked from './baked.json';
 import { buildCrowd } from './crowd';
@@ -45,6 +45,17 @@ const CONTACT_ENERGY = 1.6;
 const SPILL = 220;
 const SPILL_LIFE = 3.2;
 const BEAM_LENGTH = 26;
+/** How far a stage-truss beam swings either side, at floor level. */
+const BEAM_SWEEP = 9;
+/** The line arrays (bake_club.py): hung at z -35, inner edge 15.4 from centre; kept clear by 0.6. */
+const ARRAY_Z = -35;
+const ARRAY_CLEAR = 14.8;
+/** The widest floor x a stage beam may aim at, from its pivot, without crossing a line array. */
+function beamReach(at: Vector3): number {
+  // Worst case is the deepest aim (z -17): the beam crosses the arrays' plane furthest out.
+  const f = (ARRAY_Z - at.z) / (-17 - at.z);
+  return Math.abs(at.x) + (ARRAY_CLEAR - Math.abs(at.x)) / f;
+}
 /** The warm accent: a spot raking in from the right of the Intro view (bake_club.py's "amber"). */
 const WARM_FROM = new Vector3(15, 11.5, -27);
 const WARM_TO = new Vector3(-2.5, 0.4, -10);
@@ -283,9 +294,19 @@ export function createClub(initialSkin: Skin) {
   applySkin();
   /** Where the camera is between sections, for the light mood. */
   let moodAt = 0;
+  /** The Stack groups' live state from the page: each group has a pair of stage heads at the Stack section. */
+  let stack: StackLights | null = null;
+  const stackTints = [0, 1, 2, 3].map(() => new Color());
+  const groupTint = new Color();
   const mood = { rig: 1, warm: 1, warmBeams: 0, beams: 1 };
   const moodRig = new Color();
   const moodTint = new Color();
+  /** The loaded record's brand light, and how far the rig has moved to it (eased, 0 to 1). */
+  const brand = new Color();
+  let brandWant = 0;
+  let brandMix = 0;
+  /** 1 while the Projects picture is on the wall: the stage beams stay low so they keep off it. */
+  let screenOn = 0;
   function applyMood() {
     const i = Math.min(MOODS.length - 2, Math.floor(moodAt));
     const f = Math.min(1, Math.max(0, moodAt - i));
@@ -478,7 +499,23 @@ export function createClub(initialSkin: Skin) {
   // Smoothed overall level for the beams and haze: slow, so they breathe, never blink.
   let glow = 0.4;
 
-  function readLed(dt: number) {
+  /** The wall's average color, read back at most READ_EVERY seconds apart (a read stalls the GPU). */
+  const ledTarget = new Color();
+  let ledTargetSet = false;
+  let sinceRead = Infinity;
+  const READ_EVERY = 0.1;
+  function readLed(dt: number, drew: boolean) {
+    sinceRead += Math.max(0, dt);
+    if (drew && (sinceRead >= READ_EVERY || dt <= 0)) {
+      sinceRead = 0;
+      sampleLed();
+    }
+    if (!ledTargetSet) return;
+    // Eased every frame: the room follows the wall's picture without flicker.
+    const k = dt <= 0 ? 1 : 1 - Math.exp(-dt / 0.35);
+    ledAverage.lerp(ledTarget, k);
+  }
+  function sampleLed() {
     if (!probeContext) return;
     probeContext.drawImage(led.canvas, 0, 0, probe.width, probe.height);
     const d = probeContext.getImageData(0, 0, probe.width, probe.height).data;
@@ -491,22 +528,26 @@ export function createClub(initialSkin: Skin) {
       b += d[i + 2];
     }
     const n = (d.length / 4) * 255;
-    const target = new Color().setRGB(r / n, g / n, b / n, SRGBColorSpace);
-    // Eased: the room follows the wall's picture without flicker.
-    const k = dt <= 0 ? 1 : 1 - Math.exp(-dt / 0.35);
-    ledAverage.lerp(target, k);
+    ledTarget.setRGB(r / n, g / n, b / n, SRGBColorSpace);
+    ledTargetSet = true;
   }
 
   function update(pulse: Pulse, dt: number) {
     const still = dt <= 0;
-    clock += Math.max(0, dt);
+    // Paused: everything that moves on its own clock slows to a stop with the music
+    // (pulse.rest), and the lights come down a little. The LED wall, fully at rest,
+    // holds its picture but still changes era with the sections while paused.
+    const calm = 1 - pulse.rest;
+    const moving = Math.max(0, dt) * calm;
+    clock += moving;
     led.setSection(section);
-    led.update(pulse, dt, still);
-    ledTexture.needsUpdate = true;
-    readLed(dt);
+    // Uploaded only when the picture changed: a held (paused) picture costs nothing.
+    const drew = led.update(pulse, still ? dt : moving, still, pulse.rest);
+    if (drew) ledTexture.needsUpdate = true;
+    readLed(dt, drew);
     const wantEnergy = led.era === 'flow' ? CONTACT_ENERGY : 1;
     energy = still ? wantEnergy : energy + (wantEnergy - energy) * (1 - Math.exp(-dt / 1.5));
-    updateSpill(Math.max(0, dt), still);
+    updateSpill(moving, still);
     const target = 0.3 + 0.7 * pulse.level;
     glow = still ? target : glow + (target - glow) * (1 - Math.exp(-dt / 1.2));
     const beat = pulse.beat;
@@ -514,11 +555,20 @@ export function createClub(initialSkin: Skin) {
     // Fade the room in once it has loaded.
     if (loaded) lights.ready.value = still ? 1 : Math.min(1, lights.ready.value + dt / 0.9);
     // Live light: the wall by its picture, the rig breathing with the music.
-    lights.led.value.copy(ledAverage).multiplyScalar(3.2 * (1 + 0.6 * led.spill));
+    // A site on the wall is mostly white: it lights the room less than the eras do, so the
+    // room keeps its dark and the record's color reads.
+    const near = screenOn * Math.max(0, 1 - Math.abs(moodAt - 2) / 0.7);
+    lights.led.value.copy(ledAverage);
+    // With a record loaded, the wall's light leans to its brand color too.
+    if (brandMix > 0.001) lights.led.value.lerp(brand, 0.6 * brandMix * near);
+    lights.led.value.multiplyScalar(3.2 * (1 + 0.6 * led.spill) * (1 - 0.72 * near));
     applyMood();
-    lights.rig.value.copy(rig).multiplyScalar((0.8 + 0.35 * glow) * mood.rig);
+    // A record's color: over about a second, never a jump.
+    brandMix = still ? brandWant : brandMix + (brandWant - brandMix) * (1 - Math.exp(-Math.max(0, dt) / 0.45));
+    if (brandMix > 0.001) rig.lerp(brand, 0.85 * brandMix);
+    lights.rig.value.copy(rig).multiplyScalar((0.8 + 0.35 * glow) * mood.rig * (1 - 0.18 * pulse.rest));
     lights.warm.value.copy(warm).multiplyScalar(1.1 * mood.warm);
-    ledLevel.value = 1.4;
+    ledLevel.value = 1.4 * (1 - 0.12 * pulse.rest);
 
     // Cones: the woofers push out on the kick.
     const thump = shockAge < 0.3 ? shockStrength * Math.exp(-shockAge * 12) : 0;
@@ -538,10 +588,21 @@ export function createClub(initialSkin: Skin) {
     } : undefined, energy);
 
     // Beams: a slow sweep over four bars, steady brightness. No strobes.
+    // At Projects the site on the wall stays clear: the stage beams, which cross it, dim.
+    const keepOff = screenOn * Math.max(0, 1 - Math.abs(moodAt - 2) / 0.7);
+    const stackOn = Math.max(0, 1 - Math.abs(moodAt - 3) / 0.7);
     beamSources.forEach((b, i) => {
       const sweep = Math.sin((beat / 16) * Math.PI * 2 + i * 0.9) * (i % 2 ? -1 : 1);
       const at = b.pivot;
-      if (b.row === 0) aim.set(at.x * 1.3 + 9 * sweep, 0, -12 - 5 * Math.sin((beat / 32) * Math.PI * 2 + i));
+      if (b.row === 0) {
+        // The outer heads would swing through the hanging line arrays (and draw a hard disc where
+        // the cone meets the cabinet): their sweep narrows so it never leaves the gap. The fan
+        // keeps its shape; the inner heads are unchanged.
+        const reach = beamReach(at);
+        const amp = Math.min(BEAM_SWEEP, (reach - Math.abs(at.x)) / 2);
+        const centre = Math.sign(at.x) * Math.min(Math.abs(at.x) * 1.3, reach - amp);
+        aim.set(centre + amp * sweep, 0, -12 - 5 * Math.sin((beat / 32) * Math.PI * 2 + i));
+      }
       else aim.set(at.x + 4 * sweep, 0, at.z + 6);
       aim.sub(at).normalize();
       q.setFromUnitVectors(down, aim);
@@ -554,7 +615,14 @@ export function createClub(initialSkin: Skin) {
       m.compose(lensAt, q, s);
       beams.setMatrixAt(i, m);
       const warmBeam = (i % 4) / 4 < mood.warmBeams - 0.01;
-      const tint = beamTints[i].copy(warmBeam ? warm : i % 3 === 1 ? white.value : rig).multiplyScalar(b.row === 0 ? 1 : 0.6);
+      const tint = beamTints[i].copy(warmBeam ? warm : i % 3 === 1 ? white.value : rig).multiplyScalar(b.row === 0 ? 1 - 0.75 * keepOff : 0.6);
+      // At Stack, the stage truss's eight heads are four pairs, one per group, left to right as on the
+      // wall: each pair in its group's color, as lit as the group (out at 0, up while its fader is held).
+      if (stack && b.row === 0 && stackOn > 0) {
+        const g = Math.max(0, Math.min(3, Math.floor((at.x + 16) / 8)));
+        groupTint.copy(stackTints[g]).multiplyScalar(3 * stack.light[g]);
+        tint.lerp(groupTint, stackOn);
+      }
       beams.setColorAt(i, tint);
       heads.setColorAt(i, moodTint.copy(tint).multiplyScalar(0.4 + 0.6 * lights.ready.value));
     });
@@ -569,7 +637,7 @@ export function createClub(initialSkin: Skin) {
     beams.setColorAt(last, beamTints[last].copy(warm).multiplyScalar(0.9 * Math.min(1.5, mood.warm)));
     beams.instanceMatrix.needsUpdate = true;
     beams.instanceColor!.needsUpdate = true;
-    beamMaterial.uniforms.uStrength.value = (0.3 + 0.1 * glow) * mood.beams * (1 + 0.5 * (energy - 1)) * (1 + 0.5 * led.spill) * lights.ready.value;
+    beamMaterial.uniforms.uStrength.value = (0.3 + 0.1 * glow) * mood.beams * (1 + 0.5 * (energy - 1)) * (1 + 0.5 * led.spill) * lights.ready.value * (1 - 0.25 * pulse.rest);
     beamMaterial.uniforms.uTime.value = clock;
 
     hazeSpots.forEach((h, i) => {
@@ -577,7 +645,7 @@ export function createClub(initialSkin: Skin) {
       haze.setColorAt(i, hazeTint.copy(source).multiplyScalar(h.k));
     });
     haze.instanceColor!.needsUpdate = true;
-    hazeMaterial.uniforms.uStrength.value = (0.8 + 0.3 * glow + 0.7 * led.spill) * lights.ready.value;
+    hazeMaterial.uniforms.uStrength.value = (0.8 + 0.3 * glow + 0.7 * led.spill) * lights.ready.value * (1 - 0.15 * pulse.rest);
     hazeMaterial.uniforms.uTime.value = clock;
   }
 
@@ -639,8 +707,16 @@ export function createClub(initialSkin: Skin) {
     },
     /** Two opposite corners of the LED wall, group space. */
     ledCorners: [v3(LED_X - LED_W / 2, LED_Y - LED_H / 2, LED_Z), v3(LED_X + LED_W / 2, LED_Y + LED_H / 2, LED_Z)],
+    setStack(next: StackLights) {
+      if (next.colors !== stack?.colors) next.colors.forEach((c, i) => stackTints[i]?.set(c));
+      stack = next;
+      led.setStack(next);
+    },
     setShow(show: ShowState) {
       led.setShow(show);
+      if (show.tint) brand.copy(linear(show.tint));
+      brandWant = show.tint ? 1 : 0;
+      screenOn = show.screen ? 1 : 0;
     },
     /** The LED wall's picture. */
     led,

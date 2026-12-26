@@ -8,7 +8,7 @@ export const BUILDCORE_OUTCOME =
   'The internal portal took over construction workflows from Monday.com and brought reporting and catalog management into the same system.';
 
 export const STUDIO_CREDIT =
-  'Founder of Websense Studio — an independent digital studio helping small businesses build and maintain their online presence.';
+  'Founder of Websense Studio, an independent digital studio helping small businesses build and maintain their online presence.';
 
 export const MIGRATION_METRICS = {
   backendTests: '~8,150',

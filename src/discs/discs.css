@@ -1,94 +1,169 @@
-.disc-shelf {
+/* The Projects section's records (src/discs): printed sleeves in each client's colors,
+   the disc peeking out, name and year below. Picking one shows its details instead.
+   Text is white or the peak color; the sleeves carry the brand colors. */
+
+.crate {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr));
-  gap: 8px;
-  max-width: 32rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 28px;
+  padding: 0 0 4px;
 }
+.crate[hidden], .record-details[hidden] { display: none; }
 
-.disc-shelf button {
+.record-pick {
   display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 5px;
-  border: 1px solid var(--skin-line, #7f9bff);
-  border-bottom-width: 4px;
-  border-radius: 4px;
-  background: var(--skin-surface, #07106e);
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
-}
-
-.disc-face {
-  position: relative;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  aspect-ratio: 1;
-  border: 2px solid var(--skin-line, #7f9bff);
-  border-radius: 50%;
-  background: radial-gradient(circle,
-    var(--skin-bg, #1222d6) 9%, var(--skin-line, #7f9bff) 10% 11%,
-    var(--skin-surface, #07106e) 12% 50%, var(--skin-line, #7f9bff) 51% 52%,
-    var(--skin-bg, #1222d6) 53% 64%, var(--skin-line, #7f9bff) 65% 66%, var(--skin-bg, #1222d6) 67%);
-}
-
-.disc-face > span {
-  position: absolute;
-  top: 62%;
-  max-width: 92%;
-  padding: 1px 3px;
-  border-radius: 2px;
-  background: var(--skin-surface, #07106e);
-  color: var(--skin-peak, #d6f4ff);
-  font: 600 clamp(10px, 1.2vw, 14px)/1.1 system-ui, sans-serif;
-  text-align: center;
-}
-
-.disc-shelf [aria-pressed='true'] { border-style: dashed; cursor: pointer; }
-.disc-shelf [aria-pressed='true'] .disc-face { visibility: hidden; }
-
-.disc-copy { position: fixed; z-index: 100; pointer-events: none; }
-
-.disc-tray {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(var(--skin-line, #7f9bff), var(--skin-line, #7f9bff)) center / 32px 3px no-repeat;
-}
-
-.disc-tray button:not([hidden]) {
-  display: grid;
-  place-content: center;
-  justify-items: center;
   gap: 2px;
-  box-sizing: border-box;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  width: 100%;
+  min-height: 44px;
   padding: 0;
-  border: 1px solid var(--skin-line, #7f9bff);
-  border-radius: 4px;
-  background: var(--skin-surface, #07106e);
-  color: var(--skin-text, #fff);
-  font: 600 11px/1 system-ui, sans-serif;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
   cursor: pointer;
 }
+.record-pick:focus-visible { outline: 3px solid var(--ink); outline-offset: 6px; }
 
-.disc-tray button[hidden] { display: none; }
-.disc-tray button::before {
-  content: '';
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--skin-line, #7f9bff);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--skin-surface, #07106e) 18%, var(--skin-accent, #ff5a3c) 20% 54%, var(--skin-line, #7f9bff) 56%);
+/* The sleeve is 80% of the column: the disc peeks out into the rest. */
+.record-art {
+  position: relative;
+  display: block;
+  width: 80%;
+  aspect-ratio: 1;
+  margin-bottom: 10px;
 }
 
-.disc-shelf button:focus-visible, .disc-tray button:focus-visible {
-  outline: 3px solid var(--skin-focus, #d6f4ff);
-  outline-offset: -4px;
+/* Printed card: the brand color, paper grain, a soft light from the top left and the
+   faint ring the disc has worn into it. */
+.record-sleeve {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 41%, rgb(0 0 0 / .07) 42.5%, transparent 44.5%),
+    linear-gradient(140deg, rgb(255 255 255 / .26) 0, rgb(255 255 255 / .05) 34%, transparent 55%, rgb(0 0 0 / .3) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--sleeve);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .3),
+    inset 0 -1px 0 rgb(0 0 0 / .35),
+    0 2px 3px rgb(0 0 0 / .5),
+    0 14px 24px -10px rgb(0 0 0 / .8);
+}
+/* The room's light falls on the sleeves from above. */
+.record-sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--peak) 16%, transparent), transparent 45%);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+.record-sleeve img {
+  position: relative;
+  max-width: 64%;
+  max-height: 52%;
+  object-fit: contain;
+}
+
+/* A pressed CD: silver with a soft sheen, the label in the sleeve's color. */
+.record-disc {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  width: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #0c0c0e 0 5%, #d8dadf 5.5% 7%, transparent 7.5%),
+    radial-gradient(circle, var(--sleeve) 0 31%, rgb(255 255 255 / .55) 31.5%, transparent 32.5%),
+    conic-gradient(from 25deg, #c4c8cf, #f5f6f8 9%, #979ea8 21%, #e4e7eb 34%, #b2b8c1 49%, #f7f8fa 61%, #8d949e 74%, #dcdfe4 87%, #c4c8cf);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .45), 0 4px 12px rgb(0 0 0 / .55);
+  transform: translateX(30%);
+  transition: transform .3s ease-out, opacity .2s;
+}
+.record-pick:hover .record-disc, .record-pick:focus-visible .record-disc { transform: translateX(40%); }
+/* Loaded: the disc is in the player, the sleeve is empty. */
+.record-pick[aria-pressed='true'] .record-disc { transform: translateX(0); opacity: 0; }
+.disc-copy.record-disc { position: fixed; z-index: 100; transform: none; transition: none; pointer-events: none; }
+.disc-copy { position: fixed; z-index: 100; pointer-events: none; }
+
+.record-name { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.record-year { color: var(--peak); font-size: 14px; }
+
+/* ---- the picked record ---- */
+.record-details { margin-top: 24px; max-width: 34rem; }
+.record-meta { color: var(--peak); font: 600 13px/1.4 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.record-details .record-title { margin: 8px 0 0; padding: 0; border: 0; font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; line-height: 1.15; }
+.record-title:focus { outline: none; }
+.record-title:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.record-body { margin-top: 14px; text-wrap: pretty; }
+.record-tools { display: flex; flex-wrap: wrap; gap: 4px 0; margin-top: 14px; color: var(--peak); font-size: 15px; }
+.record-tools li + li::before { content: '·'; margin: 0 .6em; }
+.record-details .actions { margin-top: 22px; }
+.record-nav { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
+/* The turning wall's pause button, under the sleeves. */
+.wall-pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, #010104 72%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wall-pause::before {
+  content: '';
+  width: 12px;
+  height: 14px;
+  background: linear-gradient(90deg, currentColor 0 4px, transparent 4px 8px, currentColor 8px);
+}
+.wall-pause.is-paused::before { background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.wall-pause:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.wall-pause[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .wall-pause { display: none; } }
+.record-step {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.record-step:first-child { padding-left: 0; }
+.record-count { color: var(--peak); font-size: 14px; }
+
+/* ---- phones: the sleeves in a row you swipe ---- */
+@media (max-width: 899px) {
+  .crate {
+    display: flex;
+    gap: 16px;
+    margin: 18px calc(-1 * var(--pad-x, 20px)) 0;
+    padding: 0 var(--pad-x, 20px) 6px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--pad-x, 20px);
+    scrollbar-width: none;
+  }
+  .crate::-webkit-scrollbar { display: none; }
+  .crate > li { flex: 0 0 40%; scroll-snap-align: start; }
+  .record-details .record-title + .actions { margin: 14px 0 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-disc { transition: none; }
 }

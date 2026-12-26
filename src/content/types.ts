@@ -67,7 +67,7 @@ interface SectionBase {
 }
 
 export type Section =
-  | (SectionBase & { id: 'intro'; lede: string; jumps: Jump[] })
+  | (SectionBase & { id: 'intro'; lede: string; /** One line on why the portfolio is a club night. */ why: string; jumps: Jump[] })
   | (SectionBase & { id: 'buildcore'; lede: string; links: Link[] })
   | (SectionBase & { id: 'projects'; projects: Project[] })
   | (SectionBase & { id: 'stack'; groups: StackGroup[] })

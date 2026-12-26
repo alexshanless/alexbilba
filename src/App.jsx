@@ -81,6 +81,7 @@ export default function App() {
       <RouteTransition>
         <Routes>
           <Route path="/" element={CLASSIC_HOME ? <RedesignHome /> : <Hallway />} />
+          <Route path="/clean" element={<RedesignHome />} />
           <Route path="/work" element={<WorkPage />} />
           <Route path={BUILDCORE_PATH} element={<CaseStudyBuildCore />} />
           <Route path={MIGRATION_PATH} element={<CaseStudyMigration />} />

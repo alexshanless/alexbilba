@@ -1,5 +1,5 @@
-// The active skin: every color the world draws with. SPEC.md gives the four
-// base colors per skin; the rest are shades derived by eye for the 3D scenes.
+// The active skin: every color the world draws with. Each skin has four
+// base colors; the rest are shades derived by eye for the 3D scenes.
 // No three.js here: /clean reads these tokens.
 
 export interface Skin {

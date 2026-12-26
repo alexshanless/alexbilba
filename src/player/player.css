@@ -1,0 +1,372 @@
+/* The player: a smoked-glass console in a thin brushed-metal rim, floating at the bottom.
+   Text is white or the peak color; the accent (the room's color) is for the waveform,
+   the playhead and glows only. Targets are 44 px. */
+
+.player {
+  --pl-accent: var(--skin-accent, #ff5a3c);
+  --pl-rim: linear-gradient(180deg, #c9cdd3, #5a5f67 45%, #2e3238 55%, #9aa0a8);
+  --pl-glass: linear-gradient(180deg, rgb(34 37 46 / .8), rgb(8 9 12 / .92));
+  --pl-graphite: linear-gradient(180deg, #2c3039, #15171c);
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: 14px;
+  width: min(1280px, calc(100% - 32px));
+  transform: translateX(-50%);
+  color: #fff;
+  font: 400 15px/1.2 Saira, system-ui, sans-serif;
+  font-stretch: 112%;
+}
+.player *, .player *::before, .player *::after { box-sizing: border-box; }
+.player button { font: inherit; color: inherit; }
+.player svg { display: block; width: 100%; height: 100%; }
+.pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.player [hidden] { display: none !important; }
+
+/* The console: smoked glass in a brushed-metal rim, lit faintly by the room. */
+.pl-glass, .pl-panel, .pl-list {
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(70% 140% at 30% 0, color-mix(in srgb, var(--pl-accent) 16%, transparent), transparent) padding-box,
+    var(--pl-glass) padding-box,
+    var(--pl-rim) border-box;
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .16),
+    inset 0 -10px 20px rgb(0 0 0 / .35),
+    0 18px 40px rgb(0 0 0 / .6),
+    0 4px 10px rgb(0 0 0 / .5),
+    0 0 60px color-mix(in srgb, var(--pl-accent) 22%, transparent);
+}
+.pl-glass {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 66px;
+  padding: 0 10px 0 8px;
+  border-radius: 22px;
+}
+
+/* ---- play/pause: a tray, or the loaded record ---- */
+.pl-disc { position: relative; display: flex; align-items: center; flex: none; }
+/* No record: an empty tray, a round well with the ring a disc would sit in and the spindle. */
+.pl-play {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #2a2d34 0 9%, transparent 10%),
+    radial-gradient(circle, transparent 0 72%, rgb(255 255 255 / .16) 73% 75%, transparent 76%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / .025) 0 1px, transparent 1px 3px),
+    radial-gradient(circle at 50% 35%, #15171c, #07080a 80%);
+  box-shadow:
+    inset 0 3px 7px #000,
+    inset 0 -1px 0 rgb(255 255 255 / .1),
+    0 0 0 1.5px #2b2f36,
+    0 0 0 2.5px rgb(255 255 255 / .1),
+    0 1px 0 3px rgb(0 0 0 / .4);
+  cursor: pointer;
+}
+.pl-play:disabled { cursor: default; opacity: .6; }
+.pl-art { position: absolute; inset: 0; border-radius: 50%; }
+.pl-glyph { position: relative; display: grid; place-items: center; width: 20px; height: 20px; }
+/* Loaded: the record itself, its label in the sleeve's colors, the button in its hub. */
+.has-disc .pl-play { background: none; box-shadow: 0 2px 6px rgb(0 0 0 / .6); }
+.has-disc .pl-art {
+  background:
+    radial-gradient(circle, transparent 0 28%, var(--sleeve-ink) 28.5% 31%, var(--sleeve) 31.5% 54%, rgb(255 255 255 / .55) 54.5%, transparent 56.5%),
+    conic-gradient(from 25deg, #c4c8cf, #f5f6f8 9%, #979ea8 21%, #e4e7eb 34%, #b2b8c1 49%, #f7f8fa 61%, #8d949e 74%, #dcdfe4 87%, #c4c8cf);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5);
+}
+.has-disc .pl-glyph { width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: #0b0c10; box-shadow: 0 0 0 1px rgb(255 255 255 / .25); }
+/* Paused, the record stops where it is (no jump back to the start). */
+.has-disc .pl-art { animation: pl-spin 3.2s linear infinite paused; }
+.is-playing.has-disc .pl-art { animation-play-state: running; }
+@keyframes pl-spin { to { transform: rotate(1turn); } }
+
+/* Eject: floats just above the record on hover and focus (and is always in the Deck).
+   It takes no room in the bar; a strip under it keeps the hover while the pointer moves up. */
+.pl-eject {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pl-graphite);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 0 0 1px rgb(255 255 255 / .08), 0 6px 14px rgb(0 0 0 / .6);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity .15s, transform .15s;
+  cursor: pointer;
+}
+.pl-eject::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 14px; }
+.pl-disc:hover .pl-eject, .pl-disc:has(:focus-visible) .pl-eject { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+
+/* ---- the section name ---- */
+.pl-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  width: clamp(120px, 13vw, 176px);
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-kicker { grid-column: 1; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--skin-peak, #d6f4ff); }
+.pl-title { grid-column: 1; overflow: hidden; font-size: 17px; white-space: nowrap; text-overflow: ellipsis; }
+.pl-name-up { display: none; }
+
+/* ---- the waveform ---- */
+.pl-wave { position: relative; flex: 1; min-width: 0; height: 100%; }
+.pl-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.pl-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-start;
+  padding: 8px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-seg span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 15px;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgb(255 255 255 / .7);
+}
+.pl-seg:hover span { color: #fff; }
+.pl-seg[aria-current='true'] span { color: #fff; font-weight: 700; text-shadow: 0 0 12px color-mix(in srgb, var(--pl-accent) 70%, transparent); }
+.pl-head {
+  position: absolute;
+  left: -1px;
+  top: 27px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 1px;
+  background: #fff;
+  box-shadow: 0 0 8px #fff, 0 0 18px var(--pl-accent);
+  pointer-events: none;
+}
+.pl-progress { display: none; }
+.pl-step { display: none; }
+
+/* ---- volume and the Deck ---- */
+.pl-right { display: flex; align-items: center; gap: 14px; flex: none; }
+.pl-volume { display: flex; align-items: center; gap: 8px; min-height: 44px; color: rgb(255 255 255 / .9); }
+.pl-volume-icon { width: 20px; height: 20px; flex: none; }
+.pl-volume input {
+  width: clamp(64px, 7vw, 96px);
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.pl-volume input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff var(--v, 80%), rgb(255 255 255 / .22) var(--v, 80%)); }
+.pl-volume input::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff var(--v, 80%), rgb(255 255 255 / .22) var(--v, 80%)); }
+.pl-volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f2f4f7, #a6acb4); box-shadow: 0 1px 3px rgb(0 0 0 / .7); }
+.pl-volume input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f2f4f7, #a6acb4); box-shadow: 0 1px 3px rgb(0 0 0 / .7); }
+
+/* Dark graphite, light lettering (about 15:1). */
+.pl-deck {
+  min-width: 44px;
+  height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--pl-graphite);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 -1px 0 rgb(0 0 0 / .6), 0 2px 6px rgb(0 0 0 / .5);
+  color: #f2f4f8 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.pl-deck[aria-expanded='true'] { box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 -2px 0 var(--pl-accent), 0 0 18px color-mix(in srgb, var(--pl-accent) 45%, transparent); }
+
+.player button:focus-visible, .player input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pl-seg:focus-visible { outline-offset: -2px; }
+.pl-skin:has(input:focus-visible) i { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* ---- the Deck: jog wheel, pads, skins ---- */
+.pl-panel {
+  position: fixed;
+  z-index: 4;
+  display: grid;
+  grid-template: 'jog pads' auto 'jog side' 1fr / auto auto;
+  gap: 12px 18px;
+  padding: 16px 18px;
+  border-radius: 20px;
+}
+.pl-jog { grid-area: jog; align-self: center; }
+.pl-panel-pads { grid-area: pads; display: grid; gap: 8px; }
+.pl-panel-side { grid-area: side; display: grid; gap: 8px; align-content: start; }
+.pl-panel-volume { grid-area: vol; }
+.pl-panel-title { margin: 0; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--skin-peak, #d6f4ff); }
+.pl-panel .toy-wheel { justify-items: center; gap: 4px; color: #fff; }
+.pl-panel .toy-wheel span { font-size: 12px; color: var(--skin-peak, #d6f4ff); }
+.pl-panel .toy-wheel .toy-platter {
+  width: 168px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: 0;
+  background:
+    radial-gradient(circle, #d6dade 0 10%, #8f959d 15%, #4d5259 19%, transparent 19.5%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / .05) 0 1px, transparent 1px 3px),
+    conic-gradient(from 30deg, #2a2d33, #6b7079 10%, #23262b 25%, #5d626b 40%, #1e2125 55%, #747a83 70%, #25282d 85%, #2a2d33);
+  box-shadow: inset 0 0 0 6px #121418, inset 0 0 0 7px rgb(255 255 255 / .18), 0 10px 22px rgb(0 0 0 / .7);
+}
+.pl-panel .toy-wheel .toy-platter::before { inset: 4% 48.5% 52%; border-top: 16px solid var(--pl-accent); box-shadow: 0 0 8px var(--pl-accent); }
+.pl-panel .toy-wheel [aria-disabled='true'] { opacity: .8; }
+.pl-pads .toy-panel > button { display: none; }
+.pl-pads .toy-pad-grid:not([hidden]) { grid-template-columns: repeat(4, 48px); gap: 6px; margin: 0; }
+.pl-pads .toy-pad-grid button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-width: 44px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #2b2e36, #15171c);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -2px 4px rgb(0 0 0 / .5), 0 2px 4px rgb(0 0 0 / .6);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.1;
+}
+.pl-pads .toy-pad-grid kbd { color: var(--skin-peak, #d6f4ff); font: 600 10px ui-monospace, monospace; }
+.pl-pads .toy-pad-grid .pressed { background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--pl-accent) 80%, #fff), var(--pl-accent) 70%); box-shadow: 0 0 14px var(--pl-accent); }
+.pl-skins { display: flex; gap: 0; margin-left: -8px; }
+.pl-skin { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.pl-skin input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pl-skin i { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 2px 4px rgb(0 0 0 / .6); }
+.pl-skin:has(input:checked) i { box-shadow: 0 0 0 2px #0a0b0e, 0 0 0 4px #fff; }
+.pl-panel-eject {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--pl-graphite);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 2px 5px rgb(0 0 0 / .5);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+.pl-panel-eject svg { width: 18px; height: 18px; }
+.pl-panel-volume:empty { display: none; }
+
+/* ---- the section list ---- */
+.pl-list { position: fixed; z-index: 4; display: grid; padding: 8px; border-radius: 18px; min-width: 220px; }
+.pl-list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-list-item:hover { background: rgb(255 255 255 / .07); }
+.pl-list-n { width: 1.2em; color: var(--skin-peak, #d6f4ff); font-size: 13px; }
+.pl-list-item[aria-current='true'] { background: rgb(255 255 255 / .1); font-weight: 700; }
+
+/* Touch screens have no keys to press: the pads drop their letters. */
+@media (hover: none) and (pointer: coarse) {
+  .pl-pads .toy-pad-grid kbd { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-art { animation: none !important; }
+  .pl-eject { transition: none; }
+}
+
+/* ---- phones: previous, play, next, the name (tap for all six), Deck; a slim progress line ---- */
+@media (max-width: 899px) {
+  .player {
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    transform: none;
+  }
+  .pl-glass { position: relative; gap: 2px; height: 74px; padding: 14px 8px 0 4px; border-radius: 20px; }
+  .pl-progress { display: block; position: absolute; left: 18px; right: 18px; top: 9px; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .2); }
+  .pl-progress i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--pl-accent); box-shadow: 0 0 8px var(--pl-accent); }
+  .pl-progress b { position: absolute; top: -3px; width: 2px; height: 9px; margin-left: -1px; border-radius: 1px; background: rgb(255 255 255 / .7); }
+  .pl-step { display: grid; place-items: center; order: 1; flex: none; width: 44px; height: 44px; padding: 11px; border: 0; background: none; cursor: pointer; }
+  .pl-step:disabled { opacity: .35; cursor: default; }
+  .pl-disc { order: 2; }
+  /* Phones: eject lives in the Deck only (a tap would otherwise raise it after every play). */
+  .pl-eject { display: none; }
+  .pl-next { order: 3; }
+  .pl-play { width: 46px; height: 46px; }
+  .pl-name { order: 4; flex: 1 1 0; width: auto; min-width: 0; margin-left: 4px; column-gap: 4px; }
+  .pl-kicker { display: none; }
+  .pl-title { font-size: 16px; }
+  .pl-name-up { display: block; grid-column: 2; grid-row: 1; width: 16px; height: 16px; opacity: .8; }
+  .pl-wave { display: none; }
+  .pl-right { order: 5; margin-left: 8px; }
+  .pl-deck { height: 42px; padding: 0 14px; }
+  /* The Deck and the list sit inside the player, above its controls: the player grows
+     and the page lays its text out above it, so nothing is covered. */
+  .player { display: flex; flex-direction: column; gap: 8px; }
+  .pl-panel, .pl-list { position: static; border-radius: 20px; }
+  .pl-panel {
+    grid-template: 'jog side' auto 'pads pads' auto 'vol vol' auto / auto 1fr;
+    gap: 10px 14px;
+    padding: 12px 14px;
+  }
+  .pl-panel-side { align-content: center; justify-items: start; }
+  .pl-skins { display: grid; grid-template-columns: repeat(2, 44px); margin-left: -8px; }
+  .pl-panel-eject { padding: 0 12px 0 10px; }
+  .pl-panel .toy-wheel .toy-platter { width: 160px; }
+  .pl-pads .toy-pad-grid:not([hidden]) { grid-template-columns: repeat(4, minmax(44px, 1fr)); }
+  .pl-pads .toy-pad-grid button { width: auto; height: 44px; }
+  .pl-panel-volume { display: block; }
+  .pl-panel-volume .pl-volume { width: 100%; }
+  .pl-panel-volume .pl-volume input { flex: 1; width: auto; }
+}
+@media (max-width: 359px) {
+  .pl-name-up { display: none; }
+  .pl-name { grid-template-columns: minmax(0, 1fr); }
+  .pl-right { margin-left: 4px; }
+  .pl-deck { padding: 0 11px; letter-spacing: .06em; }
+}

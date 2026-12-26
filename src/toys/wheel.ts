@@ -13,16 +13,18 @@ export const mountJogWheel: MountJogWheel = (slot, deck) => {
   element.append(wheel, hint);
   slot.append(element);
 
-  let frame = 0;
+  // Until sound is on there is no deck: check twice a second (not every frame), and stop once it is there.
+  let poll = 0;
   function refresh() {
     const disabled = !deck();
     if (wheel.getAttribute('aria-disabled') !== String(disabled)) {
       wheel.setAttribute('aria-disabled', String(disabled));
       hint.hidden = !disabled;
     }
-    frame = requestAnimationFrame(refresh);
+    if (!disabled) clearInterval(poll);
   }
   refresh();
+  poll = window.setInterval(refresh, 500);
 
   let held: ScratchDeck | null = null;
   let pointer: number | null = null;
@@ -85,7 +87,7 @@ export const mountJogWheel: MountJogWheel = (slot, deck) => {
     element,
     destroy() {
       release();
-      cancelAnimationFrame(frame);
+      clearInterval(poll);
       element.remove();
     },
   };

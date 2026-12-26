@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-sources=$(cd "${1:-/Users/alexbilba/alexbilba/reference/fonts}" && pwd)
-bin=$(cd "${2:-/private/tmp/claude-501/s/314976030968/scratchpad/fontenv/bin}" && pwd)
+sources=$(cd "${1:?usage: subset.sh <font source folder> <fonttools bin folder>}" && pwd)
+bin=$(cd "${2:?usage: subset.sh <font source folder> <fonttools bin folder>}" && pwd)
 cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

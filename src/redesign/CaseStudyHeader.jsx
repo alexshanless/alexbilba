@@ -33,7 +33,7 @@ export default function CaseStudyHeader({ theme, onToggleTheme }) {
             )
           )}
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
+          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="Email me" copiedLabel="✓ copied" />
           <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-menu" aria-haspopup="dialog">
             ▤ menu
           </button>

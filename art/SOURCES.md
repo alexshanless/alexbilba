@@ -17,7 +17,7 @@ License: CC0 1.0 Universal, https://polyhaven.com/license
 
 ## Fonts: SIL Open Font License 1.1
 
-Used for the door signs, which are baked into the hallway texture. The font files live in `reference/fonts/` (not in git), each next to its `*-OFL.txt`.
+Used for the door signs, which are baked into the hallway texture. The source font files are kept outside git, each next to its `*-OFL.txt`.
 
 - Saira, by Omnibus-Type: the "Keep it simple" sign
 - Michroma, by Vernon Adams: the "FULL ON PARTY" sign

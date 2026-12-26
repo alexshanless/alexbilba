@@ -1,12 +1,12 @@
-import type { SoundState } from '../bar/types';
+import type { SoundState } from '../player/types';
 import type { StemMix } from '../content/types';
 import { AudioEngine } from './engine';
 import { AudioPulseDriver } from './pulseDriver';
 import { preferPlayback } from './session';
 import { SynthSource } from './synthSource';
 
-// Glue between the sound and a page: unlocking, the mute and volume controls,
-// pause on hide, and the audio clock for the visuals. Used by the hallway and /party.
+// Glue between the sound and a page: unlocking, play/pause and volume,
+// suspend on hide, and the audio clock for the visuals. Used by the hallway and /party.
 
 const STORE = 'lab-sound-v1';
 
@@ -19,11 +19,9 @@ export interface Party {
   readonly session: string | null;
   /** Create and start the audio. Call inside a click or tap, or browsers keep it silent. */
   unlock(): AudioEngine | null;
-  /** Mute toggle (doubles as "Sound on" before unlock) and volume range. */
-  controls(firstMix: () => StemMix): HTMLElement[];
-  /** For a stereo bar: what its sound button shows. */
+  /** What the player's play button shows. */
   soundState(): SoundState;
-  /** The sound button: unlocks and lands `firstMix` on the beat, then toggles mute. Call inside a click. */
+  /** The play button: unlocks and lands `firstMix` on the beat, then pauses and plays. Call inside a click. */
   pressSound(firstMix: () => StemMix): void;
   readonly volume: number;
   setVolume(volume: number): void;
@@ -38,7 +36,7 @@ export function createParty(): Party {
   let error: string | null = null;
   let session: string | null = null;
   const driver = new AudioPulseDriver(() => engine);
-  let saved = { volume: 0.7, muted: false };
+  let saved = { volume: 0.7 };
   try {
     saved = { ...saved, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') };
   } catch {
@@ -46,22 +44,20 @@ export function createParty(): Party {
   }
   const save = () => {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ volume: engine?.volumeLevel ?? saved.volume, muted: engine?.isMuted ?? saved.muted }));
+      localStorage.setItem(STORE, JSON.stringify({ volume: engine?.volumeLevel ?? saved.volume }));
     } catch {
       // Storage blocked.
     }
   };
   const listeners = new Set<() => void>();
-  let refreshControls = () => {};
   const refresh = () => {
-    refreshControls();
     for (const listener of listeners) listener();
   };
 
   function soundState(): SoundState {
     if (error) return 'failed';
     if (!engine) return 'locked';
-    return engine.isMuted ? 'muted' : 'on';
+    return engine.paused ? 'paused' : 'on';
   }
 
   function pressSound(firstMix: () => StemMix) {
@@ -71,15 +67,16 @@ export function createParty(): Party {
       e?.drop(0.3, firstMix());
       return;
     }
-    engine.setMuted(!engine.isMuted);
-    save();
+    // Pause stops the music and lets the scene rest; play brings both back on a beat.
+    const done = engine.paused ? engine.play() : engine.pause();
     refresh();
+    void done.then(refresh);
   }
 
   function setVolume(volume: number) {
     saved.volume = Math.min(1, Math.max(0, volume));
+    // Volume, even at zero, is not pause: the music and the scene keep going.
     engine?.setVolume(saved.volume);
-    if (engine?.isMuted && saved.volume > 0) engine.setMuted(false);
     save();
     refresh();
   }
@@ -93,7 +90,6 @@ export function createParty(): Party {
       const ctx = new Ctx({ latencyHint: 'interactive' });
       engine = new AudioEngine(ctx, new SynthSource());
       engine.setVolume(saved.volume);
-      engine.setMuted(saved.muted);
       engine.start();
       ctx.resume().catch((e: unknown) => {
         error = String(e);
@@ -112,31 +108,6 @@ export function createParty(): Party {
   addEventListener('pointerdown', () => {
     if (engine && !document.hidden && engine.ctx.state !== 'running' && engine.ctx.state !== 'closed') void engine.resume();
   }, { capture: true });
-
-  function controls(firstMix: () => StemMix) {
-    const mute = Object.assign(document.createElement('button'), { type: 'button', className: 'sound' });
-    const volume = Object.assign(document.createElement('input'), {
-      type: 'range', min: '0', max: '1', step: '0.05', className: 'volume', value: String(saved.volume),
-    });
-    volume.setAttribute('aria-label', 'Volume');
-
-    refreshControls = () => {
-      volume.value = String(saved.volume);
-      if (!engine) {
-        mute.textContent = error ? 'No sound' : 'Sound on';
-        mute.setAttribute('aria-pressed', 'false');
-        mute.disabled = !!error;
-        return;
-      }
-      mute.disabled = false;
-      mute.textContent = engine.isMuted ? 'Unmute' : 'Mute';
-      mute.setAttribute('aria-pressed', String(engine.isMuted));
-    };
-    mute.addEventListener('click', () => pressSound(firstMix));
-    volume.addEventListener('input', () => setVolume(Number(volume.value)));
-    refresh();
-    return [mute, volume];
-  }
 
   function onVisibility(visible: boolean) {
     if (!engine) return;
@@ -165,7 +136,6 @@ export function createParty(): Party {
       return session;
     },
     unlock,
-    controls,
     soundState,
     pressSound,
     get volume() {

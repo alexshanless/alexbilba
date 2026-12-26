@@ -7,7 +7,7 @@ import SectionLabel from './SectionLabel';
 import MailtoLine from './MailtoLine';
 import BuildCoreVisual from './BuildCoreVisual';
 import study from './CaseStudyBuildCore.module.css';
-import { BUILDCORE_PATH, BUILDCORE_SUMMARY, BUILDCORE_OUTCOME, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
+import { BUILDCORE_PATH, BUILDCORE_OUTCOME, MIGRATION_PATH, STUDIO_CREDIT } from './buildcoreContent';
 import ContactLink from './ContactLink';
 import MobileMenu from './MobileMenu';
 import { CONTACT_AVAILABILITY, INDUSTRY_EXPERIENCE, PROFESSIONAL_TITLE, PROJECT_ENGAGEMENT_COUNT } from './portfolioContent';
@@ -19,7 +19,15 @@ const NAV = [
   ['~/now', '#now'],
 ];
 
-const ASCII_RULE = '─'.repeat(120);
+// /work keeps its own wording; this page says how the three years were contracted.
+const BUILDCORE_SUMMARY =
+  'Over three years, across two contracts with the same client, my work on BuildCore started in Figma, designing a procurement platform. I went on to lead product delivery, automate business processes, and help build an integrated construction management platform.';
+
+// Section names the /clean page used before, and the hallway still passes on: each lands on its section here.
+function Alias({ id }) {
+  return <span id={id} className={styles.alias} />;
+}
+
 const UPWORK = 'https://www.upwork.com/freelancers/~01905f084be42da06a?mp_source=share';
 const LINKEDIN = 'https://www.linkedin.com/in/alex-bilba-643898190/';
 const AVAILABILITY = 'Open to full-time and project opportunities';
@@ -37,7 +45,7 @@ const STACK = [
   ['workflow', ['Figma', 'Linear', 'Notion', 'Claude Code', 'Cursor']],
   ['frontend', ['TypeScript', 'React', 'Next.js', 'Tailwind', 'Webflow']],
   ['backend', ['AWS Lambda', 'DynamoDB', 'Cognito', 'S3 · API Gateway', 'AWS CDK', 'Supabase', 'Neon']],
-  ['glue', ['Make.com', 'Zapier', 'Webhooks', 'Postmark / SES']],
+  ['automation', ['Make.com', 'Zapier', 'Webhooks', 'Postmark / SES']],
 ];
 
 const APPROACH = [
@@ -48,7 +56,7 @@ const APPROACH = [
 ];
 
 function Rule() {
-  return <div className={styles.ascii}>{ASCII_RULE}</div>;
+  return <div className={styles.ascii} aria-hidden="true" />;
 }
 
 export default function RedesignHome() {
@@ -72,8 +80,10 @@ export default function RedesignHome() {
               {label}
             </a>
           ))}
+          <a className={`${styles.navLink} ${styles.party}`} href="/party">full on party</a>
+          <a className={`${styles.simpleLink} ${styles.desktopOnly}`} href="/simple">plain text</a>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
+          <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="Email me" copiedLabel="✓ copied" />
           <button
             type="button"
             className={styles.menuButton}
@@ -85,11 +95,12 @@ export default function RedesignHome() {
         </nav>
       </header>
 
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} items={NAV} />
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} items={[...NAV, ['plain text', '/simple']]} />
 
       <main id="main-content" tabIndex={-1}>
         {/* ── hero ── */}
         <section className={styles.hero} id="whoami">
+          <Alias id="intro" />
           <div className={styles.heroLabel}><SectionLabel hash="whoami">whoami</SectionLabel></div>
           <h1 className={`${styles.display} ${styles.heroH1}`}>
             From business problems to <span className={styles.ok}>working software</span>.
@@ -122,6 +133,7 @@ export default function RedesignHome() {
 
         {/* ── featured: buildcore ── */}
         <section className={styles.section} id="work">
+          <Alias id="buildcore" />
           <div className={study.featureGrid}>
             <div>
               <SectionLabel hash="work">featured work</SectionLabel>
@@ -141,6 +153,7 @@ export default function RedesignHome() {
 
         {/* ── selected client projects ── */}
         <section className={styles.section} id="ship-log">
+          <Alias id="projects" />
           <div className={styles.sectionHead}>
             <SectionLabel hash="ship-log">selected work</SectionLabel>
             <h2 className={`${styles.display} ${styles.h2}`}>Selected client projects.</h2>
@@ -187,6 +200,7 @@ export default function RedesignHome() {
 
         {/* ── professional approach ── */}
         <section className={styles.section} id="how">
+          <Alias id="approach" />
           <div className={styles.sectionHead}>
             <SectionLabel hash="how">approach</SectionLabel>
             <h2 className={`${styles.display} ${styles.h2}`}>How I approach projects.</h2>
@@ -205,6 +219,7 @@ export default function RedesignHome() {
 
         {/* ── now / contact ── */}
         <section className={styles.nowSection} id="now">
+          <Alias id="contact" />
           <div className={styles.nowGrid}>
             <div>
               <SectionLabel hash="now">/now</SectionLabel>
@@ -233,7 +248,7 @@ export default function RedesignHome() {
 
       </main>
 
-      {/* ── footer (inverts — open decision) ── */}
+      {/* ── footer (inverts) ── */}
       <footer className={styles.footer}>
         <span>© 2026 alex bilba · tacoma</span>
         <span>{STUDIO_CREDIT}</span>

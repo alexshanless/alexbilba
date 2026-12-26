@@ -1,7 +1,7 @@
 import { COBALT } from '../world/skin';
 import type { SkinId, SkinTokens } from './types';
 
-// Skin values. Starting points from SPEC 6; tune by eye, keep the contrast
+// Skin values. Starting points; tune by eye, keep the contrast
 // rules in types.ts. Cobalt's world colors are the ones the club uses now.
 
 export const SKINS: Record<SkinId, SkinTokens> = {

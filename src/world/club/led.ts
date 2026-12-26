@@ -1,7 +1,7 @@
 import { BAND_COUNT, type Pulse } from '../../pulse/pulse';
 import { ERAS, type EraId } from '../eras';
 import { COBALT, type Skin } from '../skin';
-import type { ShowState } from '../types';
+import type { ShowState, StackLights } from '../types';
 
 // The LED wall's picture: a trip through equalizer history, one era per
 // section (src/world/eras.ts). Each era draws a whole frame on a 2D canvas at
@@ -60,8 +60,12 @@ interface Frame {
   dt: number;
   still: boolean;
   show: ShowState;
+  /** The Stack groups' live state, when the page sends it. */
+  stack: StackLights | null;
   paint: Paint;
   exits: Exit[];
+  /** The part of the wall the camera shows, 0 to 1 across: on a phone the edges are off screen. */
+  visible: readonly [number, number];
 }
 
 interface EraPainter {
@@ -319,6 +323,18 @@ function playerEra(): EraPainter {
       trail.height = h;
     },
     draw({ g, w, h, u, pulse, dt, still, show, paint }) {
+      if (show.screen) {
+        // Projects: the site the page shows on the wall, at its own shape (the 2D fallback's
+        // picture can be taller than the wall), dark around it.
+        const src = show.screen as { width: number; height: number };
+        const scale = Math.min(w / src.width, h / src.height);
+        const dw = src.width * scale;
+        const dh = src.height * scale;
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, w, h);
+        g.drawImage(show.screen, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        return;
+      }
       if (trail.width !== w || trail.height !== h) {
         trail.width = w;
         trail.height = h;
@@ -398,13 +414,14 @@ function playerEra(): EraPainter {
         g.stroke();
         g.restore();
       }
+      if (!show.disc) return;
       const size = u * 0.075;
       const tx = wide ? cx + ring + reach + w * 0.04 : w * 0.08;
       const ty = wide ? h * 0.46 : cy + ring + reach + size * 2.6;
       g.textAlign = 'left';
       g.textBaseline = 'alphabetic';
-      label(g, show.disc ? 'Now playing' : 'No disc', tx, ty - size * 1.4, size * 0.6, rgba(paint.glow), 400);
-      label(g, show.disc ? show.disc.label : 'Pick a disc', tx, ty, size, rgba(paint.lit));
+      label(g, 'Now playing', tx, ty - size * 1.4, size * 0.6, rgba(paint.glow), 400);
+      label(g, show.disc.label, tx, ty, size, rgba(paint.lit));
     },
   };
 }
@@ -424,8 +441,8 @@ function glassEra(): EraPainter {
     g.roundRect(x, y, w, h, r);
   };
   return {
-    draw({ g, w, h, u, pulse, dt, still, show, paint }) {
-      // Four tall glass meters across the whole wall, a glossy floor under them.
+    draw({ g, w, h, u, pulse, dt, still, show, stack, paint, visible }) {
+      // Four tall glass meters across the part of the wall on screen, a glossy floor under them.
       const floor = h * 0.84;
       const sky = g.createLinearGradient(0, 0, 0, floor);
       sky.addColorStop(0, rgba(mix(paint.ink, [0, 0, 0], 0.55)));
@@ -435,22 +452,33 @@ function glassEra(): EraPainter {
       g.fillStyle = rgba(mix(paint.ink, [0, 0, 0], 0.5));
       g.fillRect(0, floor, w, h - floor);
 
-      const m = w * 0.035;
-      const gap = w * 0.024;
-      const tw = (w - 2 * m - 3 * gap) / 4;
+      const edge = w * 0.035;
+      const m = Math.max(edge, visible[0] * w + w * 0.025);
+      const right = Math.min(w - edge, visible[1] * w - w * 0.025);
+      const span = Math.max(w * 0.3, right - m);
+      const gap = span * 0.026;
+      const tw = (span - 3 * gap) / 4;
       const top = h * 0.07;
       const th = floor - top - h * 0.015;
       const r = Math.min(tw * 0.2, th * 0.18);
       for (let i = 0; i < 4; i++) {
         const [a, b] = TUBE_BANDS[i];
         const fader = show.faders[i] ?? 1;
-        meters[i] = follow(meters[i], fader * (0.2 + 0.8 * bandLevel(pulse.levels, a, b)), dt, still, 0.06, 0.4);
+        // The group's own stems when the page sends them; else its part of the spectrum.
+        const sound = stack ? stack.sound[i] : bandLevel(pulse.levels, a, b);
+        meters[i] = follow(meters[i], fader * (0.2 + 0.8 * sound), dt, still, 0.06, 0.4);
         caps[i] = still ? meters[i] : Math.max(meters[i], caps[i] - 0.25 * dt);
       }
+      // Each tube in its group's color: dimmer at rest, full in focus, the others a little down.
+      const colorOf = (i: number): Rgb => (stack ? hex(stack.colors[i]) : paint.glow);
+      const shadeOf = (i: number) => (stack ? 0.45 + 0.55 * Math.min(1, stack.light[i]) : 1);
       const tube = (i: number, reflection: boolean) => {
         const x = m + i * (tw + gap);
+        const c = colorOf(i);
+        const k = shadeOf(i);
+        const focus = stack?.focus[i] ?? 0;
         panel(g, x, top, tw, th, r);
-        g.fillStyle = rgba(paint.glow, 0.08);
+        g.fillStyle = rgba(c, 0.06 + 0.06 * focus);
         g.fill();
         g.save();
         panel(g, x, top, tw, th, r);
@@ -459,9 +487,10 @@ function glassEra(): EraPainter {
         const level = meters[i] * th;
         const surface = top + th - level;
         const liquid = g.createLinearGradient(0, surface, 0, top + th);
-        liquid.addColorStop(0, rgba(paint.lit));
-        liquid.addColorStop(0.06, rgba(paint.glow));
-        liquid.addColorStop(1, rgba(mix(paint.glow, paint.deep, 0.6)));
+        const dark: Rgb = [0, 0, 0];
+        liquid.addColorStop(0, rgba(mix(mix(c, [255, 255, 255], 0.35), dark, 1 - k)));
+        liquid.addColorStop(0.06, rgba(mix(c, dark, 1 - k)));
+        liquid.addColorStop(1, rgba(mix(mix(c, paint.deep, 0.6), dark, 1 - k)));
         g.fillStyle = liquid;
         g.fillRect(x, surface, tw, level);
         // Scale ticks etched in the glass.
@@ -480,8 +509,8 @@ function glassEra(): EraPainter {
         panel(g, x + tw * 0.05, top + r * 0.4, tw * 0.9, th - r * 0.8, r * 0.8);
         g.fillStyle = shine;
         g.fill();
-        g.lineWidth = Math.max(1, h * 0.006);
-        g.strokeStyle = rgba(paint.lit, 0.55);
+        g.lineWidth = Math.max(1, h * (0.006 + 0.006 * focus));
+        g.strokeStyle = rgba(mix(paint.lit, c, 0.5 + 0.5 * focus), 0.55 + 0.4 * focus);
         panel(g, x, top, tw, th, r);
         g.stroke();
       };
@@ -504,7 +533,7 @@ function glassEra(): EraPainter {
       // Names inside the glass, near the foot, over the liquid's dark end.
       g.textAlign = 'center';
       g.textBaseline = 'alphabetic';
-      const names = show.faderNames ?? ['Workflow', 'Frontend', 'Backend', 'Glue'];
+      const names = show.faderNames ?? ['Workflow', 'Frontend', 'Backend', 'Automation'];
       for (let i = 0; i < 4; i++) {
         label(g, names[i] ?? '', m + i * (tw + gap) + tw / 2, top + th - h * 0.05, Math.min(u * 0.075, tw * 0.16), rgba(paint.peak));
       }
@@ -741,11 +770,14 @@ export class LedScreen {
   readonly exits: Exit[] = [];
   /** How much the picture lights the room: 0 to 1, smoothed. */
   spill = 0;
+  /** The part of the wall on screen, 0 to 1 across. The host sets it as the camera moves. */
+  visible: [number, number] = [0, 1];
   private readonly g: Ctx;
   private wanted = 0;
   private lastChange = -Infinity;
   private lastBeat = NaN;
   private show: ShowState = { disc: null, faders: [1, 1, 1, 1] };
+  private stack: StackLights | null = null;
   private paint = paintOf(COBALT);
   private readonly painters: EraPainter[] = [matrixEra(), pixelEra(), playerEra(), glassEra(), flatEra(), flowEra()];
   // The mosaic between eras: a frozen copy of the old picture, the new one
@@ -756,6 +788,12 @@ export class LedScreen {
   private readonly nextSmall = document.createElement('canvas');
   private morph = 1;
   private oldDirty = false;
+  /** Pausing: the music as it was when it stopped, for the still picture the wall settles on. */
+  private restPulse: Pulse | null = null;
+  private lastRest = 0;
+  /** At rest, the still picture is drawn once and held (some eras sparkle at random even when still);
+   * it is drawn again when the era, the skin, the show or the size changes. */
+  private held = -1;
 
   constructor(width = WALL_WIDTH, height = WALL_HEIGHT) {
     this.canvas = document.createElement('canvas');
@@ -775,11 +813,13 @@ export class LedScreen {
       c.width = w;
       c.height = h;
     }
+    this.held = -1;
     this.painters.forEach((p) => p.resize?.(w, h));
   }
 
   setSkin(skin: Skin) {
     this.paint = paintOf(skin);
+    this.held = -1;
   }
 
   /** The section the camera is at, 0 to 5. The era follows on a beat. */
@@ -789,27 +829,87 @@ export class LedScreen {
 
   setShow(show: ShowState) {
     this.show = show;
+    this.held = -1;
   }
 
-  update(pulse: Pulse, dt: number, still: boolean) {
+  /** The Stack groups' colors, light and focus, for the meters. A held (paused) picture redraws when they change. */
+  setStack(stack: StackLights) {
+    const last = this.stack;
+    this.stack = stack;
+    if (this.held >= 0 && (!last || stack.light.some((v, i) => Math.abs(v - last.light[i]) > 0.01) || stack.focus.some((v, i) => Math.abs(v - last.focus[i]) > 0.01))) this.held = -1;
+  }
+
+  /**
+   * `still`: reduced motion, a still frame. `rest`: how far the scene has come to rest since the
+   * music was paused, 0 to 1. Pausing, the wall cross-fades from whatever it showed (mid-change
+   * included) to its era's composed still frame, drawn with the music as it was when it stopped,
+   * and holds it; a new section's era shows at once, also still. Playing again, it carries on live
+   * from that picture.
+   */
+  update(pulse: Pulse, dt: number, still: boolean, rest = 0): boolean {
+    let drew = true;
     const w = this.canvas.width;
     const h = this.canvas.height;
     const beat = Math.floor(pulse.beat);
     const onBeat = beat !== this.lastBeat;
     this.lastBeat = beat;
+    const settling = rest > 0 && rest >= this.lastRest && !still;
+    if (settling && !this.restPulse) {
+      // The picture as it is now, to fade from; and the levels that made it.
+      this.old.getContext('2d')!.drawImage(this.canvas, 0, 0);
+      this.oldDirty = true;
+      this.restPulse = { ...pulse, levels: pulse.levels.slice(), bands: pulse.bands.slice(), wave: pulse.wave.slice(), kick: 0 };
+      this.morph = 1;
+    }
+    if (!settling) {
+      this.restPulse = null;
+      this.held = -1;
+    }
+    this.lastRest = rest;
+    const resting = rest > 0.99;
     // A still frame (reduced motion) changes at once; otherwise on a beat, spaced out.
-    if (this.wanted !== this.index && (still || (onBeat && Math.abs(beat - this.lastChange) >= ERA_GAP))) {
-      if (!still) {
+    if (this.wanted !== this.index && (still || resting || (onBeat && Math.abs(beat - this.lastChange) >= ERA_GAP))) {
+      if (!still && !resting) {
         this.old.getContext('2d')!.drawImage(this.canvas, 0, 0);
         this.oldDirty = true;
         this.morph = 0;
       }
+      if (resting) this.morph = 1;
       this.index = this.wanted;
-      this.lastChange = still ? -Infinity : beat;
+      this.lastChange = still || resting ? -Infinity : beat;
     }
     if (still) this.morph = 1;
-    const frame: Frame = { g: this.g, w, h, u: Math.min(h, w / 2.2), pulse, dt, still, show: this.show, paint: this.paint, exits: this.exits };
-    if (this.morph >= 1) {
+    const frame: Frame = { g: this.g, w, h, u: Math.min(h, w / 2.2), pulse, dt, still, show: this.show, stack: this.stack, paint: this.paint, exits: this.exits, visible: this.visible };
+    if (this.restPulse) {
+      frame.pulse = this.restPulse;
+      frame.dt = 0;
+      frame.still = true;
+      const k = rest * rest * (3 - 2 * rest);
+      // On black: eras that leave trails would otherwise keep a ghost of the picture before.
+      const clean = (g: Ctx) => {
+        g.globalAlpha = 1;
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, w, h);
+      };
+      if (k >= 1 || resting) {
+        if (this.held !== this.index) {
+          clean(this.g);
+          this.painters[this.index].draw(frame);
+        } else drew = false;
+        this.held = this.index;
+      } else {
+        const next = this.next.getContext('2d')!;
+        clean(next);
+        frame.g = next;
+        this.painters[this.index].draw(frame);
+        const g = this.g;
+        g.globalAlpha = 1;
+        g.drawImage(this.old, 0, 0);
+        g.globalAlpha = k;
+        g.drawImage(this.next, 0, 0);
+        g.globalAlpha = 1;
+      }
+    } else if (this.morph >= 1) {
       this.painters[this.index].draw(frame);
     } else {
       this.morph = Math.min(1, this.morph + dt / MORPH);
@@ -820,6 +920,8 @@ export class LedScreen {
     if (this.exits.length > 64) this.exits.splice(0, this.exits.length - 64);
     const goal = this.era === 'flow' && this.morph >= 1 ? 0.35 + 0.65 * pulse.level : 0;
     this.spill = follow(this.spill, goal, dt, still, 0.4, 0.8);
+    /** False when the held picture stood as it was: nothing to upload. */
+    return drew;
   }
 
   /** The old picture breaks into blocks; the new one forms from blocks. */

@@ -1,0 +1,37 @@
+/* The site on the LED wall (screen.ts). Fixed at the top left; a transform pins it to the wall.
+   Above the canvas and the scrim, under the text. */
+#screen {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  visibility: hidden;
+  contain: layout paint;
+}
+.screen-shot {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 45%, color-mix(in srgb, var(--sleeve, #333) 26%, var(--stage, #000)) 0, var(--stage, #000) 70%);
+}
+.screen-content {
+  position: absolute;
+  top: 0;
+  transform: var(--fit, none);
+  transform-origin: 0 50%;
+}
+.screen-desk, .screen-phone {
+  position: absolute;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 2px #0b0b0e, 0 6px 18px #000a;
+}
+.screen-phone { border-radius: 14px; box-shadow: 0 0 0 4px #0b0b0e, 0 6px 18px #000a; }
+.screen-desk img, .screen-phone img {
+  display: block;
+  width: 100%;
+  height: auto;
+  will-change: transform;
+}

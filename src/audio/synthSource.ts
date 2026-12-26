@@ -1,7 +1,7 @@
 import type { TrackVariant } from '../content/types';
 import type { StemOutputs, TrackSource } from './types';
 
-// The placeholder track, ported note for note from reference/prototype.html:
+// The placeholder track, ported note for note from the original prototype:
 // 118 BPM, a 4-bar chord loop, seven stems. Values are the prototype's.
 // Additions: each voice disconnects when it ends, to free the graph sooner,
 // and a loaded disc can move the key and change the arp pattern (setVariant).
