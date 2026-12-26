@@ -1,7 +1,7 @@
 import type { Section, SiteContent } from '../content/types';
 import { STACK_COLORS } from '../stack/colors';
 
-// Plain DOM rendering of the content for the lab. The real party UI comes later.
+// Plain DOM rendering of the club's sections.
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) {
   const node = Object.assign(document.createElement(tag), props);

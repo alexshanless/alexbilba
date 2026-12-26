@@ -177,7 +177,6 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
       world.setSkin(getSkin(skin).world);
       applyShow();
     },
-    hudExtra: () => party.status(),
   });
   lab.world?.setSkin(getSkin(skin).world);
   // The site screen sits just above the scene's canvas and its scrim, under the text.
@@ -233,7 +232,5 @@ export function mountParty(party: Party, existing?: { world: World; canvas: HTML
     applySound();
   }
   void buildToys();
-  const hooks = (window as unknown as { __lab?: object }).__lab;
-  if (hooks) Object.assign(hooks, { party, bar, shelf, faders: bank, toys: () => ({ deck, kit }) });
   return lab;
 }

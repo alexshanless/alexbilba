@@ -3,7 +3,7 @@ import { BAND_COUNT, WAVE_SIZE, setClock, type Pulse } from '../pulse/pulse';
 import type { ToyAudioHost } from '../toys/types';
 import type { TrackSource } from './types';
 
-// The mix graph and every number in it come from reference/prototype.html:
+// The mix graph and every number in it come from the original prototype:
 //
 //   stems ─ trim (faders) ─┬─ kick, hat, clap, lead ─────────────┐
 //                          └─ bass, pad, arp ─ duck (kick pump) ─┴─ wall (lowpass) ─ room ─ compressor ─┬─ analyser

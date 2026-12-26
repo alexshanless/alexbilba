@@ -13,7 +13,7 @@ import { loadParams, type LabParams } from './tuning';
 
 // The party page: the club behind the text, scroll moving the camera between
 // six stops. Mounted into the current page so the hallway can hand over to it
-// without a page load. The readout and tuning panel show only with ?debug.
+// without a page load.
 
 const TEMPLATE = `
   <canvas id="world" aria-hidden="true"></canvas>
@@ -21,7 +21,6 @@ const TEMPLATE = `
   <div id="scrim" aria-hidden="true"></div>
   <main id="stage"></main>
   <div id="spacer" aria-hidden="true"></div>
-  <p id="hud" aria-live="off" hidden></p>
   <div id="probe-svh" class="probe" aria-hidden="true"></div>
   <div id="probe-lvh" class="probe" aria-hidden="true"></div>`;
 
@@ -34,8 +33,6 @@ export interface MountOptions {
   onWorld?: (world: World) => void;
   /** The 3D world to show. Defaults to the club. */
   world?: WorldFactory;
-  /** An extra line for the readout, such as the audio state. */
-  hudExtra?: () => string;
   /** Called when the tab hides or shows, after rendering stops or starts. */
   onVisibility?: (visible: boolean) => void;
   /** The player at the bottom: told the current stop, measured for layout. Text and scene stay above it. */
@@ -61,7 +58,6 @@ export function mountClub(options: MountOptions) {
   const scrim = $<HTMLElement>('scrim');
   const stage = $<HTMLElement>('stage');
   const spacer = $<HTMLElement>('spacer');
-  const hud = $<HTMLElement>('hud');
   const probeSmall = $<HTMLElement>('probe-svh');
   const probeLarge = $<HTMLElement>('probe-lvh');
 
@@ -256,11 +252,6 @@ export function mountClub(options: MountOptions) {
     drive?.setReducedMotion(reduced.matches);
   }
 
-  // The lab readout and tuning panel: off unless the address has ?debug.
-  const debug = new URLSearchParams(location.search).has('debug');
-  hud.hidden = !debug;
-  // The tuning panel is for development only: production builds leave it out entirely.
-  if (import.meta.env.DEV && debug) void import('./tuningPanel').then(({ mountTuningPanel }) => mountTuningPanel(params, applyParams));
   reduced.addEventListener('change', applyMotion);
   narrow.addEventListener('change', () => measure());
 
@@ -363,9 +354,7 @@ export function mountClub(options: MountOptions) {
   let resumed = true;
   /** Longest step one frame may take, s: only a debugger stop or a frozen tab comes near it. */
   const MAX_STEP = 1;
-  let hudAt = 0;
   let running = !document.hidden;
-  let manual = false;
   let road = 0;
   let scheduled = false;
   let lastInput = performance.now();
@@ -375,7 +364,7 @@ export function mountClub(options: MountOptions) {
   const restDriver = driver as PulseDriver & { sleep?: boolean };
 
   function schedule() {
-    if (scheduled || !running || manual) return;
+    if (scheduled || !running) return;
     scheduled = true;
     requestAnimationFrame(frame);
   }
@@ -434,7 +423,7 @@ export function mountClub(options: MountOptions) {
 
   function frame(now: number) {
     scheduled = false;
-    if (!running || manual) return;
+    if (!running) return;
     const idle = now - lastInput;
     // Long idle with the music on: the visuals come to rest; the music carries on.
     if (idle > IDLE_REST && !restDriver.sleep) restDriver.sleep = true;
@@ -453,15 +442,6 @@ export function mountClub(options: MountOptions) {
     drive?.setFrameBudget?.(fps);
     tick(now, dt);
 
-    if (debug && now - hudAt > 250) {
-      hudAt = now;
-      const s = drive?.stats();
-      hud.textContent = s
-        ? `${s.fps.toFixed(0)} fps · ${s.calls} calls · ${(s.triangles / 1000).toFixed(1)}k tris · DPR ${s.pixelRatio}\n` +
-          `stop ${shownStop + 1} · road ${road.toFixed(2)} · camera ${s.position.toFixed(2)} · ${s.speed.toFixed(2)}/s · fov ${s.fov.toFixed(1)} · ${s.scene} · ${motion.mode} · beat ${pulse.beat.toFixed(1)}${reduced.matches ? ' · reduced' : ''}` +
-          (options.hudExtra ? `\n${options.hudExtra()}` : '')
-        : 'WebGL unavailable';
-    }
     if (busy(now)) schedule();
     else resumed = true;
   }
@@ -478,76 +458,8 @@ export function mountClub(options: MountOptions) {
 
   schedule();
 
-  // ---- lab-only hooks for automated checks ----
-  const linear = Array.from({ length: 256 }, (_, v) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-
-  /**
-   * Steps the scene at a fixed frame rate without real time passing and returns
-   * the mean relative luminance of each tile of the canvas for every frame.
-   * Road position moves linearly from `from` to `to` over the run.
-   */
-  function sampleLuminance(seconds: number, fps: number, cols: number, rows: number, from: number, to: number, startBeat = 0, padsPerSecond = 0) {
-    if (!drive) return [];
-    manual = true;
-    drive.setAdaptive(false);
-    // A clock of its own, so a run can start at any beat (the LED wall changes every 8 bars).
-    const clock = new FakeClock();
-    clock.update(pulse, 0);
-    const gl = drive.gl();
-    const w = gl.drawingBufferWidth;
-    const h = gl.drawingBufferHeight;
-    const pixels = new Uint8Array(w * h * 4);
-    const frames: number[][] = [];
-    const dt = 1 / fps;
-    const count = Math.round(seconds * fps);
-    for (let f = 0; f < count; f++) {
-      clock.update(pulse, (startBeat * 60) / pulse.bpm + f * dt);
-      normalizeBands(pulse, dt);
-      drive.setTarget(from + (to - from) * (f / Math.max(1, count - 1)));
-      // Pad mashing: a full-strength hit this often; the world's limit decides what lands.
-      if (padsPerSecond > 0 && Math.floor(f * dt * padsPerSecond) !== Math.floor((f - 1) * dt * padsPerSecond)) drive.shockwave(1);
-      drive.render(pulse, dt);
-      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      const sums = new Float64Array(cols * rows);
-      const counts = new Uint32Array(cols * rows);
-      for (let py = 0; py < h; py += 4) {
-        const ty = Math.min(rows - 1, Math.floor(((h - 1 - py) / h) * rows));
-        for (let px = 0; px < w; px += 4) {
-          const k = (py * w + px) * 4;
-          const lum = 0.2126 * linear[pixels[k]] + 0.7152 * linear[pixels[k + 1]] + 0.0722 * linear[pixels[k + 2]];
-          const tile = ty * cols + Math.min(cols - 1, Math.floor((px / w) * cols));
-          sums[tile] += lum;
-          counts[tile]++;
-        }
-      }
-      frames.push(Array.from(sums, (sum, i) => sum / counts[i]));
-    }
-    manual = false;
-    drive.setAdaptive(true);
-    resumed = true;
-    wake();
-    return frames;
-  }
-
+  // ---- the page's handle on the club ----
   const lab = {
-    state: () => ({
-      y: scrollY,
-      road,
-      car: drive?.stats().position ?? 0,
-      speed: drive?.stats().speed ?? 0,
-      fov: drive?.stats().fov ?? 0,
-      mode: motion.mode,
-      layout,
-      opacity: sections.map((section) => Number(section.style.opacity)),
-      inert: sections.map((section) => section.inert),
-      wash: Number(wash.style.opacity),
-      washHeight,
-      canvas: [canvas.width, canvas.height],
-      beat: pulse.beat,
-    }),
     goTo: (stop: number) => {
       motion.goTo(stop);
       wake();
@@ -560,18 +472,9 @@ export function mountClub(options: MountOptions) {
       window.scrollTo(0, roadToScroll(layout, stop));
       drive?.setTarget(stop, true);
     },
-    sampleLuminance,
     get world() {
       return drive;
     },
-    pulse,
   };
-  // Hooks for automated checks: in dev, or with ?debug.
-  if (import.meta.env.DEV || debug) {
-    const hooks = Object.assign((window as unknown as { __lab?: object }).__lab ?? {}, { ...lab, fallBackToFlat });
-    // The world can change (2D fallback): read it live.
-    Object.defineProperty(hooks, 'world', { get: () => drive, configurable: true });
-    Object.assign(window, { __lab: hooks });
-  }
   return lab;
 }

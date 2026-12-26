@@ -2,7 +2,7 @@ import type { StemMix } from '../content/types';
 
 // INTERFACE. Jobs may read this file but not change it.
 //
-// The jog wheel and drum pads (SPEC 6). AudioEngine (src/audio/engine.ts)
+// The jog wheel and drum pads. AudioEngine (src/audio/engine.ts)
 // implements ToyAudioHost.
 
 export interface ToyAudioHost {

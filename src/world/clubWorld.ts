@@ -61,12 +61,10 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     composer?.setPixelRatio(renderer.getPixelRatio());
     composer?.setSize(width, height);
   }
-  // Development only: ?dpr=2&samples=4 renders as before, for side-by-side checks.
-  const lab = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
-  const adaptive = createAdaptiveDpr(renderer, sizeAll, lab?.has('dpr') ? Number(lab.get('dpr')) : undefined);
+  const adaptive = createAdaptiveDpr(renderer, sizeAll);
   /** Antialiasing samples for the desktop composer: 2 renders the same as 4 here (checked side by side).
    * The glow needs no change: UnrealBloomPass already works at half the canvas size. */
-  const SAMPLES = lab?.has('samples') ? Number(lab.get('samples')) : 2;
+  const SAMPLES = 2;
   let club: Club | null = null;
   let clubLoad: Promise<void> | null = null;
   let pendingShow: Parameters<Club['setShow']>[0] | null = null;
@@ -203,8 +201,6 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   }
   const walkAt = new Vector3();
   const walkLook = new Vector3();
-  /** Lab only: shifts the camera in the hallway, for checks with a moving camera. */
-  const hallNudge = new Vector3();
   const corner = new Vector3();
   /** The LED wall's corners on screen after the last frame, for the page's site screen. */
   let wallQuad: number[] | null = null;
@@ -288,7 +284,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       walkAt.copy(start.position);
       walkLook.copy(start.focus);
     }
-    camera.position.copy(walkAt).add(hallNudge);
+    camera.position.copy(walkAt);
     camera.lookAt(walkLook);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -379,7 +375,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       walkAt.lerp(p, hand);
       walkLook.lerp(look, hand);
       camera.clearViewOffset();
-      camera.position.copy(walkAt).add(hallNudge);
+      camera.position.copy(walkAt);
       camera.lookAt(walkLook);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -516,13 +512,5 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     setAdaptive: (on) => adaptive.setEnabled(on),
     setFrameBudget: (fps) => adaptive.setBudget(fps),
     setTooSlow: (handler) => adaptive.onTooSlow(handler),
-    /** Lab only: the scene graph, for checks that hide parts one at a time. */
-    debug: {
-      scene,
-      hallNudge,
-      get club() {
-        return club;
-      },
-    },
   } as World;
 }

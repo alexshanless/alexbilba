@@ -2,7 +2,7 @@ import type { Skin } from '../world/skin';
 
 // INTERFACE. Jobs may read this file but not change it.
 //
-// A skin changes the colors of the 3D worlds and the stereo bar (SPEC 6).
+// A skin changes the colors of the 3D worlds and the stereo bar.
 // The LED wall's shapes come from its era (src/world/eras.ts), not the skin.
 
 export type SkinId = 'cobalt' | 'tangerine' | 'jade' | 'blackout';

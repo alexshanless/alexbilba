@@ -1,6 +1,6 @@
-// Switches for content that is written but not yet confirmed for launch.
+// Switches for content that is written but not shown.
 
 export const features = {
-  /** Role history on /simple (SPEC 8). Off until Alex confirms it. */
+  /** Role history on /simple. */
   roleHistory: false,
 } as const;

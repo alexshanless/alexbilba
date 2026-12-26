@@ -1,6 +1,6 @@
 import type { StackGroup } from '../content/types';
 
-// Stack faders (SPEC 6 and 8): one labeled mixer fader per stack group. Each
+// Stack faders: one labeled mixer fader per stack group. Each
 // group names the stems it controls (StackGroup.stems). The page applies the
 // levels to the sound and the 3D scene; the bank only shows and reports them.
 

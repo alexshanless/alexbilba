@@ -17,7 +17,6 @@ export const site: SiteContent = {
       { label: 'LinkedIn', href: 'https://www.linkedin.com/in/alex-bilba-643898190/' },
       { label: 'Upwork', href: 'https://www.upwork.com/freelancers/~01905f084be42da06a' },
     ],
-    // Spelling not yet confirmed. Matches src/redesign/buildcoreContent.js.
     studio: 'Websense Studio',
   },
 
@@ -92,7 +91,7 @@ export const site: SiteContent = {
     },
   ],
 
-  // Confirm before launch (SPEC.md section 9).
+  // Role history: shown on /simple only when features.roleHistory is on.
   roles: [
     { org: 'BuildCore', title: 'Senior Project Manager', terms: 'Contract', from: 'June 2025', to: 'July 2026' },
     { org: 'Valorem', title: 'Senior UI/UX Designer and Project Manager', terms: 'Contract', from: 'May 2023', to: 'May 2025', note: 'Led a team of 5 developers' },

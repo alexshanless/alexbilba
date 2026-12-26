@@ -44,7 +44,6 @@ h1, p { margin: 0; }
 #portfolio:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #skip { position: absolute; z-index: 4; right: 16px; top: 10px; display: flex; gap: 14px; }
 #skip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; }
-#readout { position: absolute; z-index: 5; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 3px 8px; background: #000c; color: #fff; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
 
 /* The picture: fades up from black once it has drawn. */
 .hall-world, img.still { position: fixed; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s ease; }

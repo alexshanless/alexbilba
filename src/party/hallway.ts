@@ -6,7 +6,7 @@ import type { ScreenRect, World } from '../world/types';
 import stills from './stills.json';
 import { isSlowDevice, markSlowDevice } from '../world/slow';
 
-// The hallway at / and /party (SPEC 3). The page opens on near-black with the
+// The hallway at / and /party. The page opens on near-black with the
 // name, tagline and links; the 3D hallway loads at once and fades up from
 // black: light under the party door, its glowing sign, and the light switch
 // under its lamp. Flip it (sound starts, muffled): the bulb flickers once and
@@ -16,13 +16,12 @@ import { isSlowDevice, markSlowDevice } from '../world/slow';
 // The simple door opens on a calm light that fills the screen and becomes
 // /clean. Without WebGL, if loading fails, or with data saver on, still
 // renders of the 3D hallway stand in, with the same switch and doors.
-// ?debug shows the audio readout; ?nowebgl forces the stills.
+// ?nowebgl forces the stills.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hall = $('hall');
 const hint = $('hint');
 const paint = $('paint');
-const readout = $('readout');
 const switchButton = $<HTMLButtonElement>('switch');
 const partyDoor = $<HTMLButtonElement>('dParty');
 const simpleDoor = $<HTMLButtonElement>('dSimple');
@@ -36,12 +35,12 @@ const pulse = createPulse(118);
 const firstMix = site.sections[0].mix;
 /** /party#stack and the like: the section to open on. */
 const startSection = Math.max(0, site.sections.findIndex((section) => `#${section.id}` === location.hash));
-const debug = params.has('debug');
-readout.hidden = !debug;
 
 let near = 0;
 let armed = false;
 let touch = false;
+/** The switch was flipped from the keyboard (or a screen reader), so focus may follow on to the doors. */
+let flipByKey = false;
 /** Where the page is going, once a door is chosen. */
 let leaving: 'party' | 'simple' | null = null;
 /** 'loading' until the 3D hallway (or its stills) can be shown. */
@@ -277,12 +276,17 @@ function flipNow() {
     hint.classList.remove('by-switch', 'noticed');
     hint.removeAttribute('style');
     hint.textContent = 'Bulb’s dead. Take the flashlight and pick a door.';
-    // Keyboard and mouse: focus moves on to the doors. Touch has no focus to follow, and the ring would show.
-    if (!touch && (document.activeElement === switchButton || document.activeElement === document.body)) simpleDoor.focus({ preventScroll: true });
+    // Keyboard only: focus moves on to the doors. After a mouse or touch flip focus stays put, since
+    // some browsers (Safari, Firefox) would draw the keyboard ring round a door the script focused.
+    if (flipByKey && (document.activeElement === switchButton || document.activeElement === document.body)) simpleDoor.focus({ preventScroll: true });
   }, wait);
 }
 
-switchButton.addEventListener('click', lights);
+switchButton.addEventListener('click', (e) => {
+  // A click the keyboard made (Enter or Space) has no pointer behind it: detail is 0.
+  flipByKey = e.detail === 0;
+  lights();
+});
 hall.addEventListener('pointerdown', (e) => {
   touch = e.pointerType === 'touch';
   if (!lit) idle();
@@ -476,7 +480,6 @@ document.addEventListener('visibilitychange', () => {
 // The walk through a door runs at 60. Never more than 60, 30 when the window loses focus, and
 // nothing while the tab is hidden. Time is real time between drawn frames.
 let stopped = false;
-let readoutAt = 0;
 let lastDrawn = 0;
 /** The next frame follows a rest: its gap was not drawing time. */
 let resumed = true;
@@ -540,10 +543,6 @@ function frame(now: number) {
     // Most of the way through the simple door: the light becomes the page's background.
     if (leaving === 'simple' && progress >= 0.7) startFill(0.42);
   }
-  if (debug && now - readoutAt > 250) {
-    readoutAt = now;
-    readout.textContent = `${party.status()}\nnear ${near.toFixed(2)} · beat ${pulse.beat.toFixed(1)} · ${mode} · ${fps}/s`;
-  }
   schedule();
 }
 
@@ -577,7 +576,3 @@ const saveData = (navigator as Navigator & { connection?: { saveData?: boolean }
 if (saveData || params.has('nowebgl') || isSlowDevice() || typeof WebGLRenderingContext === 'undefined') useStills();
 else requestAnimationFrame(() => setTimeout(() => void start3d(), 0));
 
-// Hooks for automated checks: in dev, or with ?debug.
-if (import.meta.env.DEV || debug) {
-  Object.assign(window, { __lab: { party, pulse, near: () => near, torch, lights, enterParty, enterSimple, world: () => world, mode: () => mode } });
-}
