@@ -8,6 +8,7 @@ import { CLASSIC_HOME, getCanonicalUrl, getPageHead, PAGES, PARTY_ROUTES, SITE_O
 const routes = Object.keys(PAGES).filter((route) => !PARTY_ROUTES.includes(route));
 const headings = {
   '/': 'From business problems to',
+  '/clean': 'From business problems to',
   '/work': 'Selected work.',
   '/work/buildcore': 'From procurement to an integrated business operations platform.',
   '/work/platform-migration': 'Migrating a live B2B platform to serverless AWS',
@@ -82,7 +83,7 @@ for (const route of routes) {
   assert.equal(find('WebSite')['@id'], SITE_ORIGIN + '/#website');
   assert.equal(new Set(find('Person').sameAs).size, 2);
   assert(find('Person').sameAs.every((profile) => new URL(profile).protocol === 'https:'));
-  if (route === '/') {
+  if (route === '/' || route === '/clean') {
     assert.equal(find('ProfilePage').mainEntity['@id'], find('Person')['@id']);
     assert(!find('BreadcrumbList'));
   } else {
@@ -102,6 +103,38 @@ for (const route of routes) {
   assert(themeScript, 'Missing initial theme script');
   const digest = createHash('sha256').update(themeScript).digest('base64');
   assert(hostConfig.includes("'sha256-" + digest + "'"), 'Theme script must be permitted by the hosting CSP hash');
+}
+
+// ---- /clean: the old homepage, with a way to each of the hallway's other pages ----
+{
+  const html = await readFile('dist/clean/index.html', 'utf8');
+  const links = (label) => [...html.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter(([, , text]) => text.trim() === label);
+  assert.equal(links('full on party').length, 1, '/clean needs one full on party link');
+  assert.match(links('full on party')[0][1], /\bhref="\/party"/);
+  // In the header on wide screens, in the menu on phones.
+  assert(links('plain text').length >= 1 && links('plain text').every(([, attributes]) => attributes.includes('href="/simple"')), '/clean needs a plain text link');
+  assert(html.includes('<style>@view-transition { navigation: auto; }</style>'), '/clean must opt into the door fade');
+  // The sections the old /clean had keep landing: #intro, #buildcore, #projects, #stack, #approach, #contact.
+  for (const id of ['intro', 'buildcore', 'projects', 'stack', 'approach', 'contact', 'work', 'now']) {
+    assert(html.includes('id="' + id + '"'), '/clean is missing #' + id);
+  }
+  assert(!html.includes('\u2014'), 'Em dash on /clean');
+  assert(html.includes('Over three years, across two contracts with the same client'));
+  // Everything it loads up front, and the larger of the two screenshots.
+  let bytes = Buffer.byteLength(html);
+  const files = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1]);
+  for (const file of files) {
+    const source = await readFile('dist' + file, 'utf8');
+    bytes += Buffer.byteLength(source);
+    assert.doesNotMatch(source, /michroma|saira|#1426d9/i, 'Party styling in ' + file);
+    if (file.endsWith('.css')) {
+      for (const [, font] of source.matchAll(/url\((\/assets\/[^)]+\.woff2)\)/g)) bytes += (await readFile('dist' + font)).length;
+    }
+  }
+  bytes += (await readFile('dist/images/buildcore-dashboard.webp')).length;
+  const cleanLimit = 550_000;
+  assert(bytes < cleanLimit, '/clean exceeds ' + cleanLimit + ' bytes: ' + bytes);
+  console.log('/clean loads at most ' + bytes + ' bytes.');
 }
 
 // ---- the hallway and party: / and /party ----
@@ -242,10 +275,6 @@ async function verifyStaticPayload(route, html, limit) {
   if (route === '/simple') {
     assert.equal(faces.length, 0, '/simple must use system fonts');
     assert.equal(sizes.fonts, 0, '/simple must not request fonts');
-  } else {
-    const switches = [...html.matchAll(/<a\b([^>]*)>\s*Full on party\s*<\/a>/gi)];
-    assert.equal(switches.length, 1, 'Expected one Full on party link');
-    assert.match(switches[0][1], /\bhref=["']\/party["']/);
   }
   const bytes = Object.values(sizes).reduce((sum, size) => sum + size, 0);
   assert(bytes < limit, route + ' exceeded its byte limit: ' + bytes);
@@ -270,10 +299,8 @@ try {
   const { site, sectionIds } = await server.ssrLoadModule('/src/content/site.ts');
   const { staticPages } = await server.ssrLoadModule('/src/pages/static-entry.ts');
   const { renderSimplePage } = await server.ssrLoadModule('/src/pages/simple/render.ts');
-  const { renderCleanPage } = await server.ssrLoadModule('/src/pages/clean/render.ts');
   const options = { roleHistory: true, origin: SITE_ORIGIN };
   const withHistory = renderSimplePage(options);
-  const clean = renderCleanPage(options);
   for (const [route, meta] of Object.entries(staticPages)) {
     const html = await readFile('dist' + route + '/index.html', 'utf8');
     assert(html.includes('<title>' + meta.title + '</title>'));
@@ -289,23 +316,10 @@ try {
     await checkShareImage(html, route);
     assert.deepEqual([...html.matchAll(/<section id="([^"]+)"/g)].map(m => m[1]), sectionIds);
     for (const role of site.roles) {
-      assert(!html.includes(role.title) && !clean.includes(role.title));
+      assert(!html.includes(role.title));
       for (const field of Object.values(role)) assert(withHistory.includes(field));
     }
-    if (route === '/clean') {
-      const sections = [...html.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)];
-      assert.equal(sections.length, 6);
-      sections.forEach(([, body], i) => {
-        assert.equal([...body.matchAll(/<figure class="art">\s*<svg\b/g)].length, 1, sectionIds[i]);
-        // The art has no year or era caption; years appear only in the client project list.
-        const art = body.slice(body.indexOf('<figure class="art">'));
-        assert(!art.includes('<figcaption'), sectionIds[i] + ': no caption under the art');
-        assert(!/\b(19|20)\d\d\b|Today/.test(art.replace(/<svg[\s\S]*?<\/svg>/, '')), sectionIds[i] + ': no year beside the art');
-      });
-      assert.equal([...html.matchAll(/<h3>Services<\/h3>/g)].length, 1);
-      assert.match(html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '', /light-dark\(|prefers-color-scheme\s*:\s*dark/);
-    }
-    await verifyStaticPayload(route, html, route === '/simple' ? 50_000 : 200_000);
+    await verifyStaticPayload(route, html, 50_000);
     if (meta.canonical === route) routes.push(route);
   }
 } finally {
@@ -326,7 +340,7 @@ for (const text of [...titles, ...descriptions]) assert(!text.includes('\u2014')
 for (const file of (await readdir('dist', { recursive: true })).filter((name) => name.endsWith('.html'))) {
   const html = await readFile('dist/' + file, 'utf8');
   if (file === '404.html') continue;
-  assert.equal(/content="noindex"/.test(html), isPreview && !/^(simple|clean)\//.test(file), 'Indexing directive on ' + file);
+  assert.equal(/content="noindex"/.test(html), isPreview && !/^simple\//.test(file), 'Indexing directive on ' + file);
 }
 const previewHeaders = await readFile('dist/_headers', 'utf8').catch(() => '');
 assert.equal(previewHeaders.includes('X-Robots-Tag: noindex'), isPreview, 'Previews, and only previews, send X-Robots-Tag: noindex');

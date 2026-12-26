@@ -30,6 +30,11 @@ export interface Pulse {
   scratch: number;
   /** False while paused or before sound starts. Visuals hold still. */
   running: boolean;
+  /**
+   * 0 while the music plays, easing to 1 within a second of a pause. Anything that moves
+   * on its own clock scales its step by (1 - rest); lights dim a little with it.
+   */
+  rest: number;
 }
 
 export interface PulseDriver {
@@ -50,6 +55,7 @@ export function createPulse(bpm = 118): Pulse {
     level: 0,
     scratch: 0,
     running: false,
+    rest: 0,
   };
 }
 

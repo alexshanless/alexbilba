@@ -1,0 +1,83 @@
+/* The Stack groups (src/stack/glow.ts sets --glow, --fade, --quiet and --focus every frame).
+   At rest: white skills, the heading's line in the group's color (--g). In focus the skills turn the
+   group's color itself, at any fader level, with a soft halo that follows the level and the music;
+   near 0 they turn grey; while another group is in focus they dim a little. Every state keeps the
+   skills above 4.5:1. */
+.stack-group { --glow: 0; --fade: 0; --quiet: 0; --focus: 0; --g-ink: var(--g); }
+.stack-group h3 { border-top-color: color-mix(in srgb, #8a8d98 calc(var(--quiet) * 100%), var(--g)); }
+.stack-group .tools {
+  /* White, toward the group's color in focus, toward grey as it goes quiet or dims. */
+  color: color-mix(in srgb, #a9acb7 calc(var(--fade) * 100%), color-mix(in srgb, var(--g-ink) calc(var(--focus) * 100%), #fff));
+  text-shadow: 0 0 calc(var(--glow) * 18px) color-mix(in srgb, var(--g) calc(var(--glow) * 55%), transparent);
+}
+.stack-group .tools li { display: inline; }
+.stack-group .tools li:not(:last-child)::after { content: ', '; }
+.stack-group .fader-place:empty { display: none; }
+.stack-group .fader-place { margin-top: 12px; }
+
+/* The fader strips in the group's color: the groove lights in it; in focus the strip glows a little. */
+.fader-strip { --focus: 0; --quiet: 0; border-radius: 12px; background: color-mix(in srgb, var(--fd-accent) calc(var(--focus) * 14%), transparent); }
+
+/* Phones: each fader lies flat under its group, a label and value either side. */
+.fader-strip.is-flat {
+  grid-template-columns: auto minmax(0, 1fr) 3.4em;
+  align-items: center;
+  justify-items: stretch;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  text-align: left;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(color-mix(in srgb, var(--fd-accent) calc(var(--focus) * 14%), transparent), color-mix(in srgb, var(--fd-accent) calc(var(--focus) * 14%), transparent)) padding-box,
+    linear-gradient(180deg, rgb(34 37 46 / .78), rgb(8 9 12 / .9)) padding-box,
+    linear-gradient(180deg, #c9cdd3, #5a5f67 45%, #2e3238 55%, #9aa0a8) border-box;
+  color: #fff;
+  font: 400 14px/1.3 Saira, system-ui, sans-serif;
+}
+.fader-strip.is-flat + .fader-strip { box-shadow: none; }
+.fader-strip.is-flat span { text-align: right; }
+.fader-strip.is-flat small { grid-column: 1 / -1; min-height: 0; }
+.fader-strip.is-flat input {
+  writing-mode: horizontal-tb;
+  direction: ltr;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  cursor: ew-resize;
+}
+.fader-strip.is-flat input::-webkit-slider-runnable-track {
+  width: auto;
+  height: 8px;
+  background: linear-gradient(to right, var(--fd-accent) var(--v, 100%), #050608 var(--v, 100%));
+}
+.fader-strip.is-flat input::-moz-range-track { width: auto; height: 8px; }
+.fader-strip.is-flat input::-moz-range-progress { width: auto; height: 8px; }
+.fader-strip.is-flat input::-webkit-slider-thumb {
+  width: 20px;
+  height: 36px;
+  margin-left: 0;
+  margin-top: -14px;
+  background:
+    linear-gradient(90deg, transparent 9px, #23262c 9px 11px, transparent 11px),
+    linear-gradient(90deg, #f1f3f6, #a9afb7 48%, #8a9099 52%, #d3d7dc);
+}
+.fader-strip.is-flat input::-moz-range-thumb {
+  width: 20px;
+  height: 36px;
+  background:
+    linear-gradient(90deg, transparent 9px, #23262c 9px 11px, transparent 11px),
+    linear-gradient(90deg, #f1f3f6, #a9afb7 48%, #8a9099 52%, #d3d7dc);
+}
+/* With the faders under their groups, the bank keeps only Reset. */
+.fader-bank.is-split {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.fader-bank.is-split button { margin-top: 0; }

@@ -2,167 +2,201 @@ import { discCopy, moveCopy, visibleSlot } from './motion';
 import type { MountDiscShelf } from './types';
 import './discs.css';
 
+/** The disc's slide out of its sleeve, then its flight to the player, ms. Under 1.5 s in all. */
+const SLIDE_MS = 260;
+const FLY_MS = 520;
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+};
+
 export const mountDiscShelf: MountDiscShelf = (host, options) => {
-  const element = document.createElement('div');
-  element.className = 'disc-shelf';
-  element.setAttribute('role', 'group');
-  element.setAttribute('aria-label', 'Project discs');
-  const tray = document.createElement('div');
-  tray.className = 'disc-tray';
-  const ejectButton = document.createElement('button');
-  ejectButton.type = 'button';
-  ejectButton.textContent = 'Eject';
-  ejectButton.hidden = true;
-  tray.append(ejectButton);
-  options.slot.append(tray);
+  const { projects } = options;
+  const element = el('div', 'crate-wrap');
+
+  // ---- the four sleeves ----
+  const crate = el('ul', 'crate');
+  crate.setAttribute('aria-label', 'Client projects');
+  const buttons = projects.map((project) => {
+    const item = el('li', 'record');
+    item.style.setProperty('--sleeve', project.brand.sleeve);
+    item.style.setProperty('--sleeve-ink', project.brand.ink);
+    const button = el('button', 'record-pick');
+    button.type = 'button';
+    button.dataset.project = project.id;
+    button.setAttribute('aria-pressed', 'false');
+    const art = el('span', 'record-art');
+    art.setAttribute('aria-hidden', 'true');
+    const disc = el('span', 'record-disc');
+    // On the disc itself, so the copy that flies to the player keeps its label colors.
+    disc.style.setProperty('--sleeve', project.brand.sleeve);
+    disc.style.setProperty('--sleeve-ink', project.brand.ink);
+    const sleeve = el('span', 'record-sleeve');
+    const logo = new Image();
+    logo.src = project.logo;
+    logo.alt = '';
+    logo.decoding = 'async';
+    logo.loading = 'lazy';
+    sleeve.append(logo);
+    art.append(disc, sleeve);
+    const name = el('span', 'record-name', project.name);
+    button.append(art, name);
+    if (project.year !== null) button.append(el('span', 'record-year', String(project.year)));
+    item.append(button);
+    crate.append(item);
+    return button;
+  });
+
+  // ---- the picked record's details ----
+  const details = el('div', 'record-details');
+  details.hidden = true;
+  const meta = el('p', 'record-meta');
+  const title = el('h3', 'record-title');
+  title.tabIndex = -1;
+  const body = el('p', 'record-body');
+  const tools = el('ul', 'record-tools');
+  tools.setAttribute('aria-label', 'Tools');
+  const actions = el('div', 'actions');
+  const visit = el('a', 'btn', 'Visit site');
+  visit.target = '_blank';
+  visit.rel = 'noopener';
+  const back = el('button', 'btn alt', 'Back to all projects');
+  back.type = 'button';
+  actions.append(visit, back);
+  const nav = el('div', 'record-nav');
+  const prev = el('button', 'record-step', 'Previous');
+  prev.type = 'button';
+  const count = el('span', 'record-count');
+  const next = el('button', 'record-step', 'Next');
+  next.type = 'button';
+  nav.append(prev, count, next);
+  details.append(meta, title, body, tools, actions, nav);
+  element.append(crate, ...(options.crateFooter ? [options.crateFooter] : []), details);
   host.append(element);
 
-  let loaded: string | null = null;
+  let loaded: number | null = null;
   let copy: HTMLElement | null = null;
-  let drag: { button: HTMLButtonElement; pointer: number; x: number; y: number; moved: boolean } | null = null;
-  let suppressClick: HTMLButtonElement | null = null;
-  const buttons = new Map<string, HTMLButtonElement>();
   const listeners = new AbortController();
   const { signal } = listeners;
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Phones: Visit site right under the name, so it shows without scrolling.
+  // The node moves (not just the paint), so the tab order matches what you see.
+  const phone = matchMedia('(max-width: 899px)');
+  const placeActions = () => (phone.matches ? title.after(actions) : tools.after(actions));
+  placeActions();
+  phone.addEventListener('change', placeActions, { signal });
 
   function clearCopy() {
-    copy?.getAnimations().forEach(animation => animation.cancel());
+    copy?.getAnimations().forEach((animation) => animation.cancel());
     copy?.remove();
     copy = null;
   }
 
-  function release() {
-    if (drag?.button.hasPointerCapture(drag.pointer)) drag.button.releasePointerCapture(drag.pointer);
-    drag = null;
+  function fill(index: number) {
+    const project = projects[index];
+    meta.textContent = [project.year, project.industry].filter((part) => part !== null).join(' · ');
+    title.textContent = project.name;
+    body.textContent = project.body ?? '';
+    body.hidden = !project.body;
+    tools.replaceChildren(...project.tools.map((tool) => el('li', '', tool)));
+    tools.hidden = !project.tools.length;
+    visit.href = project.link;
+    visit.setAttribute('aria-label', `Visit the ${project.name} site (opens in a new tab)`);
+    count.textContent = `${index + 1} / ${projects.length}`;
+    prev.setAttribute('aria-label', `Previous project: ${projects[(index + projects.length - 1) % projects.length].name}`);
+    next.setAttribute('aria-label', `Next project: ${projects[(index + 1) % projects.length].name}`);
   }
 
-  function load(id: string) {
-    const button = buttons.get(id);
-    if (!button || id === loaded) return;
-    release();
-    // A disc dropped on the slot flies on from where it was let go.
-    const dragged = copy;
-    copy = null;
-    dragged?.getAnimations().forEach(animation => animation.cancel());
-    const face = button.firstElementChild as HTMLElement;
-    const target = visibleSlot(options.slot);
-    if (target && !matchMedia('(prefers-reduced-motion: reduce)').matches && face.getBoundingClientRect().width) {
-      copy = dragged ?? discCopy(face);
-      // The copy's left/top/size are the shelf position; transforms are relative to it.
-      const left = parseFloat(copy.style.left);
-      const top = parseFloat(copy.style.top);
-      const width = parseFloat(copy.style.width);
-      const height = parseFloat(copy.style.height);
-      const x = target.x + target.width / 2 - left - width / 2;
-      const y = target.y + target.height / 2 - top - height / 2;
-      moveCopy(copy, 'translate(' + x + 'px, ' + y + 'px) scale(' + 20 / width + ')', 450);
-    } else dragged?.remove();
-    if (loaded !== null) buttons.get(loaded)?.setAttribute('aria-pressed', 'false');
-    loaded = id;
-    button.setAttribute('aria-pressed', 'true');
-    ejectButton.setAttribute('aria-label', 'Eject ' + face.textContent);
-    ejectButton.hidden = false;
+  /** The details in place of the sleeves, or the sleeves back. */
+  function view(showDetails: boolean, focus: boolean) {
+    crate.hidden = showDetails;
+    if (options.crateFooter) options.crateFooter.hidden = showDetails;
+    details.hidden = !showDetails;
+    if (!focus) return;
+    if (showDetails) title.focus({ preventScroll: true });
+    else if (loaded !== null) buttons[loaded].focus({ preventScroll: true });
+    else buttons[0].focus({ preventScroll: true });
   }
 
-  function eject() {
-    if (loaded === null) return;
-    release();
+  /** The disc slides out of its sleeve, then flies to the player. */
+  function fly(index: number) {
     clearCopy();
-    const button = buttons.get(loaded);
-    button?.setAttribute('aria-pressed', 'false');
-    loaded = null;
-    ejectButton.hidden = true;
-    button?.focus({ preventScroll: true });
+    const face = buttons[index].querySelector<HTMLElement>('.record-disc');
+    const target = visibleSlot(options.slot);
+    if (!face || !target || still() || !face.getBoundingClientRect().width) return;
+    copy = discCopy(face);
+    const rect = face.getBoundingClientRect();
+    const x = target.x + target.width / 2 - rect.left - rect.width / 2;
+    const y = target.y + target.height / 2 - rect.top - rect.height / 2;
+    const out = `translate(${rect.width * 0.45}px, 0)`;
+    if (!copy.animate) return clearCopy();
+    const slide = copy.animate([{ transform: 'none' }, { transform: out }], { duration: SLIDE_MS, easing: 'ease-out', fill: 'forwards' });
+    const own = copy;
+    slide.onfinish = () => {
+      if (copy !== own) return;
+      own.style.transform = out;
+      moveCopy(own, `translate(${x}px, ${y}px) scale(${20 / rect.width}) rotate(200deg)`, FLY_MS);
+      copy = null;
+    };
   }
 
-  ejectButton.addEventListener('click', () => {
-    eject();
-    options.onChange(null);
-  }, { signal });
+  function load(id: string, fromPage = true) {
+    const index = projects.findIndex((project) => project.id === id);
+    if (index < 0) return;
+    const changed = index !== loaded;
+    if (changed) fly(index);
+    if (loaded !== null) buttons[loaded].setAttribute('aria-pressed', 'false');
+    loaded = index;
+    buttons[index].setAttribute('aria-pressed', 'true');
+    element.dataset.loaded = projects[index].id;
+    fill(index);
+    view(true, !fromPage);
+  }
 
-  for (const project of options.projects) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-label', 'Load ' + project.name + ', ' + project.year);
-    button.setAttribute('aria-pressed', 'false');
-    const face = document.createElement('span');
-    face.className = 'disc-face';
-    const label = document.createElement('span');
-    label.textContent = project.name;
-    face.append(label);
-    button.append(face);
-    element.append(button);
-    buttons.set(project.id, button);
+  function eject(focus = false) {
+    if (loaded === null) return;
+    clearCopy();
+    buttons[loaded].setAttribute('aria-pressed', 'false');
+    const was = loaded;
+    loaded = null;
+    delete element.dataset.loaded;
+    view(false, false);
+    if (focus) buttons[was].focus({ preventScroll: true });
+  }
 
-    // A toggle: pressing the loaded disc ejects it, as its pressed state says.
-    function select() {
-      if (loaded === project.id) {
-        eject();
-        options.onChange(null);
+  buttons.forEach((button, index) => {
+    button.addEventListener('click', () => {
+      if (loaded === index) {
+        // The loaded record: its details again.
+        view(true, true);
         return;
       }
-      load(project.id);
-      options.onChange(project.id);
-    }
-    button.addEventListener('click', event => {
-      // A captured pointer can generate a click even after an unsuccessful drop.
-      if (event.detail === 0 || suppressClick !== button) select();
-      suppressClick = null;
+      load(projects[index].id, false);
+      options.onChange(projects[index].id);
     }, { signal });
-    button.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || drag) return;
-      suppressClick = null;
-      if (loaded === project.id) return;
-      clearCopy();
-      drag = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-      button.setPointerCapture(event.pointerId);
-    }, { signal });
-
-    function track(event: PointerEvent) {
-      if (!drag || drag.button !== button || drag.pointer !== event.pointerId) return false;
-      const dx = event.clientX - drag.x;
-      const dy = event.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) < 8) return false;
-      drag.moved = true;
-      suppressClick = button;
-      copy ??= discCopy(face);
-      copy.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
-      return true;
-    }
-    button.addEventListener('pointermove', track, { signal });
-    button.addEventListener('pointerup', event => {
-      if (drag?.pointer !== event.pointerId || drag.button !== button) return;
-      const moved = track(event);
-      release();
-      if (!moved) return;
-      const rect = visibleSlot(options.slot);
-      if (rect) {
-        const dx = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right);
-        const dy = Math.max(rect.top - event.clientY, 0, event.clientY - rect.bottom);
-        if (Math.hypot(dx, dy) <= 40) {
-          select();
-          return;
-        }
-      }
-      if (copy) moveCopy(copy, 'none', 220);
-    }, { signal });
-    const cancel = (event: PointerEvent) => {
-      if (drag?.pointer !== event.pointerId || drag.button !== button) return;
-      release();
-      clearCopy();
-    };
-    button.addEventListener('pointercancel', cancel, { signal });
-    button.addEventListener('lostpointercapture', cancel, { signal });
-  }
+  });
+  back.addEventListener('click', () => view(false, true), { signal });
+  const step = (by: number) => {
+    const index = ((loaded ?? 0) + by + projects.length) % projects.length;
+    load(projects[index].id, false);
+    options.onChange(projects[index].id);
+  };
+  prev.addEventListener('click', () => step(-1), { signal });
+  next.addEventListener('click', () => step(1), { signal });
 
   return {
-    element, get loaded() { return loaded; }, load, eject,
+    element,
+    get loaded() {
+      return loaded === null ? null : projects[loaded].id;
+    },
+    load: (id) => load(id, true),
+    eject: () => eject(false),
     destroy() {
       listeners.abort();
-      release();
       clearCopy();
-      buttons.clear();
-      tray.remove();
       element.remove();
     },
   };

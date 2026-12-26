@@ -68,6 +68,11 @@ export class AudioEngine implements ToyAudioHost {
   private roomTarget = 0.12;
   private volume = 0.7;
   private muted = false;
+  /** Paused by the listener: the context is suspended and stays so until play(). */
+  private pausedFlag = false;
+  /** While the sound comes back: audio time of the beat it lands on. Null otherwise. */
+  resumeAt: number | null = null;
+  private landing = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   private quietUntil = 0;
   /** After hush(): the hallway no longer moves the sound. */
@@ -210,6 +215,27 @@ export class AudioEngine implements ToyAudioHost {
     const out = new AudioBuffer({ length: Math.round(seconds * rate), sampleRate: rate, numberOfChannels: 1 });
     out.copyToChannel(rendered.getChannelData(0).subarray(Math.round(engine.t0 * rate), Math.round(engine.t0 * rate) + out.length), 0);
     return out;
+  }
+
+  /**
+   * One loop of a fresh source with this mix, rendered offline (no user gesture needed), raw.
+   * For pictures of the music, such as the player's waveform; low sample rates are fine.
+   */
+  static async renderSection(source: TrackSource, mix: StemMix, rate = 16000): Promise<Float32Array> {
+    const LEAD = 0.08;
+    const seconds = source.barsPerLoop * 4 * (60 / source.bpm);
+    const offline = new OfflineAudioContext(1, Math.ceil((seconds + LEAD) * rate), rate);
+    const engine = new AudioEngine(offline, source, { raw: true });
+    engine.place = 'room';
+    engine.wall.frequency.value = Math.min(OPEN_HZ, rate / 2 - 1);
+    engine.wall.Q.value = 0.5;
+    engine.room.gain.value = ROOM_GAIN;
+    for (const stem of STEMS) engine.buses[stem].gain.value = mix[stem];
+    engine.start();
+    engine.pump(seconds + LEAD);
+    const rendered = await offline.startRendering();
+    const from = Math.round(engine.t0 * rate);
+    return rendered.getChannelData(0).slice(from, from + Math.round(seconds * rate));
   }
 
   get beatLength() {
@@ -433,16 +459,82 @@ export class AudioEngine implements ToyAudioHost {
   }
 
   private applyVolume() {
-    this.volumeNode.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.volume, this.ctx.currentTime, 0.02);
+    const g = this.volumeNode.gain;
+    const t = this.ctx.currentTime;
+    const level = this.muted ? 0 : this.volume * this.volume;
+    // Coming back from a pause: hold silence until the landing beat, then in over 6 ms.
+    if (this.resumeAt !== null && t < this.resumeAt) {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(0, t);
+      g.setValueAtTime(0, this.resumeAt);
+      g.linearRampToValueAtTime(level, this.resumeAt + 0.006);
+      return;
+    }
+    g.setTargetAtTime(level, t, 0.02);
   }
 
-  /** Pause. The audio clock stops with it, so resuming picks up exactly in time. */
+  get paused() {
+    return this.pausedFlag;
+  }
+
+  /**
+   * Pause: a quick fade, then the context stops, and the audio clock with it.
+   * Hiding the page suspends too (suspend()); only play() undoes a pause.
+   */
+  async pause() {
+    if (this.pausedFlag) return;
+    this.pausedFlag = true;
+    this.resumeAt = null;
+    const g = this.volumeNode.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0, t + 0.06);
+    await new Promise((r) => setTimeout(r, 80));
+    // Pressed play again during the fade: stay running.
+    if (this.pausedFlag) await this.suspend();
+  }
+
+  /**
+   * Play after a pause: the music comes back in on a beat at least `lead` seconds away,
+   * so the visuals can catch up to it. resumeAt says which.
+   */
+  async play(lead = 0.6) {
+    if (!this.pausedFlag) return;
+    this.pausedFlag = false;
+    await this.resumeQuiet(lead);
+  }
+
+  /** Suspend without pausing (the page is hidden). */
   async suspend() {
     if (this.ctx instanceof AudioContext && this.ctx.state === 'running') await this.ctx.suspend();
   }
 
-  async resume() {
-    if (this.ctx instanceof AudioContext && this.ctx.state !== 'running') await this.ctx.resume();
+  /** Back from a hidden page or an interruption. Does nothing while paused. */
+  async resume(lead = 0.6) {
+    if (this.pausedFlag) return;
+    await this.resumeQuiet(lead);
+  }
+
+  private async resumeQuiet(lead: number) {
+    if (this.ctx instanceof AudioContext && this.ctx.state !== 'running') {
+      // Silent from the first resumed sample; the gain opens on the landing beat.
+      this.volumeNode.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.volumeNode.gain.setValueAtTime(0, this.ctx.currentTime);
+      const beat = this.beatLength;
+      const at = this.ctx.currentTime + lead;
+      this.resumeAt = this.t0 + Math.ceil((at - this.t0) / beat) * beat;
+      const landing = ++this.landing;
+      await this.ctx.resume();
+      if (landing !== this.landing || this.pausedFlag) return;
+      this.applyVolume();
+      const wait = (this.resumeAt - this.ctx.currentTime + 0.05) * 1000;
+      setTimeout(() => {
+        if (landing === this.landing) this.resumeAt = null;
+      }, Math.max(0, wait));
+    } else {
+      this.applyVolume();
+    }
   }
 
   // ---- what the visuals read ----

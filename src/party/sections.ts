@@ -1,4 +1,5 @@
 import type { Section, SiteContent } from '../content/types';
+import { STACK_COLORS } from '../stack/colors';
 
 // Plain DOM rendering of the content for the lab. The real party UI comes later.
 
@@ -8,11 +9,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return node;
 }
 
-function body(section: Section): Node[] {
+function body(section: Section, content: SiteContent): Node[] {
   switch (section.id) {
     case 'intro':
       return [
         el('p', { className: 'lede' }, section.lede),
+        el('p', { className: 'why' }, section.why),
         el('div', { className: 'actions' }, ...section.jumps.map((jump, i) => {
           const button = el('button', { type: 'button', className: i ? 'btn alt' : 'btn' }, jump.label);
           button.dataset.to = jump.to;
@@ -26,19 +28,21 @@ function body(section: Section): Node[] {
           el('a', { className: i ? 'btn alt' : 'btn', href: link.href }, link.label))),
       ];
     case 'projects':
-      return [
-        el('ul', { className: 'projects' }, ...section.projects.map((project) =>
-        el('li', {}, el('a', { href: project.href },
-          el('span', { className: 'year' }, String(project.year)),
-          el('b', {}, project.name),
-          el('span', { className: 'summary' }, project.summary))))),
-        // The project discs mount here (src/discs). The list above stays readable without them.
-        el('div', { className: 'disc-host' }),
-      ];
+      // The project records mount here (src/discs): sleeves, then the picked one's details.
+      return [el('div', { className: 'disc-host' })];
     case 'stack':
       return [
-        el('div', { className: 'grid' }, ...section.groups.map((group) =>
-          el('div', {}, el('h3', {}, group.name), el('p', {}, group.tools.join(', '))))),
+        // Each group in its color (the heading's line, its fader, meter and lights); its skills stay white
+        // and glow together, never one by one. On phones its fader moves into the group's own slot.
+        el('div', { className: 'grid stack-groups' }, ...section.groups.map((group, i) => {
+          const node = el('div', { className: 'stack-group' },
+            el('h3', {}, group.name),
+            el('ul', { className: 'tools' }, ...group.tools.map((tool) => el('li', {}, tool))),
+            el('div', { className: 'fader-place' }));
+          node.dataset.group = String(i);
+          node.style.setProperty('--g', STACK_COLORS[i] ?? '#ffffff');
+          return node;
+        })),
         // The mixer faders mount here (src/faders).
         el('div', { className: 'fader-host' }),
       ];
@@ -49,6 +53,12 @@ function body(section: Section): Node[] {
       return [
         el('a', { className: 'mail', href: `mailto:${section.email}` }, section.email),
         el('p', { className: 'lede' }, section.lede),
+        // LinkedIn and Upwork, from the person's profiles (the same as the site's metadata).
+        el('div', { className: 'actions' }, ...content.person.social.map((link) => {
+          const a = el('a', { className: 'btn alt', href: link.href, target: '_blank', rel: 'noopener' }, link.label);
+          a.setAttribute('aria-label', `${link.label} (opens in a new tab)`);
+          return a;
+        })),
       ];
   }
 }
@@ -59,7 +69,7 @@ export function renderSections(root: HTMLElement, content: SiteContent) {
       el('div', { className: 'copy' },
         el('p', { className: 'kicker' }, `${i + 1} / ${section.track}`),
         el('h2', {}, section.title),
-        ...body(section)));
+        ...body(section, content)));
     node.setAttribute('aria-label', section.track);
     return node;
   });

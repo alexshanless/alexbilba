@@ -4,6 +4,7 @@ import { site } from '../content/site';
 import { createPulse } from '../pulse/pulse';
 import type { ScreenRect, World } from '../world/types';
 import stills from './stills.json';
+import { isSlowDevice, markSlowDevice } from '../world/slow';
 
 // The hallway at / and /party (SPEC 3). The page opens on near-black with the
 // name, tagline and links; the 3D hallway loads at once and fades up from
@@ -25,8 +26,8 @@ const readout = $('readout');
 const switchButton = $<HTMLButtonElement>('switch');
 const partyDoor = $<HTMLButtonElement>('dParty');
 const simpleDoor = $<HTMLButtonElement>('dSimple');
+const portfolio = $<HTMLAnchorElement>('portfolio');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const params = new URLSearchParams(location.search);
 
@@ -68,6 +69,7 @@ async function start3d() {
     world = createClubWorld(worldCanvas, site.sections.map((section) => section.track), loadParams(), { entrance: true });
     world.resize(innerWidth, innerHeight);
     world.setCompact(matchMedia('(max-width: 899px)').matches);
+    world.setTooSlow?.(hallTooSlow);
     await world.entrance!.ready;
     if (leaving) return;
     // One frame drawn before the fade starts, so it fades up on the picture, not on an empty canvas.
@@ -76,6 +78,7 @@ async function start3d() {
     hall.classList.add('three');
     placeAll();
     requestAnimationFrame(() => worldCanvas?.classList.add('up'));
+    wakeHall(FADE_MS);
     ready();
   } catch (error) {
     // No WebGL or the assets failed: still renders of the same hallway.
@@ -85,6 +88,25 @@ async function start3d() {
     world = null;
     useStills();
   }
+}
+
+/**
+ * The 3D hallway runs under 15 frames a second even at its lowest quality: the stills of the same
+ * hallway take over, switch and doors as they were. The club then starts on its 2D wall. Once the
+ * walk through the party door has begun, the club's own check decides instead.
+ */
+function hallTooSlow(): boolean {
+  if (leaving || mode !== 'three' || !world) return false;
+  markSlowDevice();
+  console.warn('The 3D hallway is too slow on this device: switching to the stills.');
+  world.dispose();
+  worldCanvas?.remove();
+  worldCanvas = null;
+  world = null;
+  hall.classList.remove('three');
+  mode = 'loading';
+  useStills();
+  return true;
 }
 
 /** The hallway is on screen: the hint, /clean fetched ahead, and a flip that came early. */
@@ -99,33 +121,39 @@ function ready() {
   if (flippedEarly) setTimeout(flipNow, calm.matches ? 0 : 900);
 }
 
-// ---- before the flip: the hint sits by the switch, and after 5 quiet seconds its lamp beckons ----
+// ---- before the flip: the hint sits by the switch; after 5 quiet seconds it brightens, once, and stays ----
+// Nothing in the picture pulses for attention: a light that swells pushes the wall in and out of bloom.
 let idleTimer = 0;
-let beckoning = false;
-function beckon(on: boolean) {
-  if (beckoning === on) return;
-  beckoning = on;
-  world?.entrance?.beckon(on);
-  hall.classList.toggle('beckon', on);
-}
 /** Restarts the 5 seconds: on load, and on any tap, click or key before the flip. */
 function idle() {
   clearTimeout(idleTimer);
-  beckon(false);
-  if (lit || flipping || flippedEarly || leaving) return;
+  if (lit || flipping || flippedEarly || leaving || hint.classList.contains('noticed')) return;
   idleTimer = window.setTimeout(() => {
-    if (!lit && !flipping && !flippedEarly && !leaving) beckon(true);
+    if (!lit && !flipping && !flippedEarly && !leaving) hint.classList.add('noticed');
   }, 5000);
 }
 
 /** Under the switch, centred on it, as wide as the wall between the doors allows (wider on phones, over the dark doors). */
 function placeHint() {
-  if (!hint.classList.contains('by-switch')) return;
   const s = switchButton.getBoundingClientRect();
+  if (!hint.classList.contains('by-switch')) {
+    // After the flip the hint goes to the bottom: the button takes its place under the switch.
+    if (mode !== 'loading') placePortfolio(s.left + s.width / 2, s.bottom + 14);
+    return;
+  }
   const gap = partyDoor.getBoundingClientRect().left - simpleDoor.getBoundingClientRect().right;
   const width = Math.min(innerWidth - 32, Math.max(240, gap - 24));
   const left = clamp(s.left + s.width / 2, 16 + width / 2, innerWidth - 16 - width / 2);
   Object.assign(hint.style, { left: `${left}px`, top: `${s.bottom + 12}px`, maxWidth: `${width}px` });
+  placePortfolio(left, hint.getBoundingClientRect().bottom + 12);
+}
+
+/** The "View portfolio" button, centred at x, its top at y, kept on screen above the bottom hint. */
+function placePortfolio(x: number, y: number) {
+  const w = portfolio.offsetWidth;
+  const left = clamp(x, 16 + w / 2, innerWidth - 16 - w / 2);
+  const top = Math.min(y, innerHeight - portfolio.offsetHeight - 72);
+  Object.assign(portfolio.style, { left: `${left}px`, top: `${top}px` });
 }
 
 function place(button: HTMLElement, r: ScreenRect, min = 0) {
@@ -169,6 +197,12 @@ function useStills() {
     hall.classList.add('stills');
     placeAll();
     stillDark!.classList.add('up');
+    // Here from a 3D hallway that was too slow, after the switch: the lit still, hint as it is.
+    if (lit) {
+      hall.classList.add('ready');
+      stillLit!.classList.add('up');
+      return;
+    }
     ready();
   }, { once: true });
 }
@@ -202,6 +236,8 @@ function torch(x: number, y: number) {
   }
   if (!leaving) party.engine?.setHallway(near);
   world?.entrance?.aim(x, y);
+  // The beam follows the pointer: smooth at 60 while it moves (unseen before the switch: no frame then).
+  if (lit) wakeHall(250, true);
 }
 
 // ---- the switch ----
@@ -220,8 +256,8 @@ function lights() {
 function flipNow() {
   if (lit || flipping) return;
   flipping = true;
+  wakeHall(0, true);
   clearTimeout(idleTimer);
-  beckon(false);
   void loadClub();
   const box = switchButton.getBoundingClientRect();
   let wait = calm.matches ? 0 : 1000;
@@ -238,7 +274,7 @@ function flipNow() {
     hall.classList.add('lit');
     stillLit?.classList.add('up');
     torch(box.left + box.width / 2, box.top + box.height * 0.6);
-    hint.classList.remove('by-switch');
+    hint.classList.remove('by-switch', 'noticed');
     hint.removeAttribute('style');
     hint.textContent = 'Bulb’s dead. Take the flashlight and pick a door.';
     // Keyboard and mouse: focus moves on to the doors. Touch has no focus to follow, and the ring would show.
@@ -311,6 +347,7 @@ let transition: HTMLStyleElement | null = null;
 async function enterParty() {
   if (leaving) return;
   leaving = 'party';
+  schedule();
   hall.classList.add('go3d');
   // Sound may not be on yet if the door was reached by keyboard before the switch. Unlock inside the click.
   const engine = party.engine ?? party.unlock();
@@ -366,10 +403,11 @@ let filling = false;
 function enterSimple() {
   if (leaving) return;
   leaving = 'simple';
+  schedule();
   hall.classList.add('go3d');
-  const dark = darkScheme.matches;
-  // The new page's background, exactly: /clean's --paper.
-  fill.style.background = dark ? '#15161a' : '#ffffff';
+  const dark = cleanIsDark();
+  // The new page's background, exactly: /clean's --bg in its theme.
+  fill.style.background = dark ? '#0e0d0a' : '#f1eee6';
   document.body.append(fill);
   // /clean fades in over this page's last frame, which is that background (both pages opt in;
   // other ways onto /clean do not).
@@ -390,6 +428,14 @@ function enterSimple() {
   zoomStill(simpleDoor);
   setTimeout(() => startFill(0.45), 500);
   setTimeout(leaveForClean, 980);
+}
+
+/** /clean's theme, chosen as its own first script chooses it: the saved choice, else the system's. */
+function cleanIsDark(): boolean {
+  let saved: string | null = null;
+  try { saved = localStorage.getItem('alex_theme'); } catch { /* storage blocked: follow the system */ }
+  if (saved === 'dark' || saved === 'light') return saved === 'dark';
+  return !matchMedia('(prefers-color-scheme: light)').matches;
 }
 
 function startFill(seconds: number) {
@@ -424,16 +470,65 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- per frame ----
+// Frame budget (battery). Before the switch the hallway is still: drawn at 30 a second while it
+// fades up, then only when something changes (resize). The flip plays at 60. After it, 60 while
+// the flashlight moves and 30 when it is still (dust, the porthole and the sign keep the beat).
+// The walk through a door runs at 60. Never more than 60, 30 when the window loses focus, and
+// nothing while the tab is hidden. Time is real time between drawn frames.
 let stopped = false;
 let readoutAt = 0;
-let lastFrame = 0;
+let lastDrawn = 0;
+/** The next frame follows a rest: its gap was not drawing time. */
+let resumed = true;
 let shown = false;
-function frame(now: number) {
-  if (stopped) return;
+let scheduled = false;
+/** Draw at least until then (ms): the fade-in, a resize, a flip. */
+let drawUntil = 0;
+/** 60 a second until then (ms): the flashlight moving, the flip. */
+let fastUntil = 0;
+let focused = document.hasFocus();
+/** The 3D hallway's fade-in: the canvas's opacity transition. */
+const FADE_MS = 1500;
+
+function schedule() {
+  if (scheduled || stopped || document.hidden) return;
+  scheduled = true;
   requestAnimationFrame(frame);
-  const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
-  lastFrame = now;
+}
+/** Draw for `ms` more; `fast` at 60 a second. */
+function wakeHall(ms: number, fast = false) {
+  const now = performance.now();
+  drawUntil = Math.max(drawUntil, now + ms);
+  if (fast) fastUntil = Math.max(fastUntil, now + ms);
+  schedule();
+}
+
+function frame(now: number) {
+  scheduled = false;
+  if (stopped || document.hidden) return;
+  // Lit (dust and the beat move), walking out, or flipping: keep drawing. Before the switch: only when asked.
+  const live = lit || flipping || leaving !== null;
+  const fast = leaving !== null || (flipping && !lit) || now < fastUntil;
+  const fps = fast && focused ? 60 : 30;
+  if (!live && now >= drawUntil) {
+    resumed = true;
+    return;
+  }
+  if (lastDrawn && now - lastDrawn < 1000 / fps - 2) {
+    schedule();
+    return;
+  }
+  // Real time since the last drawn frame (a slow device must see its slow frames, and the walk-in must
+  // finish on time); one frame's worth only for the first frame after a rest, whose gap was not drawing.
+  const dt = resumed || !lastDrawn ? 1 / fps : Math.min(1, (now - lastDrawn) / 1000);
+  resumed = false;
+  lastDrawn = now;
+  party.driver.frozenBeat = calm.matches ? 17.4 : null;
+  party.driver.update(pulse, now / 1000);
+  // Before the switch there is no sound: the light under the party door holds still instead of keeping a beat no one hears.
+  if (!lit && !flipping && !leaving) pulse.kick = 0.5;
   if (world) {
+    world.setFrameBudget?.(fps);
     world.render(pulse, dt);
     if (mode === 'three' && !leaving) placeAll();
     const progress = world.entrance?.progress() ?? 0;
@@ -445,13 +540,26 @@ function frame(now: number) {
     // Most of the way through the simple door: the light becomes the page's background.
     if (leaving === 'simple' && progress >= 0.7) startFill(0.42);
   }
-  party.driver.frozenBeat = calm.matches ? 17.4 : null;
-  party.driver.update(pulse, now / 1000);
   if (debug && now - readoutAt > 250) {
     readoutAt = now;
-    readout.textContent = `${party.status()}\nnear ${near.toFixed(2)} · beat ${pulse.beat.toFixed(1)} · ${mode}`;
+    readout.textContent = `${party.status()}\nnear ${near.toFixed(2)} · beat ${pulse.beat.toFixed(1)} · ${mode} · ${fps}/s`;
   }
+  schedule();
 }
+
+addEventListener('focus', () => {
+  focused = true;
+  wakeHall(100);
+});
+addEventListener('blur', () => {
+  focused = false;
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    resumed = true;
+    wakeHall(300);
+  }
+});
 
 // Back from /party to /: the hallway again, from the start.
 addEventListener('popstate', () => {
@@ -461,12 +569,12 @@ addEventListener('popstate', () => {
 addEventListener('resize', () => {
   world?.resize(innerWidth, innerHeight);
   placeAll();
+  wakeHall(300);
 });
-requestAnimationFrame(frame);
 
 // ---- start: the words are on screen already; the hallway loads now ----
 const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-if (saveData || params.has('nowebgl') || typeof WebGLRenderingContext === 'undefined') useStills();
+if (saveData || params.has('nowebgl') || isSlowDevice() || typeof WebGLRenderingContext === 'undefined') useStills();
 else requestAnimationFrame(() => setTimeout(() => void start3d(), 0));
 
 // Hooks for automated checks: in dev, or with ?debug.

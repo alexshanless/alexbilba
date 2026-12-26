@@ -1,7 +1,7 @@
 import type { Pulse } from '../pulse/pulse';
-import { LedScreen } from './club/led';
+import { LED_ASPECT, LedScreen } from './club/led';
 import { COBALT, type Skin } from './skin';
-import type { ShowState, World, WorldParams, WorldStats } from './types';
+import type { ShowState, StackLights, World, WorldParams, WorldStats } from './types';
 
 // No WebGL: the club's LED wall eras on a 2D canvas, filling the part of the
 // page no text, wash or bar covers. Same eras, same beat landing and mosaic,
@@ -50,7 +50,8 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
     instant = false;
     position = Math.min(last, Math.max(0, position));
     led.setSection(Math.round(position));
-    led.update(pulse, dt, dt <= 0);
+    // Paused: the picture slows to a stop with the music, then holds a still frame.
+    led.update(pulse, dt <= 0 ? dt : dt * (1 - pulse.rest), dt <= 0, pulse.rest);
     led.exits.length = 0;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.fillStyle = skin.background;
@@ -87,6 +88,14 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
       layout();
     },
     era: () => led.index,
+    screenQuad() {
+      // The wall's shape, centred in the picture box.
+      const w = Math.min(box.w, box.h * LED_ASPECT);
+      const h = w / LED_ASPECT;
+      const x = box.x + (box.w - w) / 2;
+      const y = box.y + (box.h - h) / 2;
+      return [x, y, x + w, y, x + w, y + h, x, y + h];
+    },
     setReducedMotion(on) {
       reduced = on;
       instant = true;
@@ -109,6 +118,9 @@ export function createLedWorld(canvas: HTMLCanvasElement, stopLabels: string[], 
     shockwave() {},
     setShow(show: ShowState) {
       led.setShow(show);
+    },
+    setStack(stack: StackLights) {
+      led.setStack(stack);
     },
     dispose() {},
     gl() {

@@ -16,7 +16,7 @@ export function sectionBody(section: Section): string {
     case 'projects':
       return `<ul class="projects">${section.projects.map(p =>
         `<li><a href="${e(p.href)}"><time>${p.year}</time> <b>${e(p.name)}</b> <span>${e(p.summary)}</span></a></li>`).join('')}</ul>`
-        + links([{ label: section.track, href: '/work' }]);
+        + links([{ label: 'View all projects', href: '/work' }]);
     case 'stack': {
       const services = site.services.join(', ').replace(/^./, letter => letter.toUpperCase());
       return `<div class="groups">${section.groups.map(g =>

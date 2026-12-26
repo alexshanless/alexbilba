@@ -1,8 +1,8 @@
 import {
-  AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
+  AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide,
   Group, HemisphereLight, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, Object3D, PlaneGeometry,
   type PerspectiveCamera, PointLight, Points, Ray, SRGBColorSpace, ShaderMaterial, SphereGeometry, SpotLight, type Texture,
-  TextureLoader, Vector3,
+  TextureLoader, Vector3, type Material,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { isPhoneDevice } from '../club/assets';
@@ -29,8 +29,9 @@ const SPILL_CD = 5;
 /** The light switch, between the doors, and the small lamp above it. */
 const SWITCH_AT = new Vector3(0, 1.22, 0);
 const LAMP_AT = new Vector3(0, 1.6, 0);
-const SWITCH_SCALE = 2;
-/** The lamp over the switch: its steady light, and how much it swells when it beckons. */
+/** Halo round the lamp's globe, metres across. */
+const HALO_SIZE = 0.36;
+/** The lamp over the switch: its steady light. */
 const LAMP_CD = 0.5;
 const LAMP = new Color('#ffc27a');
 /** The bulb's warm light at full power, candela. */
@@ -126,6 +127,49 @@ const BEAM_FRAGMENT = /* glsl */ `
   varying float vFace;
   void main() {
     float a = uStrength * pow(max(vFace, 1e-4), 2.5) * pow(max(1.0 - vAlong, 1e-4), 2.0) * smoothstep(0.0, 0.12, vAlong);
+    gl_FragColor = vec4(uColor * a, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+/** The lamp's frosted globe: brightest where it faces you. */
+const GLOBE_VERTEX = /* glsl */ `
+  varying float vFace;
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    // Guarded: at the globe's outline the facing term reaches 0, and pow(0, x) or a zero-length normal
+    // came out as NaN on some GPUs, which drew single black pixels round the rim.
+    vec3 n = mat3(modelMatrix) * normal;
+    n *= inversesqrt(max(dot(n, n), 1e-8));
+    vec3 v = cameraPosition - world.xyz;
+    vFace = clamp(dot(n, v * inversesqrt(max(dot(v, v), 1e-8))), 1e-3, 1.0);
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }`;
+
+const GLOBE_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vFace;
+  void main() {
+    vec3 rim = uColor * vec3(0.9, 0.62, 0.36);
+    gl_FragColor = vec4(mix(rim * 1.1, uColor * 2.3, pow(clamp(vFace, 1e-3, 1.0), 1.2)), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+/** The halo round the lamp: a soft falloff on a camera-facing square. */
+const HALO_VERTEX = /* glsl */ `
+  varying vec2 vAt;
+  void main() {
+    vAt = position.xy / ${(HALO_SIZE / 2).toFixed(3)};
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
+
+const HALO_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  varying vec2 vAt;
+  void main() {
+    float d = length(vAt);
+    float a = (0.3 * exp(-d * d * 10.0) + 0.07 * exp(-d * d * 3.5)) * smoothstep(1.0, 0.7, d);
     gl_FragColor = vec4(uColor * a, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -228,46 +272,61 @@ export function createHall() {
   dust.renderOrder = 6;
   group.add(beam, dust);
 
-  // ---- the light switch and its lamp: built here, lit live ----
-  const plastic = new MeshStandardMaterial({ color: new Color('#e8e1d1'), roughness: 0.45 });
-  const metal = new MeshStandardMaterial({ color: new Color('#8d8a84'), roughness: 0.35, metalness: 1 });
+  // ---- the light switch and its caged lamp: modelled and baked in Blender (art/blender/bake_switch.py), lit live ----
+  // Steady: nothing here pulses, so nothing nears the bloom threshold and back.
   const switchGroup = new Group();
   switchGroup.position.copy(SWITCH_AT);
-  // Twice life size: it is the one thing to find in the dark, and it reads as a switch at a glance.
-  switchGroup.scale.setScalar(SWITCH_SCALE);
-  const plate = new Mesh(new BoxGeometry(0.086, 0.13, 0.012), plastic);
-  plate.position.z = 0.006;
-  const toggle = new Group();
-  toggle.position.z = 0.013;
-  const lever = new Mesh(new BoxGeometry(0.016, 0.016, 0.034).translate(0, 0, 0.017), plastic);
-  const boss = new Mesh(new BoxGeometry(0.026, 0.04, 0.006), plastic);
-  boss.position.z = 0.013;
-  toggle.add(lever);
-  switchGroup.add(plate, boss, toggle);
-  for (const y of [-0.045, 0.045]) {
-    const screw = new Mesh(new CylinderGeometry(0.004, 0.004, 0.003, 10).rotateX(Math.PI / 2), metal);
-    screw.position.set(0, y, 0.0135);
-    switchGroup.add(screw);
-  }
-  // A small caged wall lamp above it, always on: the switch is the one thing you can find in the dark.
-  const lampGroup = new Group();
-  lampGroup.position.copy(LAMP_AT);
-  lampGroup.scale.setScalar(1.4);
-  const lampBase = new Mesh(new CylinderGeometry(0.045, 0.045, 0.02, 20).rotateX(Math.PI / 2), metal);
-  lampBase.position.z = 0.01;
-  const lampGlassMaterial = new MeshBasicMaterial({ color: LAMP.clone().multiplyScalar(0.9) });
-  const lampGlass = new Mesh(new SphereGeometry(0.036, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), lampGlassMaterial);
-  lampGlass.position.z = 0.02;
-  lampGroup.add(lampBase, lampGlass);
-  for (let i = 0; i < 4; i++) {
-    const wire = new Mesh(new BoxGeometry(0.003, 0.003, 0.05), metal);
-    const a = (i / 4) * Math.PI * 2;
-    wire.position.set(Math.cos(a) * 0.038, Math.sin(a) * 0.038, 0.035);
-    lampGroup.add(wire);
-  }
+  /** The toggle turns on its pivot; filled in once the model is loaded. */
+  let toggle: Object3D | null = null;
   const lamp = new PointLight(LAMP, LAMP_CD, 2.6, 2);
   lamp.position.set(LAMP_AT.x, LAMP_AT.y - 0.04, 0.16);
-  group.add(switchGroup, lampGroup, lamp);
+  // The globe: frosted, brightest face on, a little warmer at its rim. Well under the bloom threshold:
+  // its glow is the halo below, which is the same on every screen.
+  const globeMaterial = new ShaderMaterial({
+    vertexShader: GLOBE_VERTEX,
+    fragmentShader: GLOBE_FRAGMENT,
+    uniforms: { uColor: { value: LAMP.clone() } },
+  });
+  // The halo round the globe: a soft disc that always faces the camera, small enough to stay off the plate.
+  const halo = new Mesh(
+    new PlaneGeometry(HALO_SIZE, HALO_SIZE),
+    new ShaderMaterial({
+      vertexShader: HALO_VERTEX,
+      fragmentShader: HALO_FRAGMENT,
+      uniforms: { uColor: { value: LAMP.clone() } },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
+  );
+  halo.position.set(LAMP_AT.x, LAMP_AT.y, 0.09);
+  halo.renderOrder = 3;
+  group.add(switchGroup, lamp, halo);
+  const switchReady = Promise.all([
+    new GLTFLoader().loadAsync('/3d/switch.glb'),
+    texture('/3d/switch-shade.webp', true),
+    texture('/3d/switch-glow.webp', true),
+  ]).then(([gltf, shade, glow]) => {
+    // Shade: albedo with its occlusion baked in. Glow: the globe's light on the lamp's own metal and on
+    // the plate below it, so faces no live light reaches (the toggle's underside) stay warm, not cobalt.
+    const part = (roughness: number, metalness: number, fill: number) => new MeshStandardMaterial({
+      map: shade, roughness, metalness, emissiveMap: glow, emissive: new Color(1, 0.86, 0.7).multiplyScalar(fill),
+    });
+    const plastic = part(0.45, 0, 0.16);
+    // The toggle stands out into the party door's cobalt light, where the lamp barely reaches its
+    // lower faces: a warm fill from its own baked shading keeps them ivory in shadow, not blue.
+    const lever = new MeshStandardMaterial({ map: shade, roughness: 0.45, emissiveMap: shade, emissive: new Color(1, 0.8, 0.6).multiplyScalar(0.22) });
+    const materials: Record<string, MeshStandardMaterial | ShaderMaterial> = {
+      plate: plastic, toggle: lever, screws: part(0.35, 0.85, 0.12), lamp: part(0.5, 0.6, 0.7), globe: globeMaterial,
+    };
+    gltf.scene.traverse((object) => {
+      const mesh = object as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.material = materials[mesh.name] ?? plastic;
+    });
+    toggle = gltf.scene.getObjectByName('toggle') ?? null;
+    switchGroup.add(gltf.scene);
+  });
 
   // ---- the bulb: comes on with the switch, flickers once, dies ----
   const [bx, by, bz] = baked.bulb;
@@ -321,9 +380,10 @@ export function createHall() {
       m.vertexColors = true;
       // Roughness is baked into the albedo's alpha.
       m.onBeforeCompile = (shader) => {
-        // Never mirror-sharp: small lights would leave pin-point highlights.
+        // Matte: at the old floor of 0.4 the flashlight, held beside the eye, glazed every face turned
+        // toward it, and the dark red door frames and rail read as flat grey bands.
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(roughness * texture2D(roughnessMap, vRoughnessMapUv).a, 0.4);')
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(roughness * texture2D(roughnessMap, vRoughnessMapUv).a, 0.85);')
           .replace('#include <color_fragment>', '')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.r;');
       };
@@ -358,7 +418,7 @@ export function createHall() {
     simpleLeaf = pivotAt(baked.simpleHinge, gltf.scene, gltf.scene.getObjectByName('sleaf'));
     // The lever rides on the door.
     handle = simpleLeaf && pivotAt(baked.spindle, simpleLeaf, gltf.scene.getObjectByName('lever'));
-  });
+  }).then(() => switchReady);
 
   const ray = new Ray();
   const hit = new Vector3();
@@ -367,12 +427,12 @@ export function createHall() {
   let aimX = 0.5;
   let aimY = 0.45;
   let clock = 0;
+  /** What the shadow map last saw: the torch, where it points, the doors and the toggle. */
+  const shadowKey = new Float32Array(10).fill(NaN);
+  const nextKey = new Float32Array(10);
   /** Seconds since the switch was flipped; -1 before. */
   let flipped = -1;
   let toggleAngle = 0.42;
-  /** Seconds the lamp has been beckoning (no one has flipped the switch yet); -1 when it is not. */
-  let beckon = -1;
-  let beckonSteady = false;
   /** The simple door: 0 shut, 1 open; and the calm light's mode. */
   let calmOpen = 0;
   let calmLever = 0;
@@ -409,11 +469,6 @@ export function createHall() {
       if (flipped >= 0) return;
       flipped = reduced ? FLIP_SECONDS : 0;
     },
-    /** Nobody has found the switch yet: its lamp swells and settles, slowly. `steady`: just brighter (reduced motion). */
-    beckon(on: boolean, steady = false) {
-      beckon = on ? Math.max(0, beckon) : -1;
-      beckonSteady = steady;
-    },
     get flipped() {
       return flipped >= 0;
     },
@@ -428,7 +483,7 @@ export function createHall() {
       }
     },
     /** The switch plate's corners in group space, for the button over it. */
-    switchCorners: [new Vector3(SWITCH_AT.x - 0.05 * SWITCH_SCALE, SWITCH_AT.y - 0.075 * SWITCH_SCALE, 0.04), new Vector3(SWITCH_AT.x + 0.05 * SWITCH_SCALE, SWITCH_AT.y + 0.075 * SWITCH_SCALE, 0.04)],
+    switchCorners: [new Vector3(SWITCH_AT.x - 0.1, SWITCH_AT.y - 0.15, 0.04), new Vector3(SWITCH_AT.x + 0.1, SWITCH_AT.y + 0.15, 0.04)],
     /** Points the flashlight at a spot on screen, as fractions of the canvas. */
     aim(x: number, y: number) {
       aimX = x;
@@ -437,8 +492,9 @@ export function createHall() {
     /**
      * Per frame: the torch follows the aim from the camera's hip; the door opens
      * by `open` (0 shut, 1 wide); the porthole and sign pulse with the kick.
+     * Returns true when the flashlight's shadows need drawing again (the light or a door moved).
      */
-    update(camera: PerspectiveCamera, dt: number, kick: number, open: number, light = 1) {
+    update(camera: PerspectiveCamera, dt: number, kick: number, open: number, light = 1): boolean {
       clock += Math.max(0, dt);
       // The switch, the bulb and the flashlight.
       let torchLevel = 0;
@@ -450,15 +506,8 @@ export function createHall() {
       }
       toggleAngle += ((flipped >= 0 ? -0.42 : 0.42) - toggleAngle) * Math.min(1, dt > 0 ? dt / 0.03 : 1);
       if (flipped >= 0 && dt === 0) toggleAngle = -0.42;
-      toggle.rotation.x = toggleAngle;
-      // The lamp: steady, or a slow swell (about 2.4 s a breath) while it beckons, until the flip.
-      let swell = 0;
-      if (beckon >= 0 && flipped < 0) {
-        beckon += Math.max(0, dt);
-        swell = beckonSteady ? 0.6 : Math.min(1, beckon / 1.2) * (0.5 - 0.5 * Math.cos((beckon * Math.PI * 2) / 2.4));
-      }
-      lamp.intensity = LAMP_CD * (1 + 1.6 * swell);
-      lampGlassMaterial.color.copy(LAMP).multiplyScalar(0.9 + 0.9 * swell);
+      if (toggle) (toggle as Object3D).rotation.x = toggleAngle;
+      halo.quaternion.copy(camera.quaternion);
       bulbLight.intensity = BULB_CD * bulb;
       bulbGlow.visible = bulb > 0.01;
       (bulbGlow.material as MeshBasicMaterial).color.setRGB(1, 0.89, 0.69).multiplyScalar(0.4 + 2.2 * bulb);
@@ -490,21 +539,39 @@ export function createHall() {
       dustMaterial.uniforms.uLevel.value = light;
       if (leaf) (leaf as Group).rotation.y = -1.75 * open;
       if (leafMaterial) (leafMaterial as MeshStandardMaterial).emissiveIntensity = baked.emitScale * (0.22 + 0.14 * kick + 0.5 * open);
-      doorGlow.intensity = 1.2 * (0.8 + 0.5 * kick) + 6 * open;
+      // Steady on the walls (a pulse here moved the whole wall round the switch with the beat); the porthole,
+      // the sign and the light under the door keep the beat.
+      doorGlow.intensity = 1.2 + 6 * open;
       (pool.material as ShaderMaterial).uniforms.uStrength.value = 0.35 * (0.75 + 0.5 * kick) * (1 - open);
+      // Shadows: only the flashlight casts them, so they change only when it, its aim or a door moves.
+      // Off (before the switch) it casts nothing that shows.
+      nextKey.set([torchAt.x, torchAt.y, torchAt.z, hit.x, hit.y, hit.z, open, calmOpen, calmLever, light > 0 ? toggleAngle : 0]);
+      let moved = false;
+      for (let i = 0; i < nextKey.length; i++) if (!(Math.abs(nextKey[i] - shadowKey[i]) < 1e-5)) moved = true;
+      if (moved) shadowKey.set(nextKey);
+      return moved;
     },
     /** The doors' corners in group space, for placing their buttons on screen. */
     doors: {
       party: baked.party.map((p) => new Vector3(...(p as [number, number, number]))),
       simple: baked.simple.map((p) => new Vector3(...(p as [number, number, number]))),
     },
+    /** Frees everything the hallway put on the GPU: geometry, materials, their textures, the shadow map. */
     dispose() {
+      const textures = new Set<Texture>();
       group.traverse((object) => {
         const mesh = object as Mesh;
         mesh.geometry?.dispose();
-        (mesh.material as MeshStandardMaterial | undefined)?.dispose?.();
+        for (const material of ([] as Material[]).concat(mesh.material ?? [])) {
+          for (const value of Object.values(material)) if ((value as Texture)?.isTexture) textures.add(value as Texture);
+          for (const u of Object.values((material as ShaderMaterial).uniforms ?? {})) if ((u.value as Texture)?.isTexture) textures.add(u.value as Texture);
+          material.dispose();
+        }
       });
+      for (const texture of textures) texture.dispose();
       torch.shadow.map?.dispose();
+      torch.shadow.map = null;
+      group.clear();
     },
   };
 }

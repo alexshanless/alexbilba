@@ -7,7 +7,7 @@ const mix = (kick: number, bass: number, hat: number, clap: number, pad: number,
 export const site: SiteContent = {
   person: {
     name: 'Alex Bilba',
-    tagline: 'Technical product manager who designs and builds',
+    tagline: 'Technical product manager who designs, builds, and loves music',
     location: 'Tacoma, WA',
     timezone: 'Pacific time',
     email: 'direct@alexbilba.com',
@@ -27,6 +27,7 @@ export const site: SiteContent = {
       track: 'Intro',
       title: 'From business problems to working software',
       lede: 'I connect business requirements, design and technology to ship digital products. Seven-plus years, 40+ project engagements, based in Tacoma, WA.',
+      why: 'I love music, so I built my portfolio as a club night. The work is real.',
       jumps: [
         { label: 'See my work', to: 'buildcore' },
         { label: 'Get in touch', to: 'contact' },
@@ -40,7 +41,7 @@ export const site: SiteContent = {
       lede: 'It started as a procurement platform I designed in Figma. Over three years, across two contracts with the same client, that grew into leading product delivery, automating how the business runs, and helping build one integrated construction management system. It replaced their Monday.com workflows and added reporting and catalog management.',
       links: [
         { label: 'Read the case study', href: '/work/buildcore' },
-        { label: 'The AWS migration', href: '/work/platform-migration' },
+        { label: 'AWS migration case study', href: '/work/platform-migration' },
       ],
       mix: mix(1, 1, 1, 1, 1, 0, 0),
     },
@@ -59,12 +60,12 @@ export const site: SiteContent = {
     {
       id: 'stack',
       track: 'Stack',
-      title: 'What I build with',
+      title: 'Tools and stack',
       groups: [
         { name: 'Workflow', stems: ['kick', 'hat', 'clap'], tools: ['Figma', 'Linear', 'Notion', 'Claude Code', 'Cursor'] },
         { name: 'Frontend', stems: ['lead', 'arp'], tools: ['TypeScript', 'React', 'Next.js', 'Tailwind', 'Webflow'] },
         { name: 'Backend', stems: ['bass'], tools: ['AWS Lambda', 'DynamoDB', 'Cognito', 'S3', 'API Gateway', 'CDK', 'Supabase', 'Neon'] },
-        { name: 'Glue', stems: ['pad'], tools: ['Make.com', 'Zapier', 'webhooks', 'Postmark', 'SES'] },
+        { name: 'Automation', stems: ['pad'], tools: ['Make.com', 'Zapier', 'Webhooks', 'Postmark', 'SES'] },
       ],
       // Every fader's group is in the mix here, so each one is heard.
       mix: mix(1, 1, 1, 0.6, 0.7, 0.8, 0.5),
@@ -72,19 +73,19 @@ export const site: SiteContent = {
     {
       id: 'approach',
       track: 'Approach',
-      title: 'How a project goes',
+      title: 'My approach',
       steps: [
         { name: 'Understand', summary: 'Find the business problem, the people it affects, how they work today and what limits us.' },
         { name: 'Evaluate', summary: 'Compare solutions and ways to build them, with the trade-offs in plain view.' },
         { name: 'Prioritize', summary: 'Define the first version, clear up requirements and set a realistic roadmap.' },
-        { name: 'Deliver', summary: 'Build it or coordinate the build, check it does the job, then adapt.' },
+        { name: 'Deliver', summary: 'Build it or coordinate the build, confirm it works, then adapt.' },
       ],
       mix: mix(0, 0.6, 0.5, 0, 1, 1, 0),
     },
     {
       id: 'contact',
-      track: 'Hidden track',
-      title: 'Got something to build?',
+      track: 'Contact',
+      title: 'Let’s work together',
       email: 'direct@alexbilba.com',
       lede: 'Open to full-time roles, technical consulting, independent projects and longer collaborations. Pacific time.',
       mix: mix(1, 1, 1, 1, 1, 1, 1),

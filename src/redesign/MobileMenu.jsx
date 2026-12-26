@@ -35,7 +35,7 @@ export default function MobileMenu({ open, onClose, items }) {
           )
         ))}
       </nav>
-      <ContactLink className={styles.overlayStatus} label="→ email me" onClick={close} />
+      <ContactLink className={styles.overlayStatus} label="Email me" onClick={close} />
     </dialog>
   );
 }

@@ -83,14 +83,6 @@ function devStaticPages() {
       server.middlewares.use(async (request, response, next) => {
         const route = new URL(request.url, 'http://localhost').pathname.replace(/\/+$/, '');
         if (route === '/simple/copy.js') request.url = '/src/pages/simple/copy.ts';
-        if (route === '/clean/skin.js') {
-          // A classic script, as in the build: bundle it so it has no imports.
-          const { build } = await import('esbuild');
-          const result = await build({ entryPoints: ['src/pages/clean/skin.ts'], bundle: true, format: 'iife', write: false });
-          response.setHeader('Content-Type', 'text/javascript; charset=utf-8');
-          response.end(result.outputFiles[0].text);
-          return;
-        }
         if (!['GET', 'HEAD'].includes(request.method) || !STATIC_ROUTES.includes(route)) return next();
         try {
           const { renderStaticPage } = await server.ssrLoadModule('/src/pages/static-entry.ts');

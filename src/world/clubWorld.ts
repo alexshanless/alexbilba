@@ -52,12 +52,21 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
   // Desktop: bloom on the bright parts only (the wall, lenses, beam cores). Phones skip it.
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
+  /** The club's bloom threshold, and the hallway's: in the hallway only the lit sign, porthole and the
+   * light under the party door get past it, never the switch, its lamp or a wall in the flashlight. */
+  const BLOOM_CLUB = 0.82;
+  const BLOOM_HALL = 4;
   function sizeAll() {
     renderer.setSize(width, height, false);
     composer?.setPixelRatio(renderer.getPixelRatio());
     composer?.setSize(width, height);
   }
-  const adaptive = createAdaptiveDpr(renderer, sizeAll);
+  // Development only: ?dpr=2&samples=4 renders as before, for side-by-side checks.
+  const lab = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
+  const adaptive = createAdaptiveDpr(renderer, sizeAll, lab?.has('dpr') ? Number(lab.get('dpr')) : undefined);
+  /** Antialiasing samples for the desktop composer: 2 renders the same as 4 here (checked side by side).
+   * The glow needs no change: UnrealBloomPass already works at half the canvas size. */
+  const SAMPLES = lab?.has('samples') ? Number(lab.get('samples')) : 2;
   let club: Club | null = null;
   let clubLoad: Promise<void> | null = null;
   let pendingShow: Parameters<Club['setShow']>[0] | null = null;
@@ -188,10 +197,27 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     scene.add(hall.group);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
+    // Drawn only when the flashlight or a door moves (hall.update says so).
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
   }
   const walkAt = new Vector3();
   const walkLook = new Vector3();
+  /** Lab only: shifts the camera in the hallway, for checks with a moving camera. */
+  const hallNudge = new Vector3();
   const corner = new Vector3();
+  /** The LED wall's corners on screen after the last frame, for the page's site screen. */
+  let wallQuad: number[] | null = null;
+  function projectWall([a, b]: Vector3[]): number[] | null {
+    const out: number[] = [];
+    // Top left, top right, bottom right, bottom left.
+    for (const [x, y] of [[a.x, b.y], [b.x, b.y], [b.x, a.y], [a.x, a.y]]) {
+      corner.set(x, y, a.z).project(camera);
+      if (corner.z <= -1 || corner.z >= 1) return null;
+      out.push(((corner.x + 1) / 2) * width, ((1 - corner.y) / 2) * height);
+    }
+    return out;
+  }
   function screenRect(points: Vector3[]): ScreenRect {
     // The door's plane: its four corners from two opposite ones.
     const [a, b] = points;
@@ -217,7 +243,6 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     },
     openClub,
     flip: (instant = false) => hall.flip(instant || reduced),
-    beckon: (on) => hall.beckon(on, reduced),
     flipSeconds: FLIP_SECONDS,
     aim(x, y) {
       hall.aim(x / Math.max(1, width), y / Math.max(1, height));
@@ -263,18 +288,19 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       walkAt.copy(start.position);
       walkLook.copy(start.focus);
     }
-    camera.position.copy(walkAt);
+    camera.position.copy(walkAt).add(hallNudge);
     camera.lookAt(walkLook);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     if (hall) {
       if (phase === 'leave') hall.setCalm(reduced ? 1 : ease(0.06, 0.5, t), ease(0, 0.12, t), leaveDark);
-      hall.update(camera, reduced ? 0 : dt, pulse.kick, 0, phase === 'leave' ? 1 - ease(0.25, 0.7, t) : 1);
+      if (hall.update(camera, reduced ? 0 : dt, pulse.kick, 0, phase === 'leave' ? 1 - ease(0.25, 0.7, t) : 1)) renderer.shadowMap.needsUpdate = true;
     }
     if (phase === 'leave' && t >= 1) {
       walkDone?.();
       walkDone = null;
     }
+    if (bloom) bloom.threshold = BLOOM_HALL;
     if (composer && !compact) composer.render(dt);
     else renderer.render(scene, camera);
   }
@@ -330,6 +356,7 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
 
     /** 0 while the hallway owns the camera, 1 once the first view has it. */
     let handOver = 1;
+    if (bloom) bloom.threshold = BLOOM_CLUB;
     if (hall && phase !== 'done') {
       // The hallway owns the camera; at the end of the walk it hands over to the first view, framing included.
       let t = 0;
@@ -347,10 +374,12 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       }
       const hand = ease(0.7, 1, t);
       handOver = hand;
+      // Through the door, the club's bloom comes up as the hallway falls behind.
+      if (bloom) bloom.threshold = BLOOM_HALL + (BLOOM_CLUB - BLOOM_HALL) * ease(0.3, 0.6, t);
       walkAt.lerp(p, hand);
       walkLook.lerp(look, hand);
       camera.clearViewOffset();
-      camera.position.copy(walkAt);
+      camera.position.copy(walkAt).add(hallNudge);
       camera.lookAt(walkLook);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -358,10 +387,12 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       offY *= hand;
       // Steps: a small bob while walking.
       if (phase === 'walk' && !reduced) camera.position.y += 0.025 * Math.sin(walkTime * Math.PI * 3.6) * (1 - hand);
-      hall.update(camera, reduced ? 0 : dt, pulse.kick, ease(0.06, 0.34, t), 1 - ease(0.4, 0.62, t));
+      if (hall.update(camera, reduced ? 0 : dt, pulse.kick, ease(0.06, 0.34, t), 1 - ease(0.4, 0.62, t))) renderer.shadowMap.needsUpdate = true;
       if (t >= 1) {
         phase = 'done';
-        hall.group.visible = false;
+        // The hallway is behind us for good: out of the scene and off the GPU.
+        scene.remove(hall.group);
+        hall.dispose();
         renderer.shadowMap.enabled = false;
         walkDone?.();
         walkDone = null;
@@ -378,6 +409,15 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     }
     camera.setViewOffset(width, height, offX, offY, width, height);
     camera.updateProjectionMatrix();
+    wallQuad = projectWall(club!.ledCorners);
+    // How much of the wall is on screen across its middle (phones crop the sides):
+    // the meters on it keep inside that part.
+    if (wallQuad) {
+      const left = (wallQuad[0] + wallQuad[6]) / 2;
+      const right = (wallQuad[2] + wallQuad[4]) / 2;
+      const across = Math.max(1, right - left);
+      club!.led.visible = [Math.min(0.4, Math.max(0, -left / across)), Math.max(0.6, Math.min(1, (width - left) / across))];
+    }
 
     club!.setSection(Math.round(position));
     club!.setMood(position);
@@ -424,6 +464,9 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       pendingShow = show;
       club?.setShow(show);
     },
+    setStack(stack) {
+      club?.setStack(stack);
+    },
     shockwave(strength) {
       if (clock - lastShock < 1 / SHOCK_PER_SECOND) return;
       if (!club) return;
@@ -434,16 +477,17 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
       compact = on;
       if (club) views = on ? club.phoneViews : club.views;
       if (!on && !composer) {
-        const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+        const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: SAMPLES });
         composer = new EffectComposer(renderer, target);
         composer.addPass(new RenderPass(scene, camera));
-        bloom = new UnrealBloomPass(new Vector2(width, height), 0.55, 0.6, 0.82);
+        bloom = new UnrealBloomPass(new Vector2(width, height), 0.55, 0.6, phase === 'done' ? BLOOM_CLUB : BLOOM_HALL);
         composer.addPass(bloom);
         composer.addPass(new OutputPass());
         sizeAll();
       }
     },
     era: () => club?.led.index ?? 0,
+    screenQuad: () => (club && phase === 'done' ? wallQuad : null),
     setFreeArea(left, top, right, bottom) {
       free.left = left;
       free.top = top;
@@ -470,9 +514,12 @@ export function createClubWorld(canvas: HTMLCanvasElement, stopLabels: string[],
     },
     gl: () => renderer.getContext(),
     setAdaptive: (on) => adaptive.setEnabled(on),
+    setFrameBudget: (fps) => adaptive.setBudget(fps),
+    setTooSlow: (handler) => adaptive.onTooSlow(handler),
     /** Lab only: the scene graph, for checks that hide parts one at a time. */
     debug: {
       scene,
+      hallNudge,
       get club() {
         return club;
       },

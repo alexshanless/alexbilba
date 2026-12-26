@@ -4,7 +4,7 @@ import { PROFESSIONAL_TITLE } from './redesign/portfolioContent.js';
 export const SITE_ORIGIN = 'https://alexbilba.com';
 
 /** The share image for the hallway and the pages behind its doors: a frame of the 3D hallway with the name. */
-export const SHARE_IMAGE = '/images/sharing/hallway.png';
+export const SHARE_IMAGE = '/images/sharing/hallway-music.png';
 const SHARE_ALT = 'Alex Bilba, Technical Product Manager, over a dark hallway with two doors: Keep it simple and Full on party.';
 
 /** /party serves the hallway too, then the club. Its own title and description; search engines are pointed at /. */
@@ -42,9 +42,16 @@ export const PAGES = {
   '/': {
     title: 'Alex Bilba | Technical Product Manager',
     description: 'Technical Product Manager with over seven years of experience connecting business requirements, design, and technology to deliver digital products.',
-    image: '/images/sharing/hallway.png',
+    image: '/images/sharing/hallway-music.png',
     imageAlt: SHARE_ALT,
     label: 'Home',
+  },
+  '/clean': {
+    title: 'Alex Bilba | Technical Product Manager portfolio',
+    description: 'The portfolio of Alex Bilba, Technical Product Manager: BuildCore, selected client projects, the tools I work with, how I approach projects, and how to get in touch.',
+    image: '/images/sharing/home.png',
+    imageAlt: 'Alex Bilba’s portfolio: From business problems to working software.',
+    label: 'Portfolio',
   },
   '/work': {
     title: 'Selected work | Alex Bilba',
@@ -74,6 +81,9 @@ export const PAGES = {
   },
 };
 
+/** Pages about the person as a whole: the hallway and /clean, the portfolio as one page. */
+const PROFILE_PAGES = ['/', '/clean'];
+
 export function getCanonicalUrl(path) {
   return SITE_ORIGIN + (path.endsWith('/') ? path : path + '/');
 }
@@ -98,7 +108,7 @@ function getBreadcrumb(path, id) {
 function getStructuredData(path, page, url, image) {
   const pageId = url + '#page';
   const pageNode = {
-    '@type': path === '/' ? 'ProfilePage' : page.headline ? 'WebPage' : 'CollectionPage',
+    '@type': PROFILE_PAGES.includes(path) ? 'ProfilePage' : page.headline ? 'WebPage' : 'CollectionPage',
     '@id': pageId,
     url,
     name: page.title,
@@ -108,7 +118,7 @@ function getStructuredData(path, page, url, image) {
   };
   const graph = [PERSON, WEBSITE, pageNode];
 
-  if (path === '/') pageNode.mainEntity = { '@id': PERSON_ID };
+  if (PROFILE_PAGES.includes(path)) pageNode.mainEntity = { '@id': PERSON_ID };
 
   if (page.parent) {
     const breadcrumbsId = url + '#breadcrumbs';
@@ -177,8 +187,8 @@ export function getPageHead(pathname, preview = false) {
   };
 }
 
-/** Static pages rendered outside React: /simple and /clean. */
-export const STATIC_ROUTES = ['/simple', '/clean'];
+/** Static pages rendered outside React: /simple. */
+export const STATIC_ROUTES = ['/simple'];
 
 /**
  * The old React homepage. false: / is the hallway (hallway.html) and the old
@@ -190,19 +200,18 @@ export const CLASSIC_HOME = false;
 /** Routes served by hallway.html: the hallway, and the club behind its party door. */
 export const PARTY_ROUTES = CLASSIC_HOME ? ['/party'] : ['/', '/party'];
 
-/** /clean is the portfolio as a page; /simple is the same words as plain text, so it points search engines at /clean. */
-export function getStaticPages({ person, sections }) {
+/** /simple is the portfolio as plain text; /clean (a React page, in PAGES) is the same portfolio, so /simple points search engines there. */
+export function getStaticPages({ person }) {
   return {
     '/simple': {
       title: person.name + ' | Portfolio in plain text',
       description: 'The whole portfolio of ' + person.name + ', Technical Product Manager, as plain text: BuildCore, client projects, stack, approach and contact.',
       canonical: '/clean',
     },
-    '/clean': { title: person.name + ' | Technical Product Manager portfolio', description: sections[0].lede, canonical: '/clean' },
   };
 }
 
-/** Head tags and structured data for /clean and /simple. */
+/** Head tags and structured data for /simple. */
 export function getStaticHead(route, page) {
   const url = getCanonicalUrl(page.canonical);
   const image = SITE_ORIGIN + SHARE_IMAGE;

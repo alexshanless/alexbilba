@@ -96,7 +96,7 @@ export default function WorkPage() {
             )
           ))}
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <ContactLink className={`${styles.sayHi} ${styles.desktopOnly}`} label="→ email me" copiedLabel="✓ copied" />
+          <ContactLink className={`${styles.sayHi} ${styles.desktopOnly}`} label="Email me" copiedLabel="✓ copied" />
           <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-controls="work-mobile-menu" aria-label={menuOpen ? "Close menu" : "Open menu"}>
             ▤ menu
           </button>
@@ -114,7 +114,7 @@ export default function WorkPage() {
               <a key={href} className={styles.navLink} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
             )
           ))}
-          <ContactLink className={styles.sayHi} label="→ email me" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
+          <ContactLink className={styles.sayHi} label="Email me" copiedLabel="✓ copied" onClick={() => setMenuOpen(false)} />
         </nav>
       </div>
 

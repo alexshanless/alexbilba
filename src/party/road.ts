@@ -18,8 +18,9 @@ export interface RoadLayout {
   overflow: number[];
 }
 
-/** Share of a road gap over which text fades out after a stop, and in before the next. */
-export const FADE = 0.3;
+/** Share of a road gap over which a stop's text drifts away after it, and in before it.
+ * Half: the text hands over at halfway (see handoff), so the drift never stops mid-road. */
+export const FADE = 0.5;
 
 /** Browsers round scroll positions to device pixels, so a stop is "reached" within this many px. */
 const EPS = 1.5;
@@ -96,6 +97,14 @@ export function sectionView(layout: RoadLayout, i: number, y: number): SectionVi
   }
   const t = clamp01((starts[i] - y) / (gap * FADE));
   return { opacity: 1 - t, drift: t, inner: 0, active: false };
+}
+
+/** Whose text the road shows: the stop behind until halfway, then the one ahead. A small band
+ * around halfway keeps the current owner, so a page resting there does not flicker. */
+export function handoff(road: number, current: number, band = 0.04): number {
+  const near = Math.round(road);
+  if (Math.abs(road - current) <= 0.5 + band) return current;
+  return near;
 }
 
 /** The nearest stop boundary in the road gap around y, or null inside a read range. */

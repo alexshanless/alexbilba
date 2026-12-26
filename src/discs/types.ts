@@ -1,21 +1,21 @@
-import type { Project } from '../content/types';
+import type { ClubProject } from '../projects/data';
 
-// INTERFACE. Jobs may read this file but not change it.
-//
-// Project CDs (SPEC 6 and 8). Four discs, one per client project, shown in
-// the Projects section. Plain DOM, no framework. The page owns what loading
-// a disc does (sound, 3D scene, bar display); the shelf only reports it.
+// Project records (the Projects section). Four sleeves, one per client project,
+// each with its disc peeking out. Picking one slides the disc out into the player
+// and shows the project's details in their place. Plain DOM, no framework. The
+// page owns what loading does (sound, the wall, the lights, the player's display);
+// the crate only reports it.
 
 export interface DiscShelfOptions {
-  /** The four client projects, in content order. */
-  projects: readonly Project[];
+  projects: readonly ClubProject[];
   /**
-   * The stereo bar's disc slot (StereoBar.slots.disc). A loading disc flies
-   * here; the shelf puts the loaded disc's eject control inside it. The slot
-   * may be off screen or hidden: then the disc loads without flying.
+   * The player's play button, where a picked disc flies to (the player owns eject).
+   * It may be off screen or hidden: then the disc loads without flying.
    */
   slot: HTMLElement;
-  /** A disc was loaded (its project id) or ejected (null). Not called by load()/eject() from the page. */
+  /** Shown under the sleeves (not with a record's details): the wall's pause button. */
+  crateFooter?: HTMLElement;
+  /** A record was loaded (its project id) or ejected (null). Not called by load()/eject() from the page. */
   onChange(projectId: string | null): void;
 }
 
@@ -30,9 +30,5 @@ export interface DiscShelf {
   destroy(): void;
 }
 
-/**
- * Mounts the shelf into `host`, an empty element the page puts in the
- * Projects section after the project list. The list itself (year, name,
- * summary, link) is the page's and stays readable without any disc.
- */
+/** Mounts the crate into `host`, an empty element in the Projects section. */
 export type MountDiscShelf = (host: HTMLElement, options: DiscShelfOptions) => DiscShelf;

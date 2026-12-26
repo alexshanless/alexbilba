@@ -34,10 +34,14 @@ h1, p { margin: 0; }
 #hint { white-space: nowrap; font-size: clamp(13px, 3.75vw, 17px); }
 /* Before the flip, right under the switch. */
 #hint.by-switch { position: fixed; bottom: auto; margin: 0; width: max-content; transform: translateX(-50%); white-space: normal; text-align: center; text-wrap: balance; font-size: 15px; }
-/* Stills: the switch has no lamp of its own to pulse, so a soft glow behind the button does. */
-#hall.stills.beckon #switch::before { content: ''; position: absolute; inset: -70% -60%; border-radius: 50%; background: radial-gradient(closest-side, #ffc27a66, transparent); animation: beckon 2.4s ease-in-out infinite; pointer-events: none; }
-@keyframes beckon { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { #hall.stills.beckon #switch::before { animation: none; opacity: .6; } }
+/* Before the flip the hint waits a little dimmed; after 5 quiet seconds it comes up to full white, once, and stays. */
+#hint.by-switch { color: rgb(255 255 255 / .74); transition: color 1.6s ease; }
+#hint.by-switch.noticed { color: #fff; }
+@media (prefers-reduced-motion: reduce) { #hint.by-switch { transition: none; } }
+/* The plain way in: quieter than the switch (outline, no glow), placed under it and its hint by hallway.ts. */
+#portfolio { position: fixed; z-index: 5; left: 50%; top: calc(52% + 120px); transform: translateX(-50%); display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid rgb(255 255 255 / .72); border-radius: 999px; background: #050304; color: #fff; font-size: 15px; letter-spacing: .02em; text-decoration: none; white-space: nowrap; }
+#portfolio:hover { border-color: #fff; }
+#portfolio:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #skip { position: absolute; z-index: 4; right: 16px; top: 10px; display: flex; gap: 14px; }
 #skip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; }
 #readout { position: absolute; z-index: 5; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 3px 8px; background: #000c; color: #fff; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
@@ -50,7 +54,7 @@ img.still { object-fit: cover; pointer-events: none; transition: opacity 1.4s ea
 img.still.zoom { transform: scale(7); }
 
 /* Leaving through a door: the words step aside, the rings go (they would hang in the air as the camera moves). */
-#hall.go3d #paint, #hall.go3d #hint, #hall.go3d #skip, #hall.go3d #switch { opacity: 0; transition: opacity .45s; pointer-events: none; }
+#hall.go3d #paint, #hall.go3d #hint, #hall.go3d #skip, #hall.go3d #switch, #hall.go3d #portfolio { opacity: 0; transition: opacity .45s; pointer-events: none; }
 #hall.go3d .door { pointer-events: none; }
 #hall.go3d .door, #hall.go3d .door:focus-visible, #hall.go3d #switch:focus-visible { outline: none; }
 
