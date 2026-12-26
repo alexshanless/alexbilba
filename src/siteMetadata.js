@@ -4,8 +4,8 @@ import { PROFESSIONAL_TITLE } from './redesign/portfolioContent.js';
 export const SITE_ORIGIN = 'https://alexbilba.com';
 
 /** The share image for the hallway and the pages behind its doors: a frame of the 3D hallway with the name. */
-export const SHARE_IMAGE = '/images/sharing/hallway-music.png';
-const SHARE_ALT = 'Alex Bilba, Technical Product Manager, over a dark hallway with two doors: Keep it simple and Full on party.';
+export const SHARE_IMAGE = '/images/sharing/hallway-project-manager.png';
+const SHARE_ALT = 'Alex Bilba, Technical Project Manager, over a dark hallway with two doors: Keep it simple and Full on party.';
 
 /** /party serves the hallway too, then the club. Its own title and description; search engines are pointed at /. */
 const PARTY_PAGE = {
@@ -40,23 +40,23 @@ export const WEBSITE = {
 
 export const PAGES = {
   '/': {
-    title: 'Alex Bilba | Technical Product Manager',
-    description: 'Technical Product Manager with over seven years of experience connecting business requirements, design, and technology to deliver digital products.',
-    image: '/images/sharing/hallway-music.png',
+    title: 'Alex Bilba | Technical Project Manager',
+    description: 'Technical Project Manager with over seven years of experience connecting business requirements, design, and technology to deliver digital products.',
+    image: '/images/sharing/hallway-project-manager.png',
     imageAlt: SHARE_ALT,
     label: 'Home',
   },
   '/clean': {
-    title: 'Alex Bilba | Technical Product Manager portfolio',
-    description: 'The portfolio of Alex Bilba, Technical Product Manager: BuildCore, selected client projects, the tools I work with, how I approach projects, and how to get in touch.',
-    image: '/images/sharing/home.png',
+    title: 'Alex Bilba | Technical Project Manager portfolio',
+    description: 'The portfolio of Alex Bilba, Technical Project Manager: BuildCore, selected client projects, the tools I work with, how I approach projects, and how to get in touch.',
+    image: '/images/sharing/home-project-manager.png',
     imageAlt: 'Alex Bilba’s portfolio: From business problems to working software.',
     label: 'Portfolio',
   },
   '/work': {
     title: 'Selected work | Alex Bilba',
     description: 'Selected projects across product development, technical leadership, and digital experiences, from business websites to operational platforms.',
-    image: '/images/sharing/work.png',
+    image: '/images/sharing/work-project-manager.png',
     imageAlt: 'Alex Bilba’s selected software and digital work, with logos for JNA Group, C.S. Media, and EMBR Solar.',
     label: 'Selected work',
     parent: '/',
@@ -205,7 +205,7 @@ export function getStaticPages({ person }) {
   return {
     '/simple': {
       title: person.name + ' | Portfolio in plain text',
-      description: 'The whole portfolio of ' + person.name + ', Technical Product Manager, as plain text: BuildCore, client projects, stack, approach and contact.',
+      description: 'The whole portfolio of ' + person.name + ', Technical Project Manager, as plain text: BuildCore, client projects, stack, approach and contact.',
       canonical: '/clean',
     },
   };

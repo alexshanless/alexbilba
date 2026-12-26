@@ -103,6 +103,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 24px;
+  /* One line at every width: items drop out instead (location, then title, then the menu). */
+  white-space: nowrap;
   background: var(--bg);
 }
 .topbarRight {
@@ -610,10 +613,37 @@
 /* ============================================================
    Responsive
    ============================================================ */
-@media (max-width: 1024px) {
+/* The top bar stays on one line. As it narrows the location goes first, then the title, then
+   the links go into the menu, and on the narrowest phones the party link joins them. The widths
+   are what /clean's bar needs at each step, plus room to spare. */
+@media (max-width: 1250px) {
   .topbarLocation {
     display: none;
   }
+}
+@media (max-width: 1035px) {
+  .topbarLeftExtra {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .desktopOnly {
+    display: none;
+  }
+  .menuButton {
+    display: inline;
+  }
+  .topbarRight {
+    gap: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .topbarParty {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
   .shipRow {
     grid-template-columns: 180px 1fr 80px;
   }
@@ -632,18 +662,6 @@
   }
   .ascii {
     margin: 0 20px;
-  }
-  .topbarLeftExtra {
-    display: none;
-  }
-  .desktopOnly {
-    display: none;
-  }
-  .menuButton {
-    display: inline;
-  }
-  .topbarRight {
-    gap: 12px;
   }
   .hero {
     padding-top: 32px;

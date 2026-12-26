@@ -78,6 +78,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 24px;
+  /* One line at every width: the title drops out, then the links go into the menu. */
+  white-space: nowrap;
 }
 .topbarLeft {
   display: flex;
@@ -389,11 +392,16 @@
   }
 }
 
+/* The top bar stays on one line: the title goes first, then the links go into the menu. */
+@media (max-width: 824px) {
+  .topbarLeftExtra {
+    display: none;
+  }
+}
 @media (max-width: 768px) {
   .topbar {
     padding: 14px 20px;
   }
-  .topbarLeftExtra,
   .desktopOnly {
     display: none;
   }

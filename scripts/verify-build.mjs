@@ -109,8 +109,8 @@ for (const route of routes) {
 {
   const html = await readFile('dist/clean/index.html', 'utf8');
   const links = (label) => [...html.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter(([, , text]) => text.trim() === label);
-  assert.equal(links('full on party').length, 1, '/clean needs one full on party link');
-  assert.match(links('full on party')[0][1], /\bhref="\/party"/);
+  // In the header, and in the menu too, where it goes on the narrowest phones.
+  assert(links('full on party').length >= 1 && links('full on party').every(([, attributes]) => /\bhref="\/party"/.test(attributes)), '/clean needs a full on party link');
   // In the header on wide screens, in the menu on phones.
   assert(links('plain text').length >= 1 && links('plain text').every(([, attributes]) => attributes.includes('href="/simple"')), '/clean needs a plain text link');
   assert(html.includes('<style>@view-transition { navigation: auto; }</style>'), '/clean must opt into the door fade');
