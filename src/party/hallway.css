@@ -57,6 +57,34 @@ img.still.zoom { transform: scale(7); }
 #hall.go3d .door { pointer-events: none; }
 #hall.go3d .door, #hall.go3d .door:focus-visible, #hall.go3d #switch:focus-visible { outline: none; }
 
+/* ---- Phones held upright: one column that fits the screen. The name, the switch (with its hint),
+   then the party door over the simple door, as pictures; the simple door says "View portfolio".
+   No 3D picture behind, so the column sits on the hallway's near-black. ---- */
+#hall.stack { background: #050304; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: calc(54px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+#hall.stack #paint { position: static; inset: auto; display: block; padding: 0; opacity: 1; flex: none; }
+#hall.stack #paint h1 { font-size: clamp(26px, 8.4vw, 36px); }
+#hall.stack #paint p { font-size: 15px; margin-top: 6px; text-wrap: balance; }
+#hall.stack #switch { position: relative; left: auto; top: auto; flex: none; height: clamp(72px, 14svh, 120px); width: auto; aspect-ratio: 336 / 312; border-radius: 12px; overflow: hidden; }
+#hall.stack #hint, #hall.stack #hint.by-switch { position: static; transform: none; margin: -4px 0 0; padding: 0; width: auto; max-width: none; background: none; white-space: normal; text-align: center; font-size: 15px; flex: none; }
+#hall.stack #doors { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 440px; flex: 1 1 auto; min-height: 0; }
+#hall.stack .door { position: relative; left: auto; top: auto; width: 100%; flex: 1 1 0; min-height: 88px; max-height: 260px; border-radius: 14px; overflow: hidden; background: #050304; transition: transform .7s cubic-bezier(.7, 0, .6, 1), opacity .5s; }
+#hall.stack .door img, #hall.stack #switch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+#hall.stack img.lit { z-index: 1; opacity: 0; transition: opacity .6s ease; }
+#hall.stack .door .cap { z-index: 2; }
+#hall.stack.lit img.lit { opacity: 1; }
+#hall.stack .door .cap { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .72); border-radius: 999px; background: #050304; color: #fff; font-size: 15px; white-space: nowrap; }
+#hall.stack #portfolio { display: none; }
+/* Column order: name, switch, its hint, then the doors (the script puts the party door first). */
+#hall.stack #paint { order: 0; }
+#hall.stack #switch { order: 1; }
+#hall.stack #hint { order: 2; }
+#hall.stack #doors { order: 3; }
+#hall.stack.lit, #hall.stack.lit button { cursor: auto; }
+#hall.stack.lit #switch { pointer-events: none; }
+/* Through a door: it comes forward and fades to black; the rest steps back. */
+#hall.stack.go3d .door { opacity: 0; }
+#hall.stack .door.zoom { opacity: 0; transform: scale(1.35); transition: transform .9s cubic-bezier(.7, 0, .6, 1), opacity .9s ease-in; z-index: 6; }
+
 /* The simple door's light, settling to /clean's background. */
 #fill { position: fixed; inset: 0; z-index: 40; opacity: 0; pointer-events: none; transition: opacity .42s ease-in; }
 #fill.on { opacity: 1; }

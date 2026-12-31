@@ -29,6 +29,8 @@ const portfolio = $<HTMLAnchorElement>('portfolio');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const params = new URLSearchParams(location.search);
+/** Phones held upright get the stacked doors instead of the 3D hallway (see useStack). */
+const stacked = matchMedia('(max-width: 600px) and (orientation: portrait)').matches;
 
 const party = createParty();
 const pulse = createPulse(118);
@@ -44,7 +46,7 @@ let flipByKey = false;
 /** Where the page is going, once a door is chosen. */
 let leaving: 'party' | 'simple' | null = null;
 /** 'loading' until the 3D hallway (or its stills) can be shown. */
-let mode: 'loading' | 'three' | 'still' = 'loading';
+let mode: 'loading' | 'three' | 'still' | 'stack' = 'loading';
 /** The switch was flipped before the hallway was ready: sound is on, the flip plays once it is. */
 let flippedEarly = false;
 let flipping = false;
@@ -134,6 +136,8 @@ function idle() {
 
 /** Under the switch, centred on it, as wide as the wall between the doors allows (wider on phones, over the dark doors). */
 function placeHint() {
+  // Phones held upright: the hint sits in the page's own column, under the switch.
+  if (stacked) return;
   const s = switchButton.getBoundingClientRect();
   if (!hint.classList.contains('by-switch')) {
     // After the flip the hint goes to the bottom: the button takes its place under the switch.
@@ -221,6 +225,34 @@ function placeStills() {
   place(switchButton, stillRect(still.light), 48);
 }
 
+// ---- phones held upright: the switch, then the two doors stacked, as pictures of the same hallway ----
+// No 3D here: the page is a column (name, switch, party door, simple door) that fits the screen,
+// and the doors are wide crops of each door from the 3D hallway, dark before the switch and lit after.
+
+function useStack() {
+  hall.classList.add('stack');
+  // The party door shows first here, so it comes first for the keyboard and screen readers too.
+  partyDoor.parentElement?.prepend(partyDoor);
+  const pictures = (button: HTMLElement, name: string) =>
+    ['dark', 'lit'].map((kind) => {
+      const img = Object.assign(document.createElement('img'), { className: kind, alt: '', decoding: 'async', src: `/hall/stack-${name}-${kind}.webp` });
+      img.setAttribute('aria-hidden', 'true');
+      button.prepend(img);
+      return img;
+    });
+  const darks = [pictures(switchButton, 'switch'), pictures(partyDoor, 'party'), pictures(simpleDoor, 'simple')].map(([dark]) => dark);
+  // The simple door is the plain way in: it says so.
+  const label = Object.assign(document.createElement('span'), { className: 'cap', textContent: 'View portfolio' });
+  label.setAttribute('aria-hidden', 'true');
+  simpleDoor.append(label);
+  simpleDoor.setAttribute('aria-label', 'Keep it simple: view the portfolio');
+  void Promise.all(darks.map((img) => img.decode().catch(() => undefined))).then(() => {
+    if (mode !== 'loading') return;
+    mode = 'stack';
+    ready();
+  });
+}
+
 // ---- the flashlight ----
 function torch(x: number, y: number) {
   torchX = x;
@@ -264,7 +296,7 @@ function flipNow() {
     void world.entrance.openClub();
     world.entrance.flip(calm.matches);
     if (!calm.matches) wait = world.entrance.flipSeconds * 1000;
-  } else if (stillLit) {
+  } else if (stillLit || mode === 'stack') {
     hall.classList.add('flick');
   }
   setTimeout(() => {
@@ -275,7 +307,7 @@ function flipNow() {
     torch(box.left + box.width / 2, box.top + box.height * 0.6);
     hint.classList.remove('by-switch', 'noticed');
     hint.removeAttribute('style');
-    hint.textContent = 'Bulb’s dead. Take the flashlight and pick a door.';
+    hint.textContent = stacked ? 'Pick a door.' : 'Bulb’s dead. Take the flashlight and pick a door.';
     // Keyboard only: focus moves on to the doors. After a mouse or touch flip focus stays put, since
     // some browsers (Safari, Firefox) would draw the keyboard ring round a door the script focused.
     if (flipByKey && (document.activeElement === switchButton || document.activeElement === document.body)) simpleDoor.focus({ preventScroll: true });
@@ -391,6 +423,11 @@ async function showParty() {
 /** Stills: the picture closes in on a door. */
 function zoomStill(door: HTMLElement) {
   if (calm.matches) return;
+  // Stacked doors: the chosen door comes forward, the other steps back.
+  if (mode === 'stack') {
+    door.classList.add('zoom');
+    return;
+  }
   const r = door.getBoundingClientRect();
   for (const img of [stillDark, stillLit]) {
     if (!img) continue;
@@ -509,6 +546,11 @@ function wakeHall(ms: number, fast = false) {
 function frame(now: number) {
   scheduled = false;
   if (stopped || document.hidden) return;
+  // Stills and stacked doors draw nothing per frame.
+  if (!world) {
+    resumed = true;
+    return;
+  }
   // Lit (dust and the beat move), walking out, or flipping: keep drawing. Before the switch: only when asked.
   const live = lit || flipping || leaving !== null;
   const fast = leaving !== null || (flipping && !lit) || now < fastUntil;
@@ -573,6 +615,7 @@ addEventListener('resize', () => {
 
 // ---- start: the words are on screen already; the hallway loads now ----
 const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-if (saveData || params.has('nowebgl') || isSlowDevice() || typeof WebGLRenderingContext === 'undefined') useStills();
+if (stacked) useStack();
+else if (saveData || params.has('nowebgl') || isSlowDevice() || typeof WebGLRenderingContext === 'undefined') useStills();
 else requestAnimationFrame(() => setTimeout(() => void start3d(), 0));
 

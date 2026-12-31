@@ -80,7 +80,7 @@ export default function RedesignHome() {
               {label}
             </a>
           ))}
-          <a className={`${styles.navLink} ${styles.party}`} href="/party">full on party</a>
+          <a className={`${styles.navLink} ${styles.party} ${styles.topbarParty}`} href="/party">full on party</a>
           <a className={`${styles.simpleLink} ${styles.desktopOnly}`} href="/simple">plain text</a>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
           <ContactLink className={`${styles.ok} ${styles.desktopOnly}`} label="Email me" copiedLabel="✓ copied" />
@@ -95,7 +95,7 @@ export default function RedesignHome() {
         </nav>
       </header>
 
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} items={[...NAV, ['plain text', '/simple']]} />
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} items={[...NAV, ['full on party', '/party'], ['plain text', '/simple']]} />
 
       <main id="main-content" tabIndex={-1}>
         {/* ── hero ── */}
